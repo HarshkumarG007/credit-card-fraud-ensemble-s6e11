@@ -1,0 +1,560 @@
+export type WorkbenchTab =
+  | "executive"
+  | "explorer"
+  | "archetypes"
+  | "forensics"
+  | "decision"
+  | "sandbox";
+
+export interface HealthResponse {
+  status: string;
+  privacy_mode: string;
+  raw_data_exposed: boolean;
+  surrogate_ready: boolean;
+}
+
+export interface ThresholdSummaryPoint {
+  threshold: number;
+  alert_count: number;
+  alert_rate_pct: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  lift_vs_prior: number;
+  tn: number;
+  fp: number;
+  fn: number;
+  tp: number;
+}
+
+export interface OverviewModelKPI {
+  model: string;
+  n_samples: number;
+  n_positives: number;
+  base_rate: number;
+  roc_auc: number;
+  pr_auc: number;
+  pr_auc_lift_vs_random: number;
+  brier_score: number;
+  logloss: number;
+  pred_mean: number;
+  thresholds: Record<string, ThresholdSummaryPoint>;
+}
+
+export interface OverviewResponse {
+  kpis: {
+    slot1: OverviewModelKPI;
+    best_single: OverviewModelKPI;
+    surrogate: {
+      is_surrogate_simulation: boolean;
+      simulation_disclaimer: string;
+      features: string[];
+      cat_levels: Record<string, string[]>;
+      blend_weights: Record<string, number>;
+      validation: {
+        lgb_oof_auc: number;
+        gam_oof_auc: number;
+        surrogate_oof_auc: number;
+        surrogate_pr_auc: number;
+        surrogate_logloss: number;
+        surrogate_brier: number;
+        surrogate_ece: number;
+        spearman_vs_slot1: number;
+      };
+      runtime_sec: number;
+    };
+  };
+  models: Array<{
+    model: string;
+    family: string;
+    oof_auc: number;
+    oof_logloss: number;
+  }>;
+  ensembles: Array<{
+    strategy: string;
+    nested_oof_auc: number;
+    nested_logloss: number | null;
+    delta_vs_best_single: number | null;
+    weights: Record<string, number>;
+  }>;
+  discovery_counts: {
+    total: number;
+    confirmed: number;
+    rejected_or_nuanced: number;
+  };
+  total_runtime_sec: number;
+}
+
+export interface DiscoveryRecord {
+  id: string;
+  track: string;
+  title: string;
+  hypothesis: string;
+  methodology: string;
+  sample_size: string;
+  statistical_evidence: string;
+  effect_size: string;
+  validation_result: string;
+  limitations: string;
+  reproducibility: string;
+}
+
+export interface StatisticalTestRecord {
+  id: string;
+  hypothesis_id: string;
+  title: string;
+  test_name: string;
+  sample_size: string;
+  statistic: number;
+  p_value: number;
+  fdr_q_value: number;
+  effect_size: string;
+  ci_95: string;
+  outcome: string;
+}
+
+export interface DiscoveriesResponse {
+  discoveries: DiscoveryRecord[];
+  statistical_tests: StatisticalTestRecord[];
+  fdr_meta: {
+    n_hypotheses_tested: number;
+    fdr_method: string;
+  };
+}
+
+export interface EdaResponse {
+  track1_dataset_forensics: {
+    n_train: number;
+    n_test: number;
+    n_orig: number;
+    missing_cells_train: number;
+    missing_cells_test: number;
+    exact_24col_dups_train: number;
+    exact_24col_dups_test: number;
+    exact_24col_test_in_train: number;
+    precision_anomalies: Array<{
+      column: string;
+      round_00_count: number;
+      round_00_share_pct: number;
+      round_00_fraud_rate_pct: number;
+      round_00_ci_pct: [number, number];
+      round_00_chi2_p: number;
+      ending_99_count: number;
+      ending_99_fraud_rate_pct: number;
+      base_rate_pct: number;
+    }>;
+    structural_invariants: Array<{
+      name: string;
+      condition: string;
+      count: number;
+      share_pct: number;
+      fraud_count: number;
+      fraud_rate_pct: number;
+      fraud_ci_pct: [number, number];
+      complement_fraud_rate_pct: number;
+      odds_ratio: number;
+      p_value: number;
+    }>;
+  };
+  track2_distribution_science: {
+    numeric_distributions: Array<{
+      feature: string;
+      train_unique: number;
+      combined_unique: number;
+      codebook_collision_pct: number;
+      entropy_bits: number;
+      mean: number;
+      std: number;
+      skewness: number;
+      p50: number;
+      p99: number;
+      univariate_roc_auc: number;
+      auc_sign: string;
+    }>;
+    quantile_curves_15: Record<
+      string,
+      Array<{
+        bin: number;
+        label: string;
+        n: number;
+        positives: number;
+        fraud_rate_pct: number;
+        ci_low_pct: number;
+        ci_high_pct: number;
+        mean_val: number;
+      }>
+    >;
+    categorical_and_flag_profiles: Record<
+      string,
+      {
+        cramers_v: number;
+        chi2_p: number;
+        levels: Array<{
+          level: string;
+          count: number;
+          share_pct: number;
+          positives: number;
+          fraud_rate_pct: number;
+          ci_low_pct: number;
+          ci_high_pct: number;
+          lift_vs_base: number;
+        }>;
+      }
+    >;
+  };
+  track3_orig_vs_synth: {
+    orig_fraud_rate_pct: number;
+    synth_fraud_rate_pct: number;
+    copula_spearman_frobenius_num_flag: number;
+    max_abs_spearman_shift: number;
+    per_feature_divergence: Array<{
+      feature: string;
+      type: "numeric" | "categorical";
+      wasserstein?: number;
+      norm_wasserstein_std?: number;
+      jsd_bits: number;
+      ks_stat?: number;
+      ks_pvalue?: number;
+      psi_orig_vs_synth?: number;
+      psi_test_vs_train?: number;
+      ks_test_vs_train_stat?: number;
+      ks_test_vs_train_p?: number;
+      synth_in_orig_exact_pct?: number;
+      orig_mean?: number;
+      synth_mean?: number;
+      tvd_orig_vs_synth?: number;
+      tvd_test_vs_train?: number;
+    }>;
+    top_distorted_pairs: Array<{
+      feature_a: string;
+      feature_b: string;
+      r_orig: number;
+      r_synth: number;
+      abs_delta_r: number;
+    }>;
+    conditional_target_shifts: Array<{
+      subgroup: string;
+      orig_n: number;
+      orig_fraud_pct: number;
+      synth_n: number;
+      synth_fraud_pct: number;
+      abs_pp_diff: number;
+      ratio_synth_over_orig: number;
+    }>;
+  };
+  track4_feature_relationships: {
+    mi_sample_size: number;
+    target_mutual_information: Array<{
+      feature: string;
+      mi_nats: number;
+      mi_bits: number;
+    }>;
+    strong_feature_edges: Array<{
+      source: string;
+      target: string;
+      strength: number;
+      signed_r: number;
+      metric: string;
+      pairwise_mi_bits: number;
+    }>;
+  };
+  track6_feature_interactions: {
+    risk_flag_stacking: Array<{
+      active_flags: number;
+      count: number;
+      positives: number;
+      fraud_rate_pct: number;
+      ci_low_pct: number;
+      ci_high_pct: number;
+    }>;
+    pairwise_glm_interactions: Array<{
+      pair: string;
+      n_11: number;
+      rate_00_pct: number;
+      rate_10_pct: number;
+      rate_01_pct: number;
+      observed_11_pct: number;
+      ci_11_pct: [number, number];
+      additive_logodds_expected_11_pct: number;
+      beta_interaction: number;
+      wald_z: number;
+      p_value: number;
+      regime: string;
+    }>;
+  };
+}
+
+export interface ArchetypesResponse {
+  archetypes_table: Array<{
+    cluster_id: number;
+    descriptor: string;
+    count: number;
+    share_pct: number;
+    means: Record<string, number>;
+    synthetic_centroid: TransactionSimulationInput;
+  }>;
+  track5_fraud_archetypes: {
+    n_frauds_clustered: number;
+    kmeans_sweep: Array<{ k: number; silhouette: number; calinski_harabasz: number }>;
+    selected_archetype_k: number;
+    selected_silhouette: number;
+    split_half_ari: number;
+    hdbscan_n_clusters: number;
+    hdbscan_noise_pct: number;
+    isolation_forest_auc: number;
+    isolation_forest_deciles: Array<{
+      decile: number;
+      n: number;
+      fraud_rate_pct: number;
+      ci_low_pct: number;
+      ci_high_pct: number;
+    }>;
+    manifold_tsne_grid_24x24: Array<{
+      x_center: number;
+      y_center: number;
+      fraud_sample_count: number;
+      legit_sample_count: number;
+      sample_fraud_share: number;
+    }>;
+    manifold_archetype_centers: Array<{
+      cluster_id: number;
+      label: string;
+      x_mean: number;
+      y_mean: number;
+      count: number;
+    }>;
+  };
+}
+
+export interface ForensicsXaiResponse {
+  track7_error_forensics: {
+    f1_optimal_threshold: number;
+    counts: { tp: number; fn: number; fp: number; tn: number };
+    feature_shifts_fn_tp_fp_tn: Array<{
+      feature: string;
+      tp_mean: number;
+      fn_mean: number;
+      fp_mean: number;
+      tn_mean: number;
+      fn_vs_tp_rank_biserial: number;
+      fn_vs_tp_p: number;
+    }>;
+    fn_clustering_k4_silhouette: number;
+    fn_failure_modes: Array<{
+      cluster_id: number;
+      label: string;
+      count: number;
+      share_pct: number;
+      means: Record<string, number>;
+      auto_descriptor: string;
+    }>;
+    label_conflict_resolutions: Array<{
+      resolution: string;
+      n_cols: number;
+      unique_buckets: number;
+      multi_row_coverage_pct: number;
+      conflict_buckets: number;
+      conflict_rows: number;
+      conflict_row_pct: number;
+      positives_in_conflict_pct: number;
+      conditional_entropy_bits: number;
+      resolution_empirical_max_auc: number;
+    }>;
+  };
+  track8_xai: {
+    explainer_scope: string;
+    base_value_logit: number;
+    global_mean_abs_shap: Array<{
+      feature: string;
+      mean_abs_shap: number;
+      pos_class_mean_abs_shap: number;
+      direction_corr: number;
+    }>;
+    permutation_auc_importance: Array<{
+      feature: string;
+      mean_auc_drop: number;
+      std_auc_drop: number;
+    }>;
+    shap_dependence_curves: Record<
+      string,
+      Array<{
+        x_val: number;
+        label: string;
+        n: number;
+        mean_shap: number;
+        p25_shap: number;
+        p75_shap: number;
+      }>
+    >;
+    top_shap_interactions: Array<{
+      feature_a: string;
+      feature_b: string;
+      mean_abs_interaction_shap: number;
+    }>;
+    subgroup_shap_tp_vs_fn: Array<{
+      feature: string;
+      tp_mean_shap: number;
+      fn_mean_shap: number;
+      diff_tp_minus_fn: number;
+    }>;
+    pdp_and_ale: Record<
+      string,
+      {
+        pdp: Array<{ x: number; pdp_prob: number }>;
+        ale: Array<{ x: number; n: number; ale_centered_logit: number }>;
+      }
+    >;
+  };
+  track9_model_disagreement: {
+    spearman_matrix: Array<Record<string, number | string>>;
+    residual_error_corr_matrix: Array<Record<string, number | string>>;
+    regime_auc_comparison: Array<{
+      regime: string;
+      n: number;
+      positives: number;
+      Slot1_Ensemble: number;
+      lgb_vd_3seed: number;
+      xgb_vd_3seed: number;
+      cat_vd_3seed: number;
+      spline_gam_vd: number;
+      tabm_ple: number;
+      nn_emb_ve: number;
+      best_single_family: string;
+      slot1_gain_vs_best_single: number;
+    }>;
+    complementarity_counts: {
+      lgb_fn_rescued_by_spline_gam: number;
+      lgb_fn_rescued_by_nn_emb: number;
+      lgb_fp_cleared_by_spline_gam: number;
+    };
+  };
+  track11_calibration_science: {
+    model_calibration_profiles: Array<{
+      model: string;
+      roc_auc: number;
+      brier: number;
+      brier_skill_score: number;
+      logloss: number;
+      ece_quantile15: number;
+      mce_quantile15: number;
+      cal_slope: number;
+      cal_intercept: number;
+      reliability_bins: Array<{
+        bin: number;
+        n: number;
+        positives: number;
+        mean_pred: number;
+        empirical_rate: number;
+      }>;
+    }>;
+    slot1_subgroup_calibration: {
+      merchant_category: Array<{
+        subgroup: string;
+        n: number;
+        empirical_fraud_pct: number;
+        slot1_mean_pred_pct: number;
+        ratio_pred_over_emp: number;
+      }>;
+      active_flags: Array<{
+        subgroup: string;
+        n: number;
+        empirical_fraud_pct: number;
+        slot1_mean_pred_pct: number;
+        ratio_pred_over_emp: number;
+      }>;
+    };
+  };
+}
+
+export interface OperatingPoint {
+  alert_rate_pct: number;
+  threshold: number;
+  alerts: number;
+  tp: number;
+  fp: number;
+  fn: number;
+  tn: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  lift_vs_prior: number;
+  fraud_dollars_captured: number;
+  fraud_dollars_missed: number;
+  dollar_capture_rate_pct: number;
+}
+
+export interface ThresholdsResponse {
+  operating_points: OperatingPoint[];
+  summary: {
+    total_fraud_dollars: number;
+    mean_fraud_ticket: number;
+    mean_legit_ticket: number;
+  };
+}
+
+export interface ThresholdSimulationResponse {
+  alert_rate_pct: number;
+  interpolated_threshold: number;
+  estimated_alerts: number;
+  tp: number;
+  fp: number;
+  fn: number;
+  tn: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  lift_vs_prior: number;
+  dollar_capture_rate_pct: number;
+  fraud_dollars_captured: number;
+  fraud_dollars_missed: number;
+  gross_loss_prevented_usd: number;
+  review_ops_cost_usd: number;
+  net_financial_benefit_usd: number;
+  roi_multiple: number;
+}
+
+export interface TransactionSimulationInput {
+  amount_usd: number;
+  hours_since_last_txn: number;
+  txn_count_last_24h: number;
+  distance_from_home_km: number;
+  card_age_months: number;
+  customer_age: number;
+  account_balance_usd: number;
+  cvv_retry_count: number;
+  velocity_score: number;
+  time_of_day_hour: number;
+  day_of_week: number;
+  merchant_risk_score: number;
+  prior_disputes: number;
+  merchant_category: string;
+  card_type: string;
+  auth_method: string;
+  channel: string;
+  device_type: string;
+  is_foreign_transaction: boolean;
+  is_new_merchant: boolean;
+  used_vpn: boolean;
+  ip_country_mismatch: boolean;
+  billing_shipping_mismatch: boolean;
+  is_ai_generated_scam_attempt: boolean;
+}
+
+export interface TransactionScoreResponse {
+  is_surrogate_simulation: boolean;
+  simulation_notice: string;
+  risk_tier: string;
+  blended_probability: number;
+  lgb_surrogate_prob: number;
+  spline_gam_prob: number;
+  base_logit: number;
+  predicted_logit: number;
+  active_risk_flags: number;
+  top_contributors: Array<{
+    feature: string;
+    value: string;
+    shap_logit: number;
+  }>;
+  surrogate_oof_auc: number;
+  slot1_benchmark_oof_auc: number;
+}

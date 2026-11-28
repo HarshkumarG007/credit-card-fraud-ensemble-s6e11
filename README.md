@@ -101,48 +101,70 @@ Beyond competition ROC-AUC, [`src/evaluate_imbalanced.py`](src/evaluate_imbalanc
 <details>
 <summary>Exploratory Data Diagnostics &amp; Full EDA Report</summary>
 
-Full retrospective EDA & shipped architecture write-up: [`reports/eda_and_modeling_plan.md`](reports/eda_and_modeling_plan.md).
+Full retrospective EDA & shipped architecture write-up: [`reports/eda_and_modeling_plan.md`](reports/eda_and_modeling_plan.md).  
+Full 12-track scientific excavation & FDR-adjusted discovery report: [`reports/deep_eda_report.md`](reports/deep_eda_report.md) · Interactive Plotly notebook: [`notebooks/s6e11_deep_excavation.ipynb`](notebooks/s6e11_deep_excavation.ipynb).
 
 | Signal / Integrity Check | Observed Diagnostic ([`reports/eda_overview.png`](reports/eda_overview.png), [`reports/eda_quantiles.png`](reports/eda_quantiles.png)) |
 | :--- | :--- |
-| Train/Test Covariate Shift | Adversarial 3-fold LGBM AUC = `0.500631` (all `PSI < 0.0001`, zero duplicates) |
-| Near-Zero Fraud Gates | `velocity_score == 0.0` (`48,499` rows): **`0.039%`** fraud; `merchant_risk_score < 13.1` (`12,736` rows): **`0.000%`** |
-| Risk-Flag Stacking (`0 -> 5` flags) | Exponential risk escalation: `0.705% -> 3.610% -> 18.175% -> 51.893% -> 83.929% -> 100.0%` |
+| Train/Test Covariate Shift | Adversarial 3-fold LGBM AUC = `0.500631` (all `PSI < 0.00014`, zero duplicates) |
+| Near-Zero Fraud Gates | `velocity_score == 0.0` (`48,499` rows): **`0.039%`** fraud (`OR=0.0221`); `merchant_risk_score < 13.1` (`12,736` rows): **`0.000%`** |
+| Risk-Flag Stacking (`0 -> 5` flags) | Escalation: `0.705% -> 3.610% -> 18.175% -> 51.893% -> 83.929% -> 100.0%` + selective geo/category sub-additive saturation (`beta=-0.7964`) |
+| Orig (`20k`) vs Synth (`700k`) Shift | `account_balance_usd KS=0.1880 (nWD=0.3971)`, Copula Frobenius `0.2205`, `cvv_retry=2` `16.14% -> 41.73%` |
+| Six-Family Regime Complementarity | `TabM PLE` (`0.942546`) / `NN` (`0.941869`) lead `velocity == 0` by `+156 bps`; `Spline-GAM` rescues `230` LGB FNs |
 
 <p align="center">
-  <img src="reports/eda_overview.png" width="460" alt="EDA Overview">
-  <img src="reports/eda_quantiles.png" width="460" alt="EDA Quantiles">
+  <img src="assets/excavation_01_orig_vs_synth_shift.png" width="460" alt="Orig vs Synth Distribution and Copula Shift">
+  <img src="assets/excavation_03_archetypes_anomaly.png" width="460" alt="Fraud Archetypes and IsolationForest Contrast">
+</p>
+<p align="center">
+  <img src="assets/excavation_05_xai_shap_ale.png" width="460" alt="Surrogate TreeSHAP and ALE Non-Linearity">
+  <img src="assets/excavation_06_cal_roi_complementarity.png" width="460" alt="Calibration, Dollar ROI and Regime Lift">
 </p>
 
 </details>
 
 ---
 
+## Fraud Intelligence & Research Platform (Interactive Workbench)
+
+Beyond competition scoring, this workspace includes an aggregate-only **Fraud Intelligence & Research Platform** backed by SQLite (`backend/data/workbench.db`), FastAPI (`backend/main.py`), an isolated pickle-free LightGBM + Spline-GAM surrogate (`artifacts/surrogate/`, clearly labeled **`[Synthetic Simulation]`**), and a 6-module **React + TypeScript + Tailwind + Recharts** UI (`frontend/`):
+
+1. **Executive Intelligence** — Model leaderboard, 6-family allocation, and `DISC-01..09` / `ST-01..15` Benjamini-Hochberg hypothesis ledger.
+2. **Data & Synthetic Audit** — Orig-vs-Synth drift (`nWD`, `KS`, `PSI`, `JSD`), codebook collision table, 15-quantile risk curves, and safe harbors.
+3. **Fraud Discovery Lab** — Privacy-safe `24×24` t-SNE density manifold, `K=4` behavioral archetypes, `IsolationForest` contrast, and exact 2×2×2 Haldane-Anscombe saturation tests.
+4. **Explainability & Forensics** — Global TreeSHAP vs Permutation AUC, ALE non-linearities, `FN vs TP` failure modes, collision ambiguity table, regime dominance, and reliability curves.
+5. **Decision Simulator** — Live `POST /api/simulate-threshold` capacity/cost/recovery ROI optimizer across `$1,291,687.48` fraud exposure.
+6. **Transaction Sandbox** — 24-feature live scenario editor & archetype centroid presets scored with live TreeSHAP logit attribution (`0.948053` surrogate).
+
+---
+
 ## Repository Structure & Documentation
 
 ```text
-├── .github/workflows/ci.yml              # Automated syntax & data-independent pytest verification
-├── assets/                               # Portfolio charts & Kaggle leaderboard screenshots
-├── docs/                                 # Governance specs, testing strategy, & ADR-001..ADR-015
+├── .github/workflows/ci.yml              # Python ML checks + Node 22 TypeScript/Vitest CI
+├── assets/                               # Kaggle screenshots + excavation_01..06 publication plots
+├── backend/                              # FastAPI read-only SQLite analytics & surrogate simulation API
+├── docs/                                 # Governance specs, testing strategy, & ADR-001..ADR-017
+├── frontend/                             # React 18 + TypeScript + Vite + Tailwind v4 + Recharts UI
 ├── notebooks/
-│   └── s6e11_final_pipeline.ipynb        # Self-contained Kaggle-ready dual-path pipeline
-├── reports/                              # Reproducible JSON metrics, correlations, & EDA plots
+│   ├── s6e11_final_pipeline.ipynb        # Self-contained Kaggle-ready dual-path pipeline
+│   └── s6e11_deep_excavation.ipynb       # 12-track interactive Plotly scientific notebook
+├── reports/                              # Verified JSON metrics, deep_eda_report.md, discovery registry
 ├── src/
+│   ├── research/                         # 12-track excavation engine, Haldane GLMs, TreeSHAP, plots
+│   ├── deep_excavation.py                # Reproducible research runner + workbench.db builder
+│   ├── build_deep_notebook.py            # Aggregate-driven Plotly research notebook builder
 │   ├── utils.py                          # Shared data loader, canonical CV splits, & submission gate
-│   ├── baseline.py                       # 5-fold Stratified LightGBM baseline (0.945729)
-│   ├── train_orig_oracle.py / _v2.py     # Out-of-dataset 20k original-data LGBM/CatB/GAM oracles
-│   ├── build_view_b.py / c.py / d.py / d_plus.py / e.py  # Multi-view leak-free transforms + --verify
-│   ├── run_item8_view_d.py / run_item9_vd_plus.py / run_item9_view_e.py  # 11.5 GB RAM wave orchestrators
-│   ├── train_nn_emb_ve.py                # SwiGLU EntityGatedResMLP + rank-logit brentq calibration
-│   ├── calibrate_tabm.py                 # Per-fold rank-logit + brentq calibration for Kaggle TabM
-│   ├── ensemble.py                       # 45-model dedup sweep, Rank-Logit LR, Nelder-Mead, Caruana-50
+│   ├── baseline.py ... ensemble.py       # Multi-view 6-family training & strict nested stacking
 │   └── evaluate_imbalanced.py            # PR-AUC, Brier, LogLoss, Top-K%, & F1-optimal diagnostics
 └── tests/
-    └── test_pipeline.py                  # Automated verification suite (9/9 passing locally)
+    ├── test_pipeline.py                  # ML & leakage verification suite (9/9 locally; 5/5 CI-safe)
+    └── test_workbench.py                 # FastAPI, SQLite & B-Spline equivalence tests (4/4 passing)
 ```
 
+- Deep 12-Track Scientific Excavation Report: [`reports/deep_eda_report.md`](reports/deep_eda_report.md)
 - Retrospective EDA & Shipped Summary: [`reports/eda_and_modeling_plan.md`](reports/eda_and_modeling_plan.md)
-- Architecture Decision Records: [`docs/decisions.md`](docs/decisions.md) (`ADR-001` through `ADR-015`)
+- Architecture Decision Records: [`docs/decisions.md`](docs/decisions.md) (`ADR-001` through `ADR-017`)
 - Persistent Experiment Log: [`docs/memory.md`](docs/memory.md)
 
 ---
@@ -150,20 +172,22 @@ Full retrospective EDA & shipped architecture write-up: [`reports/eda_and_modeli
 ## Reproducibility Quickstart
 
 ```bash
-# 1. Install dependencies & run CI-safe verification checks
+# 1. Install Python dependencies & run CI-safe verification checks
 pip install -r requirements.txt
 python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py
 
-# 2. Place Kaggle competition files in playground-series-s6e11/ (read-only), then run full verification:
-python -m pytest -v tests/test_pipeline.py
+# 2. Place Kaggle competition files in playground-series-s6e11/ (read-only), then run full suite:
+python -m pytest -v tests/test_pipeline.py tests/test_workbench.py
 
-# 3. Verify zero permutation leakage on View D / View E:
-python -u src/build_view_d.py --verify
-python -u src/build_view_e.py --verify
+# 3. Reproduce full 12-track deep excavation, charts, SQLite DB & surrogate simulator bundle:
+python -u src/deep_excavation.py
+python -u src/build_deep_notebook.py
 
-# 4. Run nested-CV stacking & imbalanced risk diagnostics (after Level-1 OOFs exist):
-python -u src/ensemble.py
-python -u src/evaluate_imbalanced.py
+# 4. Launch Local-First Interactive Workbench UI + API (two terminals):
+uvicorn backend.main:app --host 127.0.0.1 --port 8000
+npm --prefix frontend install && npm --prefix frontend run dev
+# Build & run frontend tests:
+npm --prefix frontend run build && npm --prefix frontend test
 ```
 
 For single-click end-to-end execution on Kaggle GPU (`T4`/`P100`), upload [`notebooks/s6e11_final_pipeline.ipynb`](notebooks/s6e11_final_pipeline.ipynb) (auto-detects `/kaggle/input/playground-series-s6e11/` and optional external `credit_card_fraud_2026.csv`).

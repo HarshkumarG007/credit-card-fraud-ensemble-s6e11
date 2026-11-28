@@ -1,0 +1,269 @@
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import { api } from "./api";
+
+vi.mock("recharts", async () => {
+  const actual = await vi.importActual<typeof import("recharts")>("recharts");
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
+      <div style={{ width: 640, height: 300 }}>{children}</div>
+    ),
+  };
+});
+
+describe("S6E11 Fraud Workbench UI", () => {
+  beforeEach(() => {
+    vi.spyOn(api, "health").mockResolvedValue({
+      status: "ok",
+      privacy_mode: "aggregate_only",
+      raw_data_exposed: false,
+      surrogate_ready: true,
+    });
+    vi.spyOn(api, "overview").mockResolvedValue({
+      kpis: {
+        slot1: {
+          model: "F1_Pruned_r0999_RankLogit_C0.10",
+          n_samples: 699960,
+          n_positives: 11689,
+          base_rate: 0.0167,
+          roc_auc: 0.949422,
+          pr_auc: 0.526712,
+          pr_auc_lift_vs_random: 31.54,
+          brier_score: 0.010799,
+          logloss: 0.044623,
+          pred_mean: 0.0167,
+          thresholds: {},
+        },
+        best_single: {
+          model: "lgb_vd_3seed",
+          n_samples: 699960,
+          n_positives: 11689,
+          base_rate: 0.0167,
+          roc_auc: 0.948878,
+          pr_auc: 0.524819,
+          pr_auc_lift_vs_random: 31.42,
+          brier_score: 0.01081,
+          logloss: 0.044712,
+          pred_mean: 0.01666,
+          thresholds: {},
+        },
+        surrogate: {
+          is_surrogate_simulation: true,
+          simulation_disclaimer: "Experimental surrogate only.",
+          features: ["amount_usd"],
+          cat_levels: {
+            merchant_category: ["Gift Cards", "Groceries"],
+            card_type: ["Visa", "Mastercard"],
+            auth_method: ["No Authentication", "Biometric"],
+            channel: ["Online", "POS"],
+            device_type: ["Android Phone", "POS Terminal"],
+          },
+          blend_weights: { lgb: 0.8, spline_gam: 0.2 },
+          validation: {
+            lgb_oof_auc: 0.948047,
+            gam_oof_auc: 0.945336,
+            surrogate_oof_auc: 0.948053,
+            surrogate_pr_auc: 0.517559,
+            surrogate_logloss: 0.04513,
+            surrogate_brier: 0.010911,
+            surrogate_ece: 0.000393,
+            spearman_vs_slot1: 0.982247,
+          },
+          runtime_sec: 256.23,
+        },
+      },
+      models: [{ model: "lgb_vd_3seed", family: "LightGBM", oof_auc: 0.948878, oof_logloss: 0.044712 }],
+      ensembles: [
+        {
+          strategy: "F1_Pruned_r0999_RankLogit_C0.10",
+          nested_oof_auc: 0.949422,
+          nested_logloss: 0.044623,
+          delta_vs_best_single: 0.000544,
+          weights: { lgb_vd_3seed: 0.5 },
+        },
+      ],
+      discovery_counts: { total: 9, confirmed: 6, rejected_or_nuanced: 4 },
+      total_runtime_sec: 536.73,
+    });
+    vi.spyOn(api, "discoveries").mockResolvedValue({
+      discoveries: [
+        {
+          id: "DISC-01",
+          track: "Track 2",
+          title: "Finite Discrete Value Pools",
+          hypothesis: "Test",
+          methodology: "Test",
+          sample_size: "999,944",
+          statistical_evidence: "98.5% collision",
+          effect_size: "+4.77 bps",
+          validation_result: "Confirmed",
+          limitations: "Synthetic finite pools",
+          reproducibility: "python src/deep_excavation.py",
+        },
+      ],
+      statistical_tests: [],
+      fdr_meta: { n_hypotheses_tested: 15, fdr_method: "Benjamini-Hochberg" },
+    });
+    vi.spyOn(api, "eda").mockResolvedValue({
+      track1_dataset_forensics: {
+        n_train: 699960,
+        n_test: 299984,
+        n_orig: 20000,
+        missing_cells_train: 0,
+        missing_cells_test: 0,
+        exact_24col_dups_train: 0,
+        exact_24col_dups_test: 0,
+        exact_24col_test_in_train: 0,
+        precision_anomalies: [],
+        structural_invariants: [],
+      },
+      track2_distribution_science: {
+        numeric_distributions: [],
+        quantile_curves_15: { merchant_risk_score: [] },
+        categorical_and_flag_profiles: {},
+      },
+      track3_orig_vs_synth: {
+        orig_fraud_rate_pct: 1.695,
+        synth_fraud_rate_pct: 1.67,
+        copula_spearman_frobenius_num_flag: 0.2205,
+        max_abs_spearman_shift: 0.0926,
+        per_feature_divergence: [],
+        top_distorted_pairs: [],
+        conditional_target_shifts: [],
+      },
+      track4_feature_relationships: {
+        mi_sample_size: 100000,
+        target_mutual_information: [],
+        strong_feature_edges: [],
+      },
+      track6_feature_interactions: {
+        risk_flag_stacking: [],
+        pairwise_glm_interactions: [],
+      },
+    });
+    vi.spyOn(api, "archetypes").mockResolvedValue({
+      archetypes_table: [],
+      track5_fraud_archetypes: {
+        n_frauds_clustered: 11689,
+        kmeans_sweep: [],
+        selected_archetype_k: 4,
+        selected_silhouette: 0.115,
+        split_half_ari: 0.46,
+        hdbscan_n_clusters: 4,
+        hdbscan_noise_pct: 27.46,
+        isolation_forest_auc: 0.8666,
+        isolation_forest_deciles: [],
+        manifold_tsne_grid_24x24: [],
+        manifold_archetype_centers: [],
+      },
+    });
+    vi.spyOn(api, "forensicsXai").mockResolvedValue({
+      track7_error_forensics: {
+        f1_optimal_threshold: 0.26817,
+        counts: { tp: 5610, fn: 6079, fp: 4481, tn: 683790 },
+        feature_shifts_fn_tp_fp_tn: [],
+        fn_clustering_k4_silhouette: 0.0916,
+        fn_failure_modes: [],
+        label_conflict_resolutions: [],
+      },
+      track8_xai: {
+        explainer_scope: "Fold-0 LightGBM Surrogate",
+        base_value_logit: -6.3557,
+        global_mean_abs_shap: [],
+        permutation_auc_importance: [],
+        shap_dependence_curves: {},
+        top_shap_interactions: [],
+        subgroup_shap_tp_vs_fn: [],
+        pdp_and_ale: { merchant_risk_score: { pdp: [], ale: [] } },
+      },
+      track9_model_disagreement: {
+        spearman_matrix: [],
+        residual_error_corr_matrix: [],
+        regime_auc_comparison: [],
+        complementarity_counts: {
+          lgb_fn_rescued_by_spline_gam: 230,
+          lgb_fn_rescued_by_nn_emb: 40,
+          lgb_fp_cleared_by_spline_gam: 591,
+        },
+      },
+      track11_calibration_science: {
+        model_calibration_profiles: [],
+        slot1_subgroup_calibration: { merchant_category: [], active_flags: [] },
+      },
+    });
+    vi.spyOn(api, "thresholds").mockResolvedValue({
+      operating_points: [],
+      summary: { total_fraud_dollars: 1291687.48, mean_fraud_ticket: 110.5, mean_legit_ticket: 79.37 },
+    });
+    vi.spyOn(api, "simulateThreshold").mockResolvedValue({
+      alert_rate_pct: 1.44,
+      interpolated_threshold: 0.2685,
+      estimated_alerts: 10079,
+      tp: 5607,
+      fp: 4472,
+      fn: 6082,
+      tn: 683799,
+      precision: 0.5563,
+      recall: 0.4797,
+      f1: 0.5152,
+      lift_vs_prior: 33.31,
+      dollar_capture_rate_pct: 49.99,
+      fraud_dollars_captured: 645673.31,
+      fraud_dollars_missed: 646014.17,
+      gross_loss_prevented_usd: 925155.0,
+      review_ops_cost_usd: 45355.5,
+      net_financial_benefit_usd: 879799.5,
+      roi_multiple: 20.4,
+    });
+    vi.spyOn(api, "scoreTransaction").mockResolvedValue({
+      is_surrogate_simulation: true,
+      simulation_notice: "Simulation notice",
+      risk_tier: "Critical (Top 1% Alert Tier)",
+      blended_probability: 0.9996,
+      lgb_surrogate_prob: 0.9995,
+      spline_gam_prob: 0.9998,
+      base_logit: -6.3557,
+      predicted_logit: 7.97,
+      active_risk_flags: 4,
+      top_contributors: [{ feature: "cvv_retry_count", value: "2", shap_logit: 3.96 }],
+      surrogate_oof_auc: 0.948053,
+      slot1_benchmark_oof_auc: 0.949422,
+    });
+  });
+
+  it("renders Executive Intelligence and switches cleanly across all 6 modules", async () => {
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getAllByText(/0.949422/).length).toBeGreaterThan(0);
+    });
+    expect(screen.getByText(/Finite Discrete Value Pools/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Data & Synthetic Audit/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Data Explorer & Synthetic Generator Reverse Engineering/)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Fraud Discovery Lab/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Fraud Discovery Lab & Exact Interaction Saturation/)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Explainability & Forensics/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Explainability, Failure Modes & Six-Family Synergy/)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Decision Simulator/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Decision Simulator & Alert Budget Optimizer/)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Transaction Sandbox/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Transaction Sandbox & Live TreeSHAP Attribution/)).toBeTruthy();
+      expect(screen.getAllByText(/\[Synthetic Simulation\]/).length).toBeGreaterThan(0);
+    });
+  });
+});

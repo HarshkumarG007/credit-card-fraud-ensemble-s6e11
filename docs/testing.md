@@ -44,4 +44,17 @@ Configured via `pyproject.toml` (`pythonpath = ["src"]`, custom marker `requires
 
 - **Permutation Check (`L-03`):** Permuting labels before inner-OOF encoding confirms AUC collapses near `0.50` within `3 * σ_null` (`σ_null = 0.002693`).
 - **CI Root-Cause Resolution (`3a864bc`):** CI Run `#1` failed collection with `ModuleNotFoundError: No module named 'catboost'` because module-level `tests/test_pipeline.py` imported `build_view_d` -> `tune_view_d_fold0` -> `catboost`. Resolved cleanly via lazy import inside `eval_fold0_catboost()`, deferring View imports inside `test_view_d_and_view_e_zero_leakage_fixture()`, and adding `pythonpath = ["src"]`.
-- **Verification Cadence:** Run `python -m pytest -v tests/test_pipeline.py` locally (`9/9`) and `python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py` (`5/5`) before pushing any commit.
+- **Verification Cadence:** Run `python -m pytest -v tests/test_pipeline.py tests/test_workbench.py` locally (`13/13`), `python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py` (`5/5` CI-safe), and `npm --prefix frontend run build && npm --prefix frontend test` before pushing any commit.
+
+## 5. Stage A & Stage B Workbench Verification Suite (`tests/test_workbench.py`, `frontend/`, Security Audit)
+
+1. **Backend & Surrogate Verification (`tests/test_workbench.py` — `4/4` passing):**
+   - `test_excavation_artifacts_and_sqlite_schema`: Verifies `reports/deep_excavation.json`, `statistical_tests.json`, `discovery_registry.json`, and all 7 SQLite tables (`metadata`, `models`, `ensembles`, `statistical_tests`, `discoveries`, `fraud_archetypes`, `operating_points`).
+   - `test_api_analytics_endpoints_clean_and_aggregate_only`: Exercises `/api/health`, `/api/overview`, `/api/eda`, `/api/archetypes`, `/api/forensics-xai`, `/api/discoveries`, `/api/thresholds`, and `POST /api/simulate-threshold`; asserts aggregate-only privacy flags (`raw_data_exposed=False`).
+   - `test_surrogate_scoring_and_strict_bounds`: Validates `POST /api/score` `[Synthetic Simulation]` tagging, finite risk probabilities, TreeSHAP top-contributor output, and Pydantic `422` rejection on invalid categorical/out-of-range inputs.
+   - `test_surrogate_bspline_reconstruction_matches_sklearn`: Proves our pure-NumPy pickle-free Cox-de Boor B-Spline evaluator matches scikit-learn `SplineTransformer` within `< 1e-10` numerical tolerance.
+2. **Frontend Build & UI Tests:**
+   - `tsc && vite build` compiles all 6 views (`Executive`, `Explorer`, `Archetypes`, `Forensics`, `Decision`, `Sandbox`) cleanly with zero strict TypeScript errors.
+   - `frontend/src/App.test.tsx` (`Vitest` + `@testing-library/react`, `1/1` passing) verifies initial data hydration, badge rendering, and interactive navigation across all 6 workbench views.
+3. **Security, Handle Redaction & Same-Command HTTP Probe:**
+   - Automated audit confirms `0` occurrences of personal Kaggle handle across `src/`, `backend/`, `frontend/src/`, `docs/`, `reports/`, `tests/`, `notebooks/`, and `README.md`; verifies `92` `oof/*.npy` and `6` `submissions/*.csv` remain untouched; confirms live Uvicorn `/api/health` responds cleanly. *(Note: host Chrome remote debugging (`DevToolsActivePort`) was unavailable, so full interactive Chromium DOM screenshots await host Chrome debugging opt-in.)*

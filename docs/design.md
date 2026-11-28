@@ -8,10 +8,10 @@
 
 ## 1. Scope & Stance
 
-No frontend, web app, or inference API exists (`PRD` non-goals). Design here standardizes:
-1. Script & notebook entry-point contracts and persisted artifact formats.
-2. Diagnostic chart design, palette consistency, and metric decimal precision.
-3. Concise evidence-driven reporting across `reports/`, `README.md`, and `docs/`.
+During Kaggle Phases 1–9 (`ADR-0002`), no web UI existed. Under **`ADR-017`**, scope extends into a two-layer **Fraud Intelligence & Research Platform**:
+1. Script & notebook research engine (`src/deep_excavation.py`, `notebooks/s6e11_deep_excavation.ipynb`, `reports/deep_eda_report.md`).
+2. Local-first **Fraud Intelligence Workbench** (`backend/` FastAPI + SQLite, `frontend/` React + TypeScript + Vite + Tailwind CSS + Plotly/Recharts) featuring 6 interactive workspaces: *Executive Intelligence*, *Data Explorer*, *Fraud Discovery Lab*, *Explainability & Forensics*, *Decision Intelligence*, and *Transaction Sandbox*.
+3. Strict design discipline: calm analytical precision, quantitative evidence cards (Hypothesis/Method/N/Effect/CI/Limitations), explicit `[Synthetic Simulation]` labeling, and zero raw competition rows exposed.
 
 ## 2. Actual Pipeline Interfaces (`src/`)
 

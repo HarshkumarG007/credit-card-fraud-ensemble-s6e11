@@ -1,7 +1,7 @@
 # Project Context & Persistent Memory Log (`playground-series-s6e11`)
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · last updated 2026-11-28 · **Phases 1–9 + GitHub Portfolio + CI Fix Complete** (only post-deadline Private LB retrospective `M6-6` remains)
+- **Status:** v3 · last updated 2026-11-29 · **Phases 1–9 + Stage A (12-Track Excavation) + Stage B (Full-Stack Workbench) Complete** (only post-deadline Private LB retrospective `M6-6` remains)
 - **Related:** [task.md](task.md) · [decisions.md](decisions.md) · [rules.md](rules.md) · [PRD.md](PRD.md) · [methodology.md](methodology.md)
 
 ---
@@ -39,6 +39,8 @@ Competitive tabular ML engineering pipeline for **Kaggle Playground Series — S
 - **Discrete Codebook Discovery & View B -> C -> D -> D+ -> E (`src/probe_error_and_exact_te.py`, `src/build_view_*.py`):** Discovered all 9 numeric columns derive from finite discrete pools (`98.3%–100%` collision rate, `84.8%–100%` overlap with `credit_card_fraud_2026.csv`); built leak-free inner-OOF log-odds TEs verified at `0.00e+00` permutation diff (`View D 134 cols`, `View E 143 cols`).
 - **6-Family 45-Model Zoo (`oof/`):** `LightGBM` (`L=2..4`), `XGBoost CUDA` (`lossguide L=4`), `CatBoost GPU` (`d=3..4`), `Spline-GAM LR`, calibrated Kaggle `T4 TabM` (`tabm_ple = 0.946589`, `tabm_plr = 0.945051`), and CPU `PyTorch EntityGatedResMLP` (`nn_emb_ve = 0.946834`, `+0.006232` over `nn`).
 - **Phases 8–9 Hygiene, Diagnostics, Pytest & Portfolio Packaging:** Root cleanup (`catboost_info/`, stale `oof/baseline_lgb_metrics.json`), `validate_submission()` centralized in `src/utils.py`, [reports/final_imbalanced_diagnostics.json](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/final_imbalanced_diagnostics.json) (`Brier=0.010799`, `F1-opt=0.5152`), `tests/test_pipeline.py` (`9/9` locally; `5/5` CI-safe), [notebooks/s6e11_final_pipeline.ipynb](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/notebooks/s6e11_final_pipeline.ipynb), `README.md`, `assets/*.png`, and full 12-file `docs/` sync.
+- **Stage A (12-Track Research Excavation Engine, `src/deep_excavation.py`):** Completed in `536.73s` (`<= 0.40 GiB` RSS); uncovered generative balance/copula/CVV shifts, `K=4` stealth vs high-ticket fraud archetypes (`IsoForest=0.8666`), exact 2×2×2 Haldane-Anscombe geo/category saturation (`ST-10 beta=-0.7964, z=-11.801`), `TabM PLE` `+156 bps` regime lead on `velocity==0`, `230` Spline-GAM FN rescues, `15` BH-FDR tests + `9` formal discovery records (`DISC-01..09`), [reports/deep_eda_report.md](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/deep_eda_report.md), [notebooks/s6e11_deep_excavation.ipynb](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/notebooks/s6e11_deep_excavation.ipynb), and `assets/excavation_01..06.png`.
+- **Stage B (Local-First Fraud Intelligence Workbench, `backend/` & `frontend/`):** Built aggregate-only read-only SQLite store (`backend/data/workbench.db`), FastAPI API, pickle-free `0.80 LightGBM + 0.20 Spline-GAM` surrogate (`0.948053` OOF, `< 1e-10` B-spline parity) with live TreeSHAP, and 6-module React 18 + TypeScript + Vite + Tailwind v4 + Recharts SPA (`tests/test_workbench.py` `4/4`, Vitest `1/1`, `tsc && vite build`).
 
 ## 4. Complete Benchmark Ledger (Key Experiments)
 
@@ -81,6 +83,7 @@ Competitive tabular ML engineering pipeline for **Kaggle Playground Series — S
 | 2026-11-28 | Test assertion assumed wrong `PR-AUC > 0.70` | Unrealistic threshold for `1.67%` fraud rate | Corrected to `s1["pr_auc"] > single["pr_auc"] > 10 * base_rate` | `test_imbalanced_diagnostics_artifact_sanity` |
 | 2026-11-28 | GitHub CI `#1` `ModuleNotFoundError: catboost` | `test_pipeline.py` imported `build_view_d` -> `tune_view_d_fold0` -> top-level `CatBoostClassifier` | Lazy catboost import inside `eval_fold0_catboost()`, deferred heavy view imports inside test body, `pythonpath = ["src"]` (`3a864bc`) | Local `-m "not requires_kaggle_data"` `5/5` passed |
 | 2026-11-28 | Personal Kaggle handle visible in screenshot & draft docs | User privacy request (`ADR-016`) | Redacted `assets/kaggle_leaderboard.png` and scrubbed literal handle across `docs/` | `Select-String` zero matches |
+| 2026-11-29 | Track 6 L-BFGS interaction GLM gave wrong sign on `No Auth x cvv >= 2` | L-BFGS early stopping on unbalanced 4th cell (`n_11=404 << n_00=631,374`) | Replaced with exact closed-form 2×2×2 Haldane-Anscombe MLE in `track_archetypes_forensics.py`; updated `ST-10`/`ST-11`/`DISC-05` + plots `05`/`06` | Exact sign parity & `13/13` pytest |
 
 ## 7. Lessons Learned & Open Approvals
 

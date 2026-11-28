@@ -6,6 +6,20 @@ external/
 oof/
 submissions/
 
+# Research platform runtime DB & large model bundles (regenerable)
+backend/data/*.db
+backend/data/*.sqlite
+backend/data/*.duckdb
+backend/data/*.duckdb.wal
+artifacts/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+node_modules/
+playwright-report/
+test-results/
+
 # Python / Pytest / Tooling caches
 __pycache__/
 *.py[cod]

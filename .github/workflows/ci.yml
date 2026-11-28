@@ -26,8 +26,33 @@ jobs:
 
       - name: Syntax check CI-safe modules
         run: |
-          python -m py_compile src/utils.py src/baseline.py src/features.py src/evaluate_imbalanced.py tests/test_pipeline.py
+          python -m py_compile src/utils.py src/baseline.py src/features.py src/evaluate_imbalanced.py src/research/stats_helpers.py src/build_deep_notebook.py tests/test_pipeline.py
 
       - name: Run data-independent verification suite
         run: |
           python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py
+
+  frontend-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: TypeScript check & Vite build
+        run: npm run build
+
+      - name: Run React Vitest workbench smoke tests
+        run: npm test

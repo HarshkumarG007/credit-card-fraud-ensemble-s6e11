@@ -43,10 +43,10 @@ Given `699,960` labeled training rows (`24` features + target `is_fraud`) and `2
 - **T2.** Never generate an unvalidated submission; enforce strict zero-leakage permutation invariance (`max |va1 - va2| = 0.00e+00`) and full schema assertions (`validate_submission()`).
 - **T3.** Complete the end-to-end MUST path first (`M0`→`M1`→`M2`→`M6` + packaging), then iterate high-ROI multi-view features and 6-family model diversity (`LightGBM`, `XGBoost CUDA`, `CatBoost GPU`, `Spline-GAM LR`, `TabM PLE/PLR`, `PyTorch EntityGatedResMLP`).
 
-**Non-goals (confirmed enforced)**
+**Non-goals (superseded in part by `ADR-017`)**
 
-- Never optimize models by thresholded F1/accuracy or apply SMOTE/resampling (raw augmentation rejected at `-0.000220` CV).
-- No web frontend, inference microservice, or external MLOps SaaS tracker.
+- Never optimize competition models by thresholded F1/accuracy or apply SMOTE/resampling (raw augmentation rejected at `-0.000220` CV).
+- **Platform Extension (`ADR-017`, approved 2026-11-29):** Beyond the locked competition pipeline, deliver a 12-track scientific excavation (`Stage A`) and a local-first aggregate-only **Fraud Intelligence & Research Workbench** (`Stage B`: `SQLite` + `FastAPI` + `React/TypeScript/Vite/Tailwind/Plotly/Recharts`) with strict surrogate labeling and zero raw CSV exposure.
 
 ## 4. Target users
 

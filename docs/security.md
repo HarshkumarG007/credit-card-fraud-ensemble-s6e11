@@ -40,3 +40,11 @@ Tracked GitHub repository (`HarshkumarG007/credit-card-fraud-ensemble-s6e11`) ex
 - [x] Personal Kaggle handle redacted in [assets/kaggle_leaderboard.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/assets/kaggle_leaderboard.png) and scrubbed from all docs (`Select-String` verified clean).
 - [x] `playground-series-s6e11/` intact and strictly unmodified (SHA-256 verified in `data_card.md §6`).
 - [x] All dependencies OSI-approved and competition-compliant; GitHub Actions CI executes without GPU/cloud secret exposure.
+
+## 6. Stage B Workbench API, SQLite & Frontend Safeguards (`ADR-017`)
+
+- **Strict Aggregate-Only Backend:** `backend/` (`FastAPI` + `SQLite`) never opens or queries `playground-series-s6e11/*.csv` at request time. It reads only pre-computed JSON aggregates (`reports/deep_excavation.json`, `statistical_tests.json`, `discovery_registry.json`), SQLite aggregate tables, and the isolated surrogate booster bundle (`artifacts/surrogate/`).
+- **Strict Pydantic Input Validation & Bounds:** All `POST /api/score` and `/api/simulate-threshold` inputs enforce explicit types, numeric min/max domain bounds, allowed categorical literals, and zero `eval`/`exec`/`shell=True` execution.
+- **SQLite Hygiene:** Parameterized queries exclusively (`sqlite3` / SQLAlchemy bound parameters); no string-interpolated SQL.
+- **Surrogate & Synthetic Simulation Disclaimers:** Every live `/api/score` response and UI Transaction Sandbox payload includes explicit `"is_surrogate_simulation": true` metadata noting that predictions come from an experimental local surrogate (`LightGBM + Spline-GAM`, independently calibrated & benchmarked) over user-supplied synthetic inputs—not real customer records or live banking production probabilities.
+- **Local-First Deployment Boundary:** Serve locally on `127.0.0.1` (`localhost`) during competition window (until after `2026-11-30 23:59 UTC`), restricting CORS origins to localhost development ports. Public cloud deployment occurs only after competition close and final disclosure review.

@@ -60,9 +60,12 @@ playground-series-s6e11/ (READ-ONLY)
 | Ensembler & Submitter | `src/ensemble.py`, `src/submit.py` | `src/ensemble.py` | Saved `oof/*.npy` → 3 validated CSVs + `reports/item9_ensemble_results.json` |
 | Imbalanced diagnostics | Evaluation reporter | `src/evaluate_imbalanced.py` | OOF arrays → `reports/final_imbalanced_diagnostics.json` |
 | Kaggle packaging | Deployment notebook | `notebooks/s6e11_final_pipeline.ipynb` | Self-contained 8-cell `.ipynb` |
-| Automated tests & CI | Verification suite | `tests/test_pipeline.py`, `.github/workflows/ci.yml`, `pyproject.toml` | `pytest` (`9` tests locally, `5` CI-safe) |
+| Automated tests & CI | Verification suite | `tests/test_pipeline.py`, `tests/test_workbench.py`, `frontend/src/App.test.tsx`, `.github/workflows/ci.yml` | `pytest` (`13` tests locally, `5` CI-safe) + Vitest + Vite build |
+| Stage A Research Engine | 12-track excavation | `src/research/*.py`, `src/deep_excavation.py`, `src/build_deep_notebook.py` | Aggregate JSONs, `reports/deep_eda_report.md`, `.ipynb`, `assets/excavation_01..06.png` |
+| Stage B Backend & Surrogate | Workbench API | `backend/{main,db,schemas,surrogate_scorer}.py`, `backend/data/workbench.db`, `artifacts/surrogate/` | Read-only SQLite analytics + pickle-free LightGBM + Spline-GAM simulator (`0.948053` OOF) |
+| Stage B Frontend UI | Interactive Workbench | `frontend/src/{App,api,types,components/*,views/*}` | 6-module React 18 / TypeScript / Tailwind v4 / Recharts SPA |
 
-**Dependency invariant:** Neither `src/` nor `tests/` executes `notebooks/`; `ensemble.py` and `evaluate_imbalanced.py` consume only persisted `oof/*.npy` arrays and `reports/item9_ensemble_results.json` without retraining any Level-1 model. Note also: `build_view_d.py` imports `EXACT_CODEBOOK_9` / `multismooth_woe_te` from `tune_view_d_fold0.py`, which lazy-imports `CatBoostClassifier` inside `eval_fold0_catboost()` (`3a864bc`) so CI collection stays free of heavy GPU packages.
+**Dependency invariant:** Neither `src/` nor `tests/` executes `notebooks/`; `ensemble.py` and `evaluate_imbalanced.py` consume only persisted `oof/*.npy` arrays and `reports/item9_ensemble_results.json` without retraining any Level-1 model. Note also: `build_view_d.py` imports `EXACT_CODEBOOK_9` / `multismooth_woe_te` from `tune_view_d_fold0.py`, which lazy-imports `CatBoostClassifier` inside `eval_fold0_catboost()` (`3a864bc`) so CI collection stays free of heavy GPU packages. Stage B FastAPI opens `backend/data/workbench.db` strictly in read-only SQLite URI mode (`mode=ro`) with parameterized queries, never reading competition CSVs (`playground-series-s6e11/`).
 
 ## 4. Technology stack (Verified Environment)
 
@@ -73,10 +76,14 @@ playground-series-s6e11/ (READ-ONLY)
 | Classical ML & metrics | `scikit-learn` | `1.6.1` | BSD-3-Clause |
 | Gradient boosting | `lightgbm`, `xgboost`, `catboost` | `4.6.0`, `3.0.5`, `1.2.8` | MIT, Apache-2.0, Apache-2.0 |
 | Deep learning | `torch` | `2.8.0+cpu` | BSD-3-Clause |
-| Visualization | `matplotlib`, `seaborn` | `3.10.6`, `0.13.2` | PSF-based, BSD-3-Clause |
+| Visualization & XAI | `matplotlib`, `seaborn`, `shap` | `3.10.6`, `0.13.2`, verified | PSF-based, BSD-3-Clause, MIT |
+| Workbench Backend | `fastapi`, `uvicorn`, `pydantic`, SQLite | Verified live | MIT, BSD-3-Clause, MIT, Public Domain |
+| Workbench Frontend | Node `v22.17.0`, React `18.3.1`, TypeScript, Vite, Tailwind v4, Recharts, Vitest | Verified live | MIT |
 | Notebook & testing | `nbformat`, `pytest`, `psutil` | `5.10.4`, `9.1.1`, `7.0.0` | BSD-3-Clause, MIT, BSD-3-Clause |
 
-Note: `polars` / `optuna` are not required by `requirements.txt` (`requirements.txt` pins minimum bounds for the `13` packages above); GitHub Actions CI installs only `numpy`, `pandas`, `scipy`, `scikit-learn`, `lightgbm`, `nbformat`, and `pytest`.
+Note: `polars` / `optuna` are not required by `requirements.txt`; GitHub Actions CI runs Python CI-safe tests (`numpy`, `pandas`, `scipy`, `scikit-learn`, `lightgbm`, `nbformat`, `pytest`) alongside a dedicated Node `22` `frontend-verify` job (`npm ci && npm run build && npm test`).
+
+... (Stage B workbench architecture finalized under `ADR-017`)
 
 ## 5. Data flow and contracts
 
