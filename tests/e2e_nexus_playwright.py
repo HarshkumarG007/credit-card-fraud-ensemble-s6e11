@@ -1,0 +1,268 @@
+"""Self-contained live headless Chromium E2E verification suite for NEXUS // FRAUD INTELLIGENCE.
+
+Launches the real FastAPI + DuckDB/SQLite backend and Vite production preview server on
+127.0.0.1, drives full desktop (1440x900) and mobile (390x844) user journeys in Chromium
+(including WebGL 3D Core + 2D Safe Fallback, Dark/Light themes, Ctrl+K command palette,
+Discovery Investigation + Bookmark/Compare/Export, DuckDB OLAP slicing, Archetype-to-Sandbox
+TreeSHAP simulation, fixed ROI cost/recovery slider recalculation), asserts zero console/
+network errors, and captures verified UI screenshots under assets/.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from playwright.sync_api import Page, expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS_DIR = ROOT / "assets"
+BACKEND_PORT = 8000
+FRONTEND_PORT = 4173
+BASE_URL = f"http://127.0.0.1:{FRONTEND_PORT}"
+
+
+def _wait_http_ok(url: str, timeout_s: float = 35.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    last_err: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2.0) as resp:
+                if 200 <= resp.status < 400:
+                    return
+        except Exception as exc:  # pragma: no cover - polling loop
+            last_err = exc
+        time.sleep(0.3)
+    raise RuntimeError(f"Service at {url} did not become ready within {timeout_s}s: {last_err}")
+
+
+def _port_open(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.25)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _start_services() -> list[subprocess.Popen[Any]]:
+    if _port_open(BACKEND_PORT) or _port_open(FRONTEND_PORT):
+        raise RuntimeError(
+            f"Ports {BACKEND_PORT}/{FRONTEND_PORT} already occupied; stop existing local servers before running E2E."
+        )
+
+    backend_proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(BACKEND_PORT)],
+        cwd=str(ROOT),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    _wait_http_ok(f"http://127.0.0.1:{BACKEND_PORT}/api/health")
+
+    npm_cmd = "npm.cmd" if os.name == "nt" else "npm"
+    frontend_proc = subprocess.Popen(
+        [npm_cmd, "--prefix", "frontend", "run", "preview", "--", "--host", "127.0.0.1", "--port", str(FRONTEND_PORT), "--strictPort"],
+        cwd=str(ROOT),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    _wait_http_ok(BASE_URL)
+    return [backend_proc, frontend_proc]
+
+
+def _stop_services(procs: list[subprocess.Popen[Any]]) -> None:
+    for proc in reversed(procs):
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+def _attach_error_listeners(page: Page, console_errors: list[str], page_errors: list[str], bad_responses: list[str]) -> None:
+    def on_console(msg: Any) -> None:
+        if msg.type == "error":
+            text = msg.text
+            # Ignore benign headless WebGL fallback warnings only if canvas falls back cleanly
+            console_errors.append(text)
+
+    page.on("console", on_console)
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.on(
+        "response",
+        lambda res: bad_responses.append(f"{res.status} {res.url}") if res.status >= 400 else None,
+    )
+
+
+def run_desktop_journey(page: Page) -> None:
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+    bad_responses: list[str] = []
+    _attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+    page.goto(BASE_URL, wait_until="networkidle")
+    expect(page.get_by_text("Beyond the visible signal.")).to_be_visible()
+
+    # Env 00 landing must hide CommandDock nav (separated visual cinema vs command workstation)
+    expect(page.locator('nav[aria-label="NEXUS Environments"]')).to_have_count(0)
+
+    # Allow 3D WebGL core / staggered hero animation to settle, then save verified desktop screenshot
+    page.wait_for_timeout(900)
+    page.screenshot(path=str(ASSETS_DIR / "nexus_entry_landing.png"), full_page=False)
+
+    # Toggle Light -> Dark theme
+    theme_btn = page.get_by_role("button", name="Toggle Light/Dark Research Theme")
+    theme_btn.click()
+    expect(page.locator("html")).to_have_class(re.compile(r"\btheme-light\b"))
+    theme_btn.click()
+    expect(page.locator("html")).not_to_have_class(re.compile(r"\btheme-light\b"))
+
+    # Cycle motion modes: 3D: Full -> Motion: Reduced -> 2D: WebGL Safe -> verify 2D fallback -> back to 3D: Full
+    page.get_by_role("button", name="3D: Full").click()
+    expect(page.get_by_role("button", name="Motion: Reduced")).to_be_visible()
+    page.get_by_role("button", name="Motion: Reduced").click()
+    expect(page.get_by_role("button", name="2D: WebGL Safe")).to_be_visible()
+    expect(page.get_by_text("2D Precision Constellation Active")).to_be_visible()
+    page.get_by_role("button", name="2D: WebGL Safe").click()
+    expect(page.get_by_role("button", name="3D: Full")).to_be_visible()
+
+    # Enter Command Center (Env 01)
+    page.get_by_role("button", name=re.compile(r"ENTER INTELLIGENCE CENTER", re.I)).click()
+    expect(page.locator('nav[aria-label="NEXUS Environments"]')).to_be_visible()
+    expect(page.get_by_text("0.949422").first).to_be_visible()
+    page.wait_for_timeout(700)
+    page.screenshot(path=str(ASSETS_DIR / "nexus_command_center.png"), full_page=False)
+
+    # Ctrl+K Command Palette -> jump straight to DISC-10 investigation
+    page.keyboard.press("Control+k")
+    palette = page.get_by_role("dialog", name="NEXUS Command Palette")
+    expect(palette).to_be_visible()
+    palette.locator("input").fill("DISC-10")
+    palette.get_by_role("button", name=re.compile(r"DISC-10")).first.click()
+
+    expect(page.get_by_role("button", name=re.compile(r"Back to Discovery Engine", re.I))).to_be_visible()
+    expect(page.get_by_text("Statistical Evidence Trail")).to_be_visible()
+    expect(page.locator(".js-plotly-plot").first).to_be_visible()
+
+    # Return to Discovery Engine cards -> toggle DISC-04 bookmark (default 2 -> 3) -> Compare modal -> verify /api/export/report
+    page.get_by_role("button", name=re.compile(r"Back to Discovery Engine", re.I)).click()
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(ASSETS_DIR / "nexus_discovery_engine.png"), full_page=False)
+
+    page.get_by_role("button", name="Bookmark DISC-04").click()
+    page.get_by_role("button", name="Compare (3)").click()
+    cmp_dialog = page.get_by_role("dialog", name="Discovery Side-by-Side Comparison")
+    expect(cmp_dialog).to_be_visible()
+    expect(cmp_dialog.get_by_text("DISC-01")).to_be_visible()
+    expect(cmp_dialog.get_by_text("DISC-04")).to_be_visible()
+    expect(cmp_dialog.get_by_text("DISC-10")).to_be_visible()
+    cmp_dialog.locator("button").first.click()
+    expect(cmp_dialog).to_have_count(0)
+
+    export_resp = page.request.get(f"{BASE_URL}/api/export/report?format=markdown&ids=DISC-01,DISC-10")
+    assert export_resp.status == 200, f"Export endpoint failed with {export_resp.status}"
+    md_text = export_resp.text()
+    assert "DISC-01" in md_text and "DISC-10" in md_text
+
+    # Env 03 Data & DuckDB Lab -> OLAP filter by Gift Cards
+    page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Data & DuckDB Lab")).click()
+    expect(page.get_by_text("DuckDB + Parquet Multi-Dimensional Segment OLAP Explorer")).to_be_visible()
+    with page.expect_response(lambda r: "/api/research/cube" in r.url and "Gift" in r.url and r.status == 200):
+        page.get_by_label("Merchant Category").select_option("Gift Cards")
+    expect(page.locator("table tbody tr").first).to_contain_text("Gift Cards")
+
+    # Env 04 Archetype & Failures -> jump A2 centroid into Env 06 Simulation Sandbox
+    page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Archetype & Failures")).click()
+    expect(page.get_by_text("Exact Closed-Form")).to_be_visible()
+    with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200):
+        page.get_by_role("button", name=re.compile(r"Inspect in Simulation")).nth(2).click()
+
+    expect(page.get_by_text("[Synthetic Simulation]")).to_be_visible()
+    expect(page.locator(".js-plotly-plot").first).to_be_visible()
+
+    # Click Safe Harbor preset -> confirm low risk probability (< 5%) both in API payload and rendered DOM
+    prob_loc = page.locator("text=Blended Prob").locator("..").locator(".mono-num")
+    with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200) as resp_info:
+        page.get_by_role("button", name=re.compile(r"Safe Harbor", re.I)).click()
+    score_json = resp_info.value.json()
+    expected_pct = f"{score_json['blended_probability'] * 100:.2f}%"
+    expect(prob_loc).to_have_text(expected_pct)
+    assert score_json["blended_probability"] < 0.05, f"Expected Safe Harbor < 5%, got {score_json['blended_probability']}"
+
+    # Env 05 Ensemble & ROI -> update review cost slider -> confirm live recalculation via /api/simulate-threshold
+    page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Ensemble & ROI")).click()
+    expect(page.get_by_text("Net Financial Benefit")).to_be_visible()
+    benefit_loc = page.locator("text=Net Financial Benefit").locator("..").locator(".text-lg")
+    before_benefit = benefit_loc.inner_text()
+
+    with page.expect_response(lambda r: "/api/simulate-threshold" in r.url and r.status == 200) as roi_info:
+        page.locator("#nx-cost-slider").fill("40")
+        page.locator("#nx-cost-slider").dispatch_event("change")
+    roi_json = roi_info.value.json()
+    expected_benefit = f"${round(roi_json['net_financial_benefit_usd']):,}"
+    expect(benefit_loc).to_have_text(expected_benefit)
+    assert before_benefit != expected_benefit, f"ROI Net Financial Benefit did not update ({before_benefit} == {expected_benefit})"
+
+    assert not page_errors, f"Uncaught page errors detected: {page_errors}"
+    assert not bad_responses, f"HTTP >= 400 responses detected: {bad_responses}"
+    assert not console_errors, f"Console errors detected: {console_errors}"
+
+
+def run_mobile_journey(page: Page) -> None:
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+    bad_responses: list[str] = []
+    _attach_error_listeners(page, console_errors, page_errors, bad_responses)
+
+    page.goto(BASE_URL, wait_until="networkidle")
+    expect(page.get_by_text("Beyond the visible signal.")).to_be_visible()
+    scroll_w = page.evaluate("document.documentElement.scrollWidth")
+    assert scroll_w <= 420, f"Mobile horizontal overflow on Entry: scrollWidth={scroll_w}"
+
+    page.get_by_role("button", name=re.compile(r"ENTER INTELLIGENCE CENTER", re.I)).click()
+    expect(page.locator('nav[aria-label="NEXUS Environments"]')).to_be_visible()
+
+    assert not page_errors, f"Mobile uncaught page errors: {page_errors}"
+    assert not bad_responses, f"Mobile HTTP >= 400 responses: {bad_responses}"
+    assert not console_errors, f"Mobile console errors: {console_errors}"
+
+
+def main() -> int:
+    procs = _start_services()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                headless=True,
+                args=[
+                    "--use-gl=angle",
+                    "--use-angle=swiftshader-webgl",
+                    "--enable-webgl",
+                    "--ignore-gpu-blocklist",
+                ],
+            )
+            try:
+                desktop_ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+                desktop_page = desktop_ctx.new_page()
+                run_desktop_journey(desktop_page)
+                desktop_ctx.close()
+
+                mobile_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                mobile_page = mobile_ctx.new_page()
+                run_mobile_journey(mobile_page)
+                mobile_ctx.close()
+            finally:
+                browser.close()
+        print("E2E_NEXUS_PLAYWRIGHT_PASS: desktop (1440x900) + mobile (390x844), 0 console/page/HTTP errors.")
+        return 0
+    finally:
+        _stop_services(procs)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -57,4 +57,17 @@ Configured via `pyproject.toml` (`pythonpath = ["src"]`, custom marker `requires
    - `tsc && vite build` compiles all 6 views (`Executive`, `Explorer`, `Archetypes`, `Forensics`, `Decision`, `Sandbox`) cleanly with zero strict TypeScript errors.
    - `frontend/src/App.test.tsx` (`Vitest` + `@testing-library/react`, `1/1` passing) verifies initial data hydration, badge rendering, and interactive navigation across all 6 workbench views.
 3. **Security, Handle Redaction & Same-Command HTTP Probe:**
-   - Automated audit confirms `0` occurrences of personal Kaggle handle across `src/`, `backend/`, `frontend/src/`, `docs/`, `reports/`, `tests/`, `notebooks/`, and `README.md`; verifies `92` `oof/*.npy` and `6` `submissions/*.csv` remain untouched; confirms live Uvicorn `/api/health` responds cleanly. *(Note: host Chrome remote debugging (`DevToolsActivePort`) was unavailable, so full interactive Chromium DOM screenshots await host Chrome debugging opt-in.)*
+   - Automated audit confirms `0` occurrences of personal Kaggle handle across `src/`, `backend/`, `frontend/src/`, `docs/`, `reports/`, `tests/`, `notebooks/`, and `README.md`; verifies `92` `oof/*.npy` and `6` `submissions/*.csv` remain untouched; confirms live Uvicorn `/api/health` responds cleanly.
+
+## 6. NEXUS Workbench, DuckDB OLAP, Playwright E2E & Accessibility Verification (Phases 02–06)
+
+1. **Backend Integration Suite (`tests/test_workbench.py` — `4` tests):**
+   - Verifies all `8` Parquet OLAP cubes (`artifacts/parquet/*.parquet`) and read-only `backend/data/workbench.duckdb` (`435` aggregated segment cells in `olap_segment_cubes`, `45` models in `models_registry`, `12` records in `discoveries` tagged across `Validated: 6`, `Exploratory: 2`, `Rejected: 3`, `Inconclusive: 1`).
+   - Exercises DuckDB endpoints (`/api/spatial`, `/api/research/cube`, `/api/discoveries/{id}`, `/api/discoveries/compare`, `/api/export/report?format=markdown|json|csv`).
+   - Enforces Bug #1 fix on `POST /api/simulate-threshold` (`manual_review_cost_usd` & `recovery_rate` sensitivity on true `fraud_dollars_captured`, plus Pydantic `extra="forbid"` `422` rejection on stale keys) and Bug #2 fix on `POST /api/score` (synchronized `DeviceTypeLiteral` rejecting non-vocab values with `422`).
+2. **Production Build & Unit Suite (`frontend/`):**
+   - `tsc && vite build` bundles lazy-loaded Three.js WebGL chunks, Plotly Cartesian, Recharts, Framer Motion, and GSAP cleanly with `0` external font CDN calls.
+   - `vitest run` verifies UI theme toggling, motion fallback, Discovery investigation focus, DuckDB Lab, Ensemble ROI, and Sandbox `[Synthetic Simulation]` rendering (`1/1` passed).
+3. **Headless Chromium E2E Walkthrough (`tests/e2e_nexus_playwright.py`):**
+   - Launches real `uvicorn backend.main:app` (`127.0.0.1:8000`) + `vite preview` (`127.0.0.1:4173`) inside a self-contained runner over SwiftShader WebGL Chromium across **Desktop (`1440×900`)** and **Mobile (`390×844`)**.
+   - Verifies uncluttered `Env 00` Landing (`CommandDock` hidden on entry, WebGL Core rendered), Dark/Light toggle, `3D: Full -> Motion: Reduced -> 2D: WebGL Safe` fallback (`2D Precision Constellation Active`), `Ctrl+K` command palette jump to `DISC-10`, Discovery Bookmarking/Side-by-Side Comparison/Markdown Export, DuckDB `"Gift Cards"` segment slicing, `A2` Archetype-to-Simulation transfer + Safe Harbor `< 5%` TreeSHAP check, fixed `/api/simulate-threshold` ROI recalculation, mobile horizontal fit (`scrollWidth <= 420`), and **0 console errors, 0 uncaught page errors, 0 HTTP >= 400 responses**.

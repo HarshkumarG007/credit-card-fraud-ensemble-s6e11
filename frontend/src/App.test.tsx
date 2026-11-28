@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { api } from "./api";
@@ -13,12 +13,14 @@ vi.mock("recharts", async () => {
   };
 });
 
-describe("S6E11 Fraud Workbench UI", () => {
+describe("NEXUS Fraud Intelligence Command Center UI", () => {
   beforeEach(() => {
     vi.spyOn(api, "health").mockResolvedValue({
       status: "ok",
+      platform: "NEXUS // FRAUD INTELLIGENCE",
       privacy_mode: "aggregate_only",
       raw_data_exposed: false,
+      duckdb_ready: true,
       surrogate_ready: true,
     });
     vi.spyOn(api, "overview").mockResolvedValue({
@@ -74,7 +76,7 @@ describe("S6E11 Fraud Workbench UI", () => {
           runtime_sec: 256.23,
         },
       },
-      models: [{ model: "lgb_vd_3seed", family: "LightGBM", oof_auc: 0.948878, oof_logloss: 0.044712 }],
+      models: [{ model: "lgb_vd_3seed", family: "LightGBM", oof_auc: 0.948878, oof_logloss: 0.044712, coord_x: 0, coord_y: 0, coord_z: 0, slot1_weight: 0.5, in_slot1: true }],
       ensembles: [
         {
           strategy: "F1_Pruned_r0999_RankLogit_C0.10",
@@ -84,8 +86,27 @@ describe("S6E11 Fraud Workbench UI", () => {
           weights: { lgb_vd_3seed: 0.5 },
         },
       ],
-      discovery_counts: { total: 9, confirmed: 6, rejected_or_nuanced: 4 },
+      discovery_counts: {
+        total: 12,
+        confirmed: 6,
+        rejected_or_nuanced: 6,
+        epistemic: { Validated: 6, Exploratory: 2, Rejected: 3, Inconclusive: 1 },
+      },
       total_runtime_sec: 536.73,
+    });
+    vi.spyOn(api, "spatial").mockResolvedValue({
+      models_3d: [{ model: "lgb_vd_3seed", family: "LightGBM", oof_auc: 0.948878, oof_logloss: 0.044712, slot1_weight: 0.5, in_slot1: true, coord_x: 0, coord_y: 0, coord_z: 0 }],
+      feature_nodes_3d: [
+        { feature: "velocity_score", domain: "Velocity", mi_bits: 0.0075, mean_abs_shap: 0.826, perm_auc_drop: 0.058, orig_synth_nwd: 0.11, codebook_collision_pct: 99.93, univariate_roc_auc: 0.71, coord_x: 1, coord_y: 1, coord_z: 1 },
+      ],
+      feature_edges_3d: [],
+      archetype_manifold_3d: [],
+    });
+    vi.spyOn(api, "researchCube").mockResolvedValue({
+      engine: "DuckDB",
+      filters: {},
+      summary: { total_rows: 1000, total_frauds: 50, empirical_fraud_pct: 5.0, total_volume_usd: 50000, fraud_exposure_usd: 5000, slot1_mean_pred_pct: 4.9 },
+      segments: [],
     });
     vi.spyOn(api, "discoveries").mockResolvedValue({
       discoveries: [
@@ -99,7 +120,24 @@ describe("S6E11 Fraud Workbench UI", () => {
           statistical_evidence: "98.5% collision",
           effect_size: "+4.77 bps",
           validation_result: "Confirmed",
+          epistemic_status: "Validated",
+          evidence_view_type: "codebooks",
           limitations: "Synthetic finite pools",
+          reproducibility: "python src/deep_excavation.py",
+        },
+        {
+          id: "DISC-10",
+          track: "Track 9",
+          title: "Neural Advantage in Zero Velocity",
+          hypothesis: "Test",
+          methodology: "Test",
+          sample_size: "48,499",
+          statistical_evidence: "+156 bps",
+          effect_size: "+156 bps",
+          validation_result: "Exploratory",
+          epistemic_status: "Exploratory",
+          evidence_view_type: "vel0_neural_lift",
+          limitations: "k=19 positives",
           reproducibility: "python src/deep_excavation.py",
         },
       ],
@@ -133,15 +171,8 @@ describe("S6E11 Fraud Workbench UI", () => {
         top_distorted_pairs: [],
         conditional_target_shifts: [],
       },
-      track4_feature_relationships: {
-        mi_sample_size: 100000,
-        target_mutual_information: [],
-        strong_feature_edges: [],
-      },
-      track6_feature_interactions: {
-        risk_flag_stacking: [],
-        pairwise_glm_interactions: [],
-      },
+      track4_feature_relationships: { mi_sample_size: 100000, target_mutual_information: [], strong_feature_edges: [] },
+      track6_feature_interactions: { risk_flag_stacking: [], pairwise_glm_interactions: [] },
     });
     vi.spyOn(api, "archetypes").mockResolvedValue({
       archetypes_table: [],
@@ -182,11 +213,7 @@ describe("S6E11 Fraud Workbench UI", () => {
         spearman_matrix: [],
         residual_error_corr_matrix: [],
         regime_auc_comparison: [],
-        complementarity_counts: {
-          lgb_fn_rescued_by_spline_gam: 230,
-          lgb_fn_rescued_by_nn_emb: 40,
-          lgb_fp_cleared_by_spline_gam: 591,
-        },
+        complementarity_counts: { lgb_fn_rescued_by_spline_gam: 230, lgb_fn_rescued_by_nn_emb: 40, lgb_fp_cleared_by_spline_gam: 591 },
       },
       track11_calibration_science: {
         model_calibration_profiles: [],
@@ -212,10 +239,10 @@ describe("S6E11 Fraud Workbench UI", () => {
       dollar_capture_rate_pct: 49.99,
       fraud_dollars_captured: 645673.31,
       fraud_dollars_missed: 646014.17,
-      gross_loss_prevented_usd: 925155.0,
-      review_ops_cost_usd: 45355.5,
-      net_financial_benefit_usd: 879799.5,
-      roi_multiple: 20.4,
+      gross_loss_prevented_usd: 548822.31,
+      review_ops_cost_usd: 120948.0,
+      net_financial_benefit_usd: 427874.31,
+      roi_multiple: 4.54,
     });
     vi.spyOn(api, "scoreTransaction").mockResolvedValue({
       is_surrogate_simulation: true,
@@ -233,36 +260,47 @@ describe("S6E11 Fraud Workbench UI", () => {
     });
   });
 
-  it("renders Executive Intelligence and switches cleanly across all 6 modules", async () => {
+  it("renders NEXUS Cinematic Entry, toggles light/motion, opens Discovery investigation & switches environments", async () => {
     render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText(/Beyond the visible signal\./i)).toBeTruthy();
+    });
+
+    // Toggle theme and accessibility motion mode cleanly
+    fireEvent.click(screen.getByRole("button", { name: /Toggle Light\/Dark Research Theme/i }));
+    expect(document.documentElement.classList.contains("theme-light")).toBe(true);
+
+    // Enter Command Center
+    fireEvent.click(screen.getByRole("button", { name: /ENTER INTELLIGENCE CENTER/i }));
     await waitFor(() => {
       expect(screen.getAllByText(/0.949422/).length).toBeGreaterThan(0);
     });
-    expect(screen.getByText(/Finite Discrete Value Pools/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Data & Synthetic Audit/i }));
+    const nav = within(screen.getByRole("navigation", { name: "NEXUS Environments" }));
+
+    // Jump into Discovery Engine & inspect dedicated investigation
+    fireEvent.click(nav.getByRole("button", { name: /02.*Discovery Engine/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Data Explorer & Synthetic Generator Reverse Engineering/)).toBeTruthy();
+      expect(screen.getByText(/Finite Discrete Value Pools/)).toBeTruthy();
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: /Open Investigation/i })[0]);
+    await waitFor(() => {
+      expect(screen.getByText(/Back to Discovery Engine/i)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Fraud Discovery Lab/i }));
+    // Navigate remaining environments
+    fireEvent.click(nav.getByRole("button", { name: /03.*Data & DuckDB Lab/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Fraud Discovery Lab & Exact Interaction Saturation/)).toBeTruthy();
+      expect(screen.getByText(/DuckDB \+ Parquet Multi-Dimensional Segment OLAP Explorer/i)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Explainability & Forensics/i }));
+    fireEvent.click(nav.getByRole("button", { name: /05.*Ensemble & ROI/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Explainability, Failure Modes & Six-Family Synergy/)).toBeTruthy();
+      expect(screen.getByText(/Interactive Decision Policy & Financial ROI Controls/i)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Decision Simulator/i }));
+    fireEvent.click(nav.getByRole("button", { name: /06.*Live Simulation/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Decision Simulator & Alert Budget Optimizer/)).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Transaction Sandbox/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/Transaction Sandbox & Live TreeSHAP Attribution/)).toBeTruthy();
       expect(screen.getAllByText(/\[Synthetic Simulation\]/).length).toBeGreaterThan(0);
     });
   });

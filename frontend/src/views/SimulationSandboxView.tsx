@@ -1,29 +1,21 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Play, Sparkles } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { api } from "../api";
 import { PanelCard } from "../components/PanelCard";
+import { PlotlyChart } from "../components/PlotlyChart";
 import type {
   ArchetypesResponse,
   OverviewResponse,
+  ThemeMode,
   TransactionScoreResponse,
   TransactionSimulationInput,
 } from "../types";
 
-interface SandboxViewProps {
+interface SimulationSandboxViewProps {
   overview: OverviewResponse;
   archetypes: ArchetypesResponse;
   initialPreset: { input: TransactionSimulationInput; label: string } | null;
+  theme: ThemeMode;
 }
 
 const DEFAULT_HIGH_RISK: TransactionSimulationInput = {
@@ -80,15 +72,16 @@ const SAFE_HARBOR_PRESET: TransactionSimulationInput = {
   is_ai_generated_scam_attempt: false,
 };
 
-export function SandboxView({ overview, archetypes, initialPreset }: SandboxViewProps) {
-  const [form, setForm] = useState<TransactionSimulationInput>(
-    initialPreset?.input ?? DEFAULT_HIGH_RISK,
-  );
-  const [activePresetLabel, setActivePresetLabel] = useState<string>(
-    initialPreset?.label ?? "High-Severity Cross-Border Attack",
-  );
+export function SimulationSandboxView({
+  overview,
+  archetypes,
+  initialPreset,
+  theme,
+}: SimulationSandboxViewProps) {
+  const [form, setForm] = useState<TransactionSimulationInput>(initialPreset?.input ?? DEFAULT_HIGH_RISK);
+  const [activeLabel, setActiveLabel] = useState<string>(initialPreset?.label ?? "High-Severity Cross-Border Attack");
   const [result, setResult] = useState<TransactionScoreResponse | null>(null);
-  const [scoring, setScoring] = useState<boolean>(false);
+  const [scoring, setScoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const catLevels = overview.kpis.surrogate.cat_levels;
@@ -109,7 +102,7 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
   useEffect(() => {
     if (initialPreset) {
       setForm(initialPreset.input);
-      setActivePresetLabel(initialPreset.label);
+      setActiveLabel(initialPreset.label);
       void runScore(initialPreset.input);
     } else {
       void runScore(DEFAULT_HIGH_RISK);
@@ -118,28 +111,23 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
 
   const applyPreset = (input: TransactionSimulationInput, label: string) => {
     setForm(input);
-    setActivePresetLabel(label);
+    setActiveLabel(label);
     void runScore(input);
   };
 
-  const shapChart = result
-    ? result.top_contributors.map((c) => ({
-        label: `${c.feature}=${c.value}`,
-        shap_logit: c.shap_logit,
-      }))
-    : [];
+  const shapReversed = result ? [...result.top_contributors].reverse() : [];
 
   return (
     <div className="space-y-6">
-      <header className="border-b border-slate-800/80 pb-5">
-        <span className="text-[11px] font-semibold uppercase tracking-widest text-amber-400">
-          Interactive Surrogate Risk Simulator · [Synthetic Simulation Only]
+      <header className="border-b border-slate-700/40 pb-4">
+        <span className="mono-num text-[11px] font-semibold uppercase tracking-widest text-amber-400">
+          ENV 06 · LIVE SIMULATION & SURROGATE TREESHAP INFERENCE
         </span>
-        <h2 className="mt-1 text-2xl font-bold tracking-tight text-white">
-          Transaction Sandbox & Live TreeSHAP Attribution
+        <h2 className="font-display nx-heading mt-1 text-2xl font-bold tracking-tight">
+          Interactive Transaction Sandbox & Log-Odds Decomposition
         </h2>
-        <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-400">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             <strong className="font-semibold">[Synthetic Simulation]</strong>{" "}
             {overview.kpis.surrogate.simulation_disclaimer}
@@ -148,18 +136,18 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-slate-400">Scenario Presets:</span>
+        <span className="nx-muted text-xs font-semibold">Scenario Presets:</span>
         <button
           type="button"
           onClick={() => applyPreset(DEFAULT_HIGH_RISK, "High-Severity Cross-Border Attack")}
-          className="rounded-lg border border-rose-500/35 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/25"
+          className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-300"
         >
           Cross-Border Attack
         </button>
         <button
           type="button"
-          onClick={() => applyPreset(SAFE_HARBOR_PRESET, "Zero-Velocity Protective Safe Harbor")}
-          className="rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
+          onClick={() => applyPreset(SAFE_HARBOR_PRESET, "Zero-Velocity Safe Harbor")}
+          className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-300"
         >
           Safe Harbor (vel=0, mrs&lt;13.1)
         </button>
@@ -167,10 +155,8 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
           <button
             key={arch.cluster_id}
             type="button"
-            onClick={() =>
-              applyPreset(arch.synthetic_centroid, `Archetype A${arch.cluster_id}: ${arch.descriptor}`)
-            }
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-500/40 hover:bg-slate-800"
+            onClick={() => applyPreset(arch.synthetic_centroid, `Archetype A${arch.cluster_id}: ${arch.descriptor}`)}
+            className="nx-panel-alt nx-heading rounded-lg px-3 py-1.5 text-xs font-medium hover:border-cyan-400/50"
           >
             A{arch.cluster_id} Centroid
           </button>
@@ -180,8 +166,8 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <PanelCard
           title="24-Feature Synthetic Transaction Inputs"
-          subtitle={`Active Scenario: ${activePresetLabel}`}
-          badge="Pydantic Bounded"
+          subtitle={`Scenario: ${activeLabel}`}
+          badge="Dataset Schema Locked"
           className="xl:col-span-6"
         >
           <form
@@ -199,14 +185,14 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
                   ["velocity_score", "Velocity Score (0-100)", 0, 100, 0.5],
                   ["cvv_retry_count", "CVV Retries (0-5)", 0, 5, 1],
                   ["customer_age", "Customer Age (18-100)", 18, 100, 1],
-                  ["txn_count_last_24h", "Txns Last 24h", 0, 100, 1],
-                  ["hours_since_last_txn", "Hours Since Last", 0, 2000, 0.5],
+                  ["txn_count_last_24h", "Txns Last 24h", 0, 50, 1],
+                  ["hours_since_last_txn", "Hours Since Last", 0, 500, 0.5],
                   ["account_balance_usd", "Account Balance ($)", 0, 500000, 25],
                   ["distance_from_home_km", "Home Distance (km)", 0, 5000, 1],
                 ] as const
               ).map(([field, label, min, max, step]) => (
-                <label key={field} className="block text-[11px] text-slate-300">
-                  <span className="mb-1 block text-slate-400">{label}</span>
+                <label key={field} className="block text-[11px]">
+                  <span className="nx-muted mb-1 block">{label}</span>
                   <input
                     type="number"
                     min={min}
@@ -214,7 +200,7 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
                     step={step}
                     value={form[field]}
                     onChange={(e) => setForm({ ...form, [field]: Number(e.target.value) })}
-                    className="mono-num w-full rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                    className="mono-num nx-panel-alt nx-heading w-full rounded-md px-2.5 py-1.5 text-xs outline-none focus:border-cyan-400"
                   />
                 </label>
               ))}
@@ -230,36 +216,34 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
                   ["device_type", "Device Type"],
                 ] as const
               ).map(([field, label]) => (
-                <label key={field} className="block text-[11px] text-slate-300">
-                  <span className="mb-1 block text-slate-400">{label}</span>
+                <label key={field} className="block text-[11px]">
+                  <span className="nx-muted mb-1 block">{label}</span>
                   <select
                     value={form[field]}
                     onChange={(e) => setForm({ ...form, [field]: e.target.value })}
-                    className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                    className="nx-panel-alt nx-heading w-full rounded-md px-2 py-1.5 text-xs outline-none focus:border-cyan-400"
                   >
                     {(catLevels[field] ?? []).map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
+                      <option key={opt} value={opt}>{opt}</option>
                     ))}
                   </select>
                 </label>
               ))}
 
-              <label className="block text-[11px] text-slate-300">
-                <span className="mb-1 block text-slate-400">Prior Disputes (0-20)</span>
+              <label className="block text-[11px]">
+                <span className="nx-muted mb-1 block">Prior Disputes (0-20)</span>
                 <input
                   type="number"
                   min={0}
                   max={20}
                   value={form.prior_disputes}
                   onChange={(e) => setForm({ ...form, prior_disputes: Number(e.target.value) })}
-                  className="mono-num w-full rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  className="mono-num nx-panel-alt nx-heading w-full rounded-md px-2.5 py-1.5 text-xs outline-none focus:border-cyan-400"
                 />
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {(
                 [
                   ["is_foreign_transaction", "Foreign Txn"],
@@ -270,17 +254,14 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
                   ["is_ai_generated_scam_attempt", "AI Scam Attempt"],
                 ] as const
               ).map(([field, label]) => (
-                <label
-                  key={field}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2 text-xs text-slate-200"
-                >
+                <label key={field} className="nx-panel-alt flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs">
                   <input
                     type="checkbox"
                     checked={form[field]}
                     onChange={(e) => setForm({ ...form, [field]: e.target.checked })}
                     className="accent-cyan-400"
                   />
-                  <span>{label}</span>
+                  <span className="nx-heading">{label}</span>
                 </label>
               ))}
             </div>
@@ -288,10 +269,10 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
             <button
               type="submit"
               disabled={scoring}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-cyan-300 disabled:opacity-60"
             >
               <Play className="h-4 w-4" />
-              {scoring ? "Evaluating Surrogate & TreeSHAP..." : "Run Surrogate Score & Live TreeSHAP"}
+              {scoring ? "Computing Surrogate & TreeSHAP..." : "Execute Surrogate Score & Live TreeSHAP"}
             </button>
             {error && <p className="text-xs text-rose-400">{error}</p>}
           </form>
@@ -301,66 +282,66 @@ export function SandboxView({ overview, archetypes, initialPreset }: SandboxView
           {result && (
             <>
               <PanelCard
-                title="Surrogate Fraud Assessment"
+                title="Surrogate Assessment Output"
                 subtitle={result.risk_tier}
                 badge="Synthetic Simulation"
                 badgeTone="amber"
               >
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-                    <div className="text-[11px] text-slate-400">Blended Prob</div>
-                    <div className="mono-num mt-0.5 text-xl font-bold text-cyan-300">
+                  <div className="nx-panel-alt rounded-xl p-3">
+                    <div className="nx-muted text-[10px]">Blended Prob</div>
+                    <div className="mono-num mt-0.5 text-xl font-bold text-cyan-400">
                       {(result.blended_probability * 100).toFixed(2)}%
                     </div>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-                    <div className="text-[11px] text-slate-400">LGB / Spline-GAM</div>
-                    <div className="mono-num mt-0.5 text-sm font-semibold text-slate-100">
+                  <div className="nx-panel-alt rounded-xl p-3">
+                    <div className="nx-muted text-[10px]">LGB / Spline-GAM</div>
+                    <div className="mono-num nx-heading mt-0.5 text-sm font-semibold">
                       {(result.lgb_surrogate_prob * 100).toFixed(2)}% / {(result.spline_gam_prob * 100).toFixed(2)}%
                     </div>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-                    <div className="text-[11px] text-slate-400">Predicted Logit</div>
-                    <div className="mono-num mt-0.5 text-lg font-bold text-amber-300">
+                  <div className="nx-panel-alt rounded-xl p-3">
+                    <div className="nx-muted text-[10px]">Predicted Logit</div>
+                    <div className="mono-num mt-0.5 text-lg font-bold text-amber-400">
                       {result.predicted_logit >= 0 ? `+${result.predicted_logit.toFixed(2)}` : result.predicted_logit.toFixed(2)}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-                    <div className="text-[11px] text-slate-400">Active Flags</div>
-                    <div className="mono-num mt-0.5 text-xl font-bold text-white">{result.active_risk_flags} / 5</div>
+                  <div className="nx-panel-alt rounded-xl p-3">
+                    <div className="nx-muted text-[10px]">Active Flags</div>
+                    <div className="mono-num nx-heading mt-0.5 text-xl font-bold">{result.active_risk_flags} / 5</div>
                   </div>
                 </div>
               </PanelCard>
 
               <PanelCard
-                title="Live Transaction TreeSHAP Log-Odds Contributions"
-                subtitle={`Base logit = ${result.base_logit.toFixed(4)} · Orange increases risk, Emerald lowers risk`}
-                badge="Top 12 Feature Shifts"
-                badgeTone="indigo"
+                title="Live Transaction TreeSHAP Attribution (Plotly)"
+                subtitle={`Base logit = ${result.base_logit.toFixed(4)} · Amber increases risk, Emerald reduces risk`}
+                badge="Top 12 Feature Contributions"
+                badgeTone="violet"
               >
-                <div className="h-[340px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={shapChart} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 4 }}>
-                      <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" horizontal={false} />
-                      <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                      <YAxis type="category" dataKey="label" width={170} tick={{ fill: "#cbd5e1", fontSize: 11 }} />
-                      <Tooltip
-                        contentStyle={{ backgroundColor: "#0b1120", borderColor: "#334155", borderRadius: "8px", fontSize: "12px" }}
-                        formatter={(v: number) => [v >= 0 ? `+${v.toFixed(4)}` : v.toFixed(4), "SHAP Logit"]}
-                      />
-                      <ReferenceLine x={0} stroke="#64748b" />
-                      <Bar dataKey="shap_logit" radius={[0, 4, 4, 0]}>
-                        {shapChart.map((entry) => (
-                          <Cell key={entry.label} fill={entry.shap_logit >= 0 ? "#f59e0b" : "#10b981"} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+                <PlotlyChart
+                  theme={theme}
+                  height={335}
+                  data={[
+                    {
+                      type: "bar",
+                      orientation: "h",
+                      y: shapReversed.map((c) => `${c.feature}=${c.value}`),
+                      x: shapReversed.map((c) => c.shap_logit),
+                      marker: {
+                        color: shapReversed.map((c) => (c.shap_logit >= 0 ? "#f59e0b" : "#10b981")),
+                      },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: "SHAP Logit Contribution" },
+                    margin: { l: 175, r: 18, t: 10, b: 42 },
+                  }}
+                />
+                <div className="nx-muted mt-2 flex items-center gap-1.5 text-[11px]">
                   <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
                   <span>
-                    Pickle-free pure NumPy B-Spline + LightGBM Fold-0 Explainer ({result.surrogate_oof_auc.toFixed(6)} OOF vs Slot 1 {result.slot1_benchmark_oof_auc.toFixed(6)}).
+                    Pickle-free pure NumPy B-Spline + LightGBM Fold-0 TreeSHAP ({result.surrogate_oof_auc.toFixed(6)} OOF vs Slot 1 {result.slot1_benchmark_oof_auc.toFixed(6)}).
                   </span>
                 </div>
               </PanelCard>

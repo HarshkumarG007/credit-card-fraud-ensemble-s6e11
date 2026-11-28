@@ -125,16 +125,48 @@ Full 12-track scientific excavation & FDR-adjusted discovery report: [`reports/d
 
 ---
 
-## Fraud Intelligence & Research Platform (Interactive Workbench)
+## NEXUS // FRAUD INTELLIGENCE — Spatial Research & Decision Command Center
 
-Beyond competition scoring, this workspace includes an aggregate-only **Fraud Intelligence & Research Platform** backed by SQLite (`backend/data/workbench.db`), FastAPI (`backend/main.py`), an isolated pickle-free LightGBM + Spline-GAM surrogate (`artifacts/surrogate/`, clearly labeled **`[Synthetic Simulation]`**), and a 6-module **React + TypeScript + Tailwind + Recharts** UI (`frontend/`):
+> *"See the patterns. Understand the risk. Reveal the unseen."*
 
-1. **Executive Intelligence** — Model leaderboard, 6-family allocation, and `DISC-01..09` / `ST-01..15` Benjamini-Hochberg hypothesis ledger.
-2. **Data & Synthetic Audit** — Orig-vs-Synth drift (`nWD`, `KS`, `PSI`, `JSD`), codebook collision table, 15-quantile risk curves, and safe harbors.
-3. **Fraud Discovery Lab** — Privacy-safe `24×24` t-SNE density manifold, `K=4` behavioral archetypes, `IsolationForest` contrast, and exact 2×2×2 Haldane-Anscombe saturation tests.
-4. **Explainability & Forensics** — Global TreeSHAP vs Permutation AUC, ALE non-linearities, `FN vs TP` failure modes, collision ambiguity table, regime dominance, and reliability curves.
-5. **Decision Simulator** — Live `POST /api/simulate-threshold` capacity/cost/recovery ROI optimizer across `$1,291,687.48` fraud exposure.
-6. **Transaction Sandbox** — 24-feature live scenario editor & archetype centroid presets scored with live TreeSHAP logit attribution (`0.948053` surrogate).
+Beyond competition scoring, the `nexus-workbench` release elevates this project into an air-gapped, aggregate-only **Fraud Intelligence & Research Platform** backed by **8 Parquet OLAP cubes** (`artifacts/parquet/`), read-only **DuckDB** (`backend/data/workbench.duckdb`) + SQLite (`workbench.db`), **FastAPI** (`backend/main.py`), an isolated pickle-free LightGBM + Spline-GAM surrogate (`0.948053` OOF with live TreeSHAP, labeled **`[Synthetic Simulation]`**), and a dual-theme **React 18 + TypeScript + Three.js R3F + Plotly + Recharts + Framer Motion + GSAP** interface (`frontend/`):
+
+<p align="center">
+  <img src="assets/nexus_entry_landing.png" width="460" alt="NEXUS Intelligence Core 3D Fresnel Landing Portal">
+  <img src="assets/nexus_command_center.png" width="460" alt="NEXUS Executive Command Center and 3D Six-Family MDS Matrix">
+</p>
+<p align="center">
+  <img src="assets/nexus_discovery_engine.png" width="760" alt="NEXUS Intelligence Discovery Engine with Epistemic Filtering and Compare/Export">
+</p>
+
+### Seven Spatial Environments (`Env 00..06`)
+- **`00 Intelligence Core`**: Interactive **3D R3F + custom GLSL Fresnel core** surrounded by 6 model families and 24 outer signal nodes, with Dark/Light theme toggle and `3D: Full / Motion: Reduced / 2D: WebGL Safe` accessibility switcher.
+- **`01 Command Center`**: Slot 1 (`0.949422` / LB `0.94960`) telemetry, filterable 45-model leaderboard, and **3D classical MDS model disagreement space** (`1 - Spearman r`).
+- **`02 Discovery Engine`**: Search & filter **`12` Epistemic Discoveries** (`6 Validated · 2 Exploratory · 3 Rejected · 1 Inconclusive`) + `15` BH-FDR tests, dedicated Investigation views with tailored Plotly verification charts, bookmarking, side-by-side comparison modal, and `.md`/`.json`/`.csv` report export (`Ctrl/Cmd + K` quick jump).
+- **`03 Data & DuckDB Lab`**: Rotatable **3D Feature-Copula Dependence Graph**, dynamic **DuckDB + Parquet OLAP slicer** across `435` segment cubes (`GET /api/research/cube`), and Orig-vs-Synth Wasserstein/KS/PSI/JSD shift explorer.
+- **`04 Archetype & Failures`**: Zoomable **3D Fraud Archetype & Stealth Density Landscape** (`K=4`), `IsolationForest` (`0.8666`) failure contrast, exact 2×2×2 Haldane-Anscombe saturation tests (`ST-10`), `FN vs TP` rank-biserial forensics, and 1-click centroid launch into Simulation.
+- **`05 Ensemble & ROI`**: Six-family regime dominance (`TabM PLE +156 bps` on `vel==0`, `230` Spline-GAM FN rescues), reliability calibration, and live `POST /api/simulate-threshold` capacity/cost/recovery ROI optimizer across `$1,291,687.48` exposure.
+- **`06 Live Simulation`**: 24-feature scenario builder (`DeviceTypeLiteral` synchronized, `[Synthetic Simulation]`), Safe Harbor (`< 5%`) & A0–A3 presets, and real-time TreeSHAP log-odds waterfall.
+
+<details>
+<summary>12 Epistemic Research Discoveries (DISC-01..12 · Benjamini-Hochberg FDR Registry)</summary>
+
+| ID | Epistemic State | Finding | Measured Effect |
+| :--- | :--- | :--- | :--- |
+| `DISC-01` | `Validated` | Continuous numerics stem from discrete pools (`98.3%–100%` collision) | `+0.000477` CV (`Spline-GAM +0.001349`) |
+| `DISC-02` | `Rejected` | Sequential `id` carries zero target leakage (`r=-0.000644, q=0.5898`) | `-0.000110` Fold-0 AUC |
+| `DISC-03` | `Rejected` | Appending 20k raw orig rows degrades CV (`balance KS=0.1880`) | `-0.000220` CV (kept v2 oracle logits `0.933789`) |
+| `DISC-04` | `Validated` | `velocity==0` (`0.039%`) & `mrs<13.1` (`0.000%`) safe harbors | `42x–100x+` risk reduction (`q < 1e-48`) |
+| `DISC-05` | `Validated` | Binary flags stack log-linearly except geo/category saturation | Geo `beta=-0.7964`, `z=-11.80` |
+| `DISC-06` | `Validated` | Fraud splits into `K=4` behavioral regimes beyond global outliers | `IsoForest 0.8666` vs `0.949422` (`+0.0828`) |
+| `DISC-07` | `Validated` | FNs concentrate in low-flag stealth txns & Top-8 collisions | `cvv r_rb=-0.4489`, `mrs r_rb=-0.2589` |
+| `DISC-08` | `Validated` | Six-family Rank-Logit (`r<=0.999`) beats best single model `5/5` folds | `+0.000544` ROC-AUC / `+0.001893` PR-AUC |
+| `DISC-09` | `Rejected` | Intraday hour (`0..23`) carries negligible fraud seasonality | `Cramer's V = 0.00341`, `q = 0.1499` |
+| `DISC-10` | `Exploratory` | Neural tabular models lead GBDTs inside `velocity==0` (`k=19`) | `+156.3 bps` (`TabM 0.942546` vs `LGB 0.926920`) |
+| `DISC-11` | `Exploratory` | Integer `.00` dollar amounts show weak elevation (`OR=1.264`) | `Cramer's V = 0.00295` (tiny standalone gain) |
+| `DISC-12` | `Inconclusive` | All 5 binary flags active (`n=4`, `4/4`) has wide tail interval | Wilson `95% CI [51.01%, 100.0%]` |
+
+</details>
 
 ---
 
@@ -142,26 +174,32 @@ Beyond competition scoring, this workspace includes an aggregate-only **Fraud In
 
 ```text
 ├── .github/workflows/ci.yml              # Python ML checks + Node 22 TypeScript/Vitest CI
-├── assets/                               # Kaggle screenshots + excavation_01..06 publication plots
-├── backend/                              # FastAPI read-only SQLite analytics & surrogate simulation API
-├── docs/                                 # Governance specs, testing strategy, & ADR-001..ADR-017
-├── frontend/                             # React 18 + TypeScript + Vite + Tailwind v4 + Recharts UI
+├── artifacts/parquet/                    # 8 pre-aggregated OLAP Parquet cubes & 3D spatial embeddings
+├── assets/                               # Kaggle screenshots, excavation plots & NEXUS UI captures
+├── backend/                              # FastAPI read-only DuckDB+SQLite analytics, Export & TreeSHAP API
+├── docs/                                 # Governance specs, NEXUS design system & ADR-001..ADR-017
+├── frontend/                             # React 18 + TS + Three.js R3F + Plotly + Recharts + Motion UI
 ├── notebooks/
 │   ├── s6e11_final_pipeline.ipynb        # Self-contained Kaggle-ready dual-path pipeline
 │   └── s6e11_deep_excavation.ipynb       # 12-track interactive Plotly scientific notebook
 ├── reports/                              # Verified JSON metrics, deep_eda_report.md, discovery registry
 ├── src/
-│   ├── research/                         # 12-track excavation engine, Haldane GLMs, TreeSHAP, plots
-│   ├── deep_excavation.py                # Reproducible research runner + workbench.db builder
+│   ├── research/                         # 12-track excavation engine, Haldane GLMs, TreeSHAP, nexus_olap.py
+│   ├── deep_excavation.py                # Reproducible research runner + workbench DB builder
 │   ├── build_deep_notebook.py            # Aggregate-driven Plotly research notebook builder
 │   ├── utils.py                          # Shared data loader, canonical CV splits, & submission gate
 │   ├── baseline.py ... ensemble.py       # Multi-view 6-family training & strict nested stacking
 │   └── evaluate_imbalanced.py            # PR-AUC, Brier, LogLoss, Top-K%, & F1-optimal diagnostics
-└── tests/
-    ├── test_pipeline.py                  # ML & leakage verification suite (9/9 locally; 5/5 CI-safe)
-    └── test_workbench.py                 # FastAPI, SQLite & B-Spline equivalence tests (4/4 passing)
+├── tests/
+│   ├── test_pipeline.py                  # ML & leakage verification suite (9/9 locally; 5/5 CI-safe)
+│   ├── test_workbench.py                 # FastAPI, DuckDB/SQLite, ROI/DeviceType & B-Spline tests (4/4)
+│   └── e2e_nexus_playwright.py           # Live headless Chromium E2E & WebGL/a11y/mobile suite
+├── Dockerfile.backend                    # Minimal FastAPI + DuckDB + LightGBM/TreeSHAP container
+├── Dockerfile.frontend                   # Multi-stage Vite build + Nginx SPA/API proxy
+└── docker-compose.yml                    # Local-first 127.0.0.1 stack mounting aggregates :ro
 ```
 
+- Product & Visual Design System: [`docs/nexus_design_system.md`](docs/nexus_design_system.md)
 - Deep 12-Track Scientific Excavation Report: [`reports/deep_eda_report.md`](reports/deep_eda_report.md)
 - Retrospective EDA & Shipped Summary: [`reports/eda_and_modeling_plan.md`](reports/eda_and_modeling_plan.md)
 - Architecture Decision Records: [`docs/decisions.md`](docs/decisions.md) (`ADR-001` through `ADR-017`)
@@ -179,15 +217,19 @@ python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py
 # 2. Place Kaggle competition files in playground-series-s6e11/ (read-only), then run full suite:
 python -m pytest -v tests/test_pipeline.py tests/test_workbench.py
 
-# 3. Reproduce full 12-track deep excavation, charts, SQLite DB & surrogate simulator bundle:
+# 3. Reproduce full 12-track excavation, Parquet OLAP cubes, DuckDB/SQLite stores & surrogate:
 python -u src/deep_excavation.py
+python -u src/research/nexus_olap.py
 python -u src/build_deep_notebook.py
 
-# 4. Launch Local-First Interactive Workbench UI + API (two terminals):
+# 4. Launch Local-First NEXUS Command Center via Docker Compose (127.0.0.1:4173):
+docker compose up --build
+
+# 5. Or run natively in two terminals + run Frontend Unit & Playwright Chromium E2E suites:
 uvicorn backend.main:app --host 127.0.0.1 --port 8000
 npm --prefix frontend install && npm --prefix frontend run dev
-# Build & run frontend tests:
 npm --prefix frontend run build && npm --prefix frontend test
+python tests/e2e_nexus_playwright.py
 ```
 
 For single-click end-to-end execution on Kaggle GPU (`T4`/`P100`), upload [`notebooks/s6e11_final_pipeline.ipynb`](notebooks/s6e11_final_pipeline.ipynb) (auto-detects `/kaggle/input/playground-series-s6e11/` and optional external `credit_card_fraud_2026.csv`).

@@ -4,7 +4,9 @@ import type {
   EdaResponse,
   ForensicsXaiResponse,
   HealthResponse,
+  OlapCubeResponse,
   OverviewResponse,
+  SpatialResponse,
   ThresholdSimulationResponse,
   ThresholdsResponse,
   TransactionScoreResponse,
@@ -23,20 +25,42 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => requestJson<HealthResponse>("/api/health"),
   overview: () => requestJson<OverviewResponse>("/api/overview"),
+  spatial: () => requestJson<SpatialResponse>("/api/spatial"),
   eda: () => requestJson<EdaResponse>("/api/eda"),
   archetypes: () => requestJson<ArchetypesResponse>("/api/archetypes"),
   forensicsXai: () => requestJson<ForensicsXaiResponse>("/api/forensics-xai"),
-  discoveries: (track?: string, status?: string) => {
+  discoveries: (track?: string, epistemic?: string) => {
     const q = new URLSearchParams();
     if (track) q.set("track", track);
-    if (status) q.set("status", status);
+    if (epistemic) q.set("epistemic", epistemic);
     const qs = q.toString();
     return requestJson<DiscoveriesResponse>(`/api/discoveries${qs ? `?${qs}` : ""}`);
+  },
+  researchCube: (params: {
+    merchant_category?: string;
+    auth_method?: string;
+    active_flags_bucket?: string;
+    is_velocity_zero?: boolean | null;
+  }) => {
+    const q = new URLSearchParams();
+    if (params.merchant_category) q.set("merchant_category", params.merchant_category);
+    if (params.auth_method) q.set("auth_method", params.auth_method);
+    if (params.active_flags_bucket) q.set("active_flags_bucket", params.active_flags_bucket);
+    if (params.is_velocity_zero !== undefined && params.is_velocity_zero !== null) {
+      q.set("is_velocity_zero", String(params.is_velocity_zero));
+    }
+    const qs = q.toString();
+    return requestJson<OlapCubeResponse>(`/api/research/cube${qs ? `?${qs}` : ""}`);
+  },
+  exportReportUrl: (format: "markdown" | "json" | "csv", ids?: string[]) => {
+    const q = new URLSearchParams({ format });
+    if (ids && ids.length > 0) q.set("ids", ids.join(","));
+    return `/api/export/report?${q.toString()}`;
   },
   thresholds: () => requestJson<ThresholdsResponse>("/api/thresholds"),
   simulateThreshold: (payload: {
     alert_rate_pct: number;
-    avg_investigation_cost_usd: number;
+    manual_review_cost_usd: number;
     recovery_rate: number;
   }) =>
     requestJson<ThresholdSimulationResponse>("/api/simulate-threshold", {

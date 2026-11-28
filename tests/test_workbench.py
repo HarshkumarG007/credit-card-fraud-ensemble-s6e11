@@ -48,10 +48,13 @@ def test_excavation_artifacts_and_sqlite_schema() -> None:
         "statistical_evidence",
         "effect_size",
         "validation_result",
+        "epistemic_status",
+        "evidence_view_type",
         "limitations",
         "reproducibility",
     }
-    assert reg["total_records"] >= 8
+    assert reg["total_records"] == 12
+    assert reg["epistemic_counts"] == {"Validated": 6, "Exploratory": 2, "Rejected": 3, "Inconclusive": 1}
     for disc in reg["discoveries"]:
         assert required_keys.issubset(disc.keys())
 
@@ -64,8 +67,8 @@ def test_excavation_artifacts_and_sqlite_schema() -> None:
         op_cnt = conn.execute("SELECT COUNT(*) FROM operating_points").fetchone()[0]
         assert models_cnt == 45
         assert tests_cnt >= 14
-        assert disc_cnt >= 8
-        assert arch_cnt >= 4
+        assert disc_cnt == 12
+        assert arch_cnt == 4
         assert op_cnt >= 12
 
 
@@ -73,28 +76,69 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
     assert r_health.json()["raw_data_exposed"] is False
+    assert r_health.json()["duckdb_ready"] is True
 
-    for ep in ("/api/overview", "/api/eda", "/api/archetypes", "/api/forensics-xai", "/api/discoveries", "/api/thresholds"):
+    for ep in (
+        "/api/overview",
+        "/api/spatial",
+        "/api/research/cube",
+        "/api/eda",
+        "/api/archetypes",
+        "/api/forensics-xai",
+        "/api/discoveries",
+        "/api/thresholds",
+    ):
         resp = client.get(ep)
         assert resp.status_code == 200, f"Failed {ep}: {resp.text}"
-        body = resp.json()
-        assert body
+        assert resp.json()
 
-    # Filter test on discovery registry
-    r_rej = client.get("/api/discoveries", params={"status": "rejected"})
-    assert r_rej.status_code == 200
-    assert len(r_rej.json()["discoveries"]) >= 2
+    # Spatial 3D verification
+    sp = client.get("/api/spatial").json()
+    assert len(sp["models_3d"]) == 45
+    assert len(sp["feature_nodes_3d"]) == 24
+    assert len(sp["archetype_manifold_3d"]) > 100
 
-    # ROI threshold simulator check
-    r_sim = client.post(
+    # DuckDB parameterized OLAP cube slice
+    r_cube = client.get("/api/research/cube", params={"merchant_category": "Gift Cards", "is_velocity_zero": False})
+    assert r_cube.status_code == 200
+    assert r_cube.json()["summary"]["total_rows"] > 0
+
+    # Epistemic discovery filters, detail, compare, and export routes
+    assert len(client.get("/api/discoveries", params={"epistemic": "Exploratory"}).json()["discoveries"]) == 2
+    assert len(client.get("/api/discoveries", params={"epistemic": "Inconclusive"}).json()["discoveries"]) == 1
+    assert client.get("/api/discoveries/DISC-01").status_code == 200
+    assert client.get("/api/discoveries/compare", params={"ids": "DISC-01,DISC-10"}).json()["compared_count"] == 2
+    for fmt in ("markdown", "json", "csv"):
+        r_exp = client.get("/api/export/report", params={"format": fmt, "ids": "DISC-01,DISC-05"})
+        assert r_exp.status_code == 200
+        assert len(r_exp.text) > 50
+
+    # Bug #1 regression: simulate-threshold strictly honors manual_review_cost_usd & recovery_rate
+    r_sim1 = client.post(
         "/api/simulate-threshold",
-        json={"alert_rate_pct": 1.4417, "avg_fraud_loss_usd": 180.0, "manual_review_cost_usd": 4.0},
+        json={"alert_rate_pct": 1.4417, "manual_review_cost_usd": 10.0, "recovery_rate": 0.50},
     )
-    assert r_sim.status_code == 200
-    sim_data = r_sim.json()
-    assert sim_data["tp"] + sim_data["fn"] == 11689
-    assert sim_data["fp"] + sim_data["tn"] == 688271
-    assert sim_data["precision"] > 0.40
+    r_sim2 = client.post(
+        "/api/simulate-threshold",
+        json={"alert_rate_pct": 1.4417, "manual_review_cost_usd": 20.0, "recovery_rate": 1.00},
+    )
+    assert r_sim1.status_code == 200 and r_sim2.status_code == 200
+    s1, s2 = r_sim1.json(), r_sim2.json()
+    assert s2["review_ops_cost_usd"] == pytest.approx(2.0 * s1["review_ops_cost_usd"], rel=1e-4)
+    assert s2["gross_loss_prevented_usd"] == pytest.approx(2.0 * s1["gross_loss_prevented_usd"], rel=1e-4)
+    assert s1["tp"] + s1["fn"] == 11689
+    assert s1["fp"] + s1["tn"] == 688271
+
+    # Strict extra="forbid" must reject unknown request keys cleanly
+    bad_sim = client.post("/api/simulate-threshold", json={"alert_rate_pct": 1.4, "unknown_key": 12.0})
+    assert bad_sim.status_code == 422
+
+    # Bug #2 regression: DeviceTypeLiteral must reject invented non-dataset categories cleanly
+    bad_dev = client.post(
+        "/api/score",
+        json={"device_type": "MacBook"},
+    )
+    assert bad_dev.status_code == 422
 
 
 def test_surrogate_scoring_and_strict_bounds(client: TestClient) -> None:

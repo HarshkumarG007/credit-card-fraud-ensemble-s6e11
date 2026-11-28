@@ -304,6 +304,8 @@ def build_sqlite_workbench_db(
             statistical_evidence TEXT NOT NULL,
             effect_size TEXT NOT NULL,
             validation_result TEXT NOT NULL,
+            epistemic_status TEXT NOT NULL,
+            evidence_view_type TEXT NOT NULL,
             limitations TEXT NOT NULL,
             reproducibility TEXT NOT NULL
         );
@@ -389,8 +391,8 @@ def build_sqlite_workbench_db(
     for d in registry["discoveries"]:
         cur.execute(
             """INSERT INTO discoveries
-               (id, track, title, hypothesis, methodology, sample_size, statistical_evidence, effect_size, validation_result, limitations, reproducibility)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               (id, track, title, hypothesis, methodology, sample_size, statistical_evidence, effect_size, validation_result, epistemic_status, evidence_view_type, limitations, reproducibility)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 d["id"],
                 d["track"],
@@ -401,6 +403,8 @@ def build_sqlite_workbench_db(
                 d["statistical_evidence"],
                 d["effect_size"],
                 d["validation_result"],
+                d.get("epistemic_status", "Validated"),
+                d.get("evidence_view_type", "codebooks"),
                 d["limitations"],
                 d["reproducibility"],
             ),

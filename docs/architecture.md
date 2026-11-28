@@ -1,9 +1,9 @@
 # Architecture — System Architecture
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · maps the target batch architecture cleanly to the actual shipped workspace layout
-- **Related:** [PRD.md](PRD.md) · [methodology.md](methodology.md) · [rules.md](rules.md) · [testing.md](testing.md) · [deployment.md](deployment.md)
-- **One-line summary:** Offline, hardware-bounded multi-view batch ML pipeline (`playground-series-s6e11/*.csv` → `oof/*.npy` → nested-CV ensemble → `submissions/*.csv` + Kaggle `.ipynb`). No web servers, APIs, or UI.
+- **Status:** v3 · 2026-11-29 · maps the competition ML pipeline + **NEXUS // FRAUD INTELLIGENCE** DuckDB/FastAPI/Three.js workbench
+- **Related:** [PRD.md](PRD.md) · [methodology.md](methodology.md) · [rules.md](rules.md) · [testing.md](testing.md) · [deployment.md](deployment.md) · [nexus_design_system.md](nexus_design_system.md)
+- **One-line summary:** Offline, hardware-bounded multi-view batch ML pipeline (`playground-series-s6e11/*.csv` → `oof/*.npy` → nested-CV ensemble → `submissions/*.csv` + Kaggle `.ipynb`) paired with an aggregate-only **NEXUS // FRAUD INTELLIGENCE** research command center (`artifacts/parquet/*.parquet` + read-only `DuckDB`/`SQLite` -> FastAPI -> React/Three.js/Plotly SPA, `ADR-017`).
 
 ---
 
@@ -61,9 +61,10 @@ playground-series-s6e11/ (READ-ONLY)
 | Imbalanced diagnostics | Evaluation reporter | `src/evaluate_imbalanced.py` | OOF arrays → `reports/final_imbalanced_diagnostics.json` |
 | Kaggle packaging | Deployment notebook | `notebooks/s6e11_final_pipeline.ipynb` | Self-contained 8-cell `.ipynb` |
 | Automated tests & CI | Verification suite | `tests/test_pipeline.py`, `tests/test_workbench.py`, `frontend/src/App.test.tsx`, `.github/workflows/ci.yml` | `pytest` (`13` tests locally, `5` CI-safe) + Vitest + Vite build |
-| Stage A Research Engine | 12-track excavation | `src/research/*.py`, `src/deep_excavation.py`, `src/build_deep_notebook.py` | Aggregate JSONs, `reports/deep_eda_report.md`, `.ipynb`, `assets/excavation_01..06.png` |
-| Stage B Backend & Surrogate | Workbench API | `backend/{main,db,schemas,surrogate_scorer}.py`, `backend/data/workbench.db`, `artifacts/surrogate/` | Read-only SQLite analytics + pickle-free LightGBM + Spline-GAM simulator (`0.948053` OOF) |
-| Stage B Frontend UI | Interactive Workbench | `frontend/src/{App,api,types,components/*,views/*}` | 6-module React 18 / TypeScript / Tailwind v4 / Recharts SPA |
+| Stage A Research Engine | 12-track excavation + OLAP cubes | `src/research/*.py`, `src/deep_excavation.py`, `src/research/nexus_olap.py` | Aggregate JSONs, `8` Parquet cubes (`artifacts/parquet/`), `workbench.duckdb`, `deep_eda_report.md`, `.ipynb` |
+| Stage B Backend & Surrogate | Workbench API | `backend/{main,db,schemas,surrogate_scorer}.py`, `backend/data/workbench.{duckdb,db}` | Read-only DuckDB + SQLite analytics, Discovery/Compare/Export API, fixed ROI, TreeSHAP surrogate (`0.948053` OOF) |
+| Stage B Frontend UI | NEXUS Spatial Workbench | `frontend/src/{App,api,types,components/*,views/*}` | 7-environment (`00..06`) React 18 / TS / Three.js R3F / Plotly / Recharts / GSAP / Framer Motion UI |
+| Local Container Packaging | Multi-stage Docker Compose | `Dockerfile.backend`, `Dockerfile.frontend`, `frontend/nginx.conf`, `docker-compose.yml` | Air-gapped local-first containers (`127.0.0.1:4173` & `127.0.0.1:8000`) mounting aggregates `:ro` |
 
 **Dependency invariant:** Neither `src/` nor `tests/` executes `notebooks/`; `ensemble.py` and `evaluate_imbalanced.py` consume only persisted `oof/*.npy` arrays and `reports/item9_ensemble_results.json` without retraining any Level-1 model. Note also: `build_view_d.py` imports `EXACT_CODEBOOK_9` / `multismooth_woe_te` from `tune_view_d_fold0.py`, which lazy-imports `CatBoostClassifier` inside `eval_fold0_catboost()` (`3a864bc`) so CI collection stays free of heavy GPU packages. Stage B FastAPI opens `backend/data/workbench.db` strictly in read-only SQLite URI mode (`mode=ro`) with parameterized queries, never reading competition CSVs (`playground-series-s6e11/`).
 
@@ -77,9 +78,9 @@ playground-series-s6e11/ (READ-ONLY)
 | Gradient boosting | `lightgbm`, `xgboost`, `catboost` | `4.6.0`, `3.0.5`, `1.2.8` | MIT, Apache-2.0, Apache-2.0 |
 | Deep learning | `torch` | `2.8.0+cpu` | BSD-3-Clause |
 | Visualization & XAI | `matplotlib`, `seaborn`, `shap` | `3.10.6`, `0.13.2`, verified | PSF-based, BSD-3-Clause, MIT |
-| Workbench Backend | `fastapi`, `uvicorn`, `pydantic`, SQLite | Verified live | MIT, BSD-3-Clause, MIT, Public Domain |
-| Workbench Frontend | Node `v22.17.0`, React `18.3.1`, TypeScript, Vite, Tailwind v4, Recharts, Vitest | Verified live | MIT |
-| Notebook & testing | `nbformat`, `pytest`, `psutil` | `5.10.4`, `9.1.1`, `7.0.0` | BSD-3-Clause, MIT, BSD-3-Clause |
+| Workbench Backend | `fastapi`, `uvicorn`, `pydantic`, `duckdb`, `pyarrow`, SQLite | Verified live | MIT, BSD-3-Clause, MIT, MIT, Apache-2.0, Public Domain |
+| Workbench Frontend | Node `v22.17.0`, React `18.3.1`, TypeScript, Vite, Tailwind v4, Three.js / R3F / Drei, Plotly.js, Recharts, Framer Motion, GSAP, Vitest | Verified live | MIT |
+| Notebook, E2E & testing | `nbformat`, `pytest`, `psutil`, `playwright` | `5.10.4`, `9.1.1`, `7.0.0`, `1.65.2` | BSD-3-Clause, MIT, BSD-3-Clause, Apache-2.0 |
 
 Note: `polars` / `optuna` are not required by `requirements.txt`; GitHub Actions CI runs Python CI-safe tests (`numpy`, `pandas`, `scipy`, `scikit-learn`, `lightgbm`, `nbformat`, `pytest`) alongside a dedicated Node `22` `frontend-verify` job (`npm ci && npm run build && npm test`).
 

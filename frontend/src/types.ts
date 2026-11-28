@@ -1,15 +1,22 @@
-export type WorkbenchTab =
-  | "executive"
-  | "explorer"
+export type NexusEnvironment =
+  | "entry"
+  | "command"
+  | "discoveries"
+  | "dataset"
   | "archetypes"
-  | "forensics"
-  | "decision"
+  | "ensemble"
   | "sandbox";
+
+export type ThemeMode = "dark" | "light";
+export type MotionMode = "full" | "reduced" | "safe-2d";
+export type EpistemicStatus = "Validated" | "Exploratory" | "Rejected" | "Inconclusive";
 
 export interface HealthResponse {
   status: string;
+  platform?: string;
   privacy_mode: string;
   raw_data_exposed: boolean;
+  duckdb_ready?: boolean;
   surrogate_ready: boolean;
 }
 
@@ -41,6 +48,18 @@ export interface OverviewModelKPI {
   thresholds: Record<string, ThresholdSummaryPoint>;
 }
 
+export interface ModelRegistryEntry {
+  model: string;
+  family: string;
+  oof_auc: number;
+  oof_logloss: number;
+  slot1_weight?: number;
+  in_slot1?: boolean;
+  coord_x?: number;
+  coord_y?: number;
+  coord_z?: number;
+}
+
 export interface OverviewResponse {
   kpis: {
     slot1: OverviewModelKPI;
@@ -64,12 +83,7 @@ export interface OverviewResponse {
       runtime_sec: number;
     };
   };
-  models: Array<{
-    model: string;
-    family: string;
-    oof_auc: number;
-    oof_logloss: number;
-  }>;
+  models: ModelRegistryEntry[];
   ensembles: Array<{
     strategy: string;
     nested_oof_auc: number;
@@ -81,6 +95,7 @@ export interface OverviewResponse {
     total: number;
     confirmed: number;
     rejected_or_nuanced: number;
+    epistemic?: Record<EpistemicStatus, number>;
   };
   total_runtime_sec: number;
 }
@@ -95,6 +110,8 @@ export interface DiscoveryRecord {
   statistical_evidence: string;
   effect_size: string;
   validation_result: string;
+  epistemic_status: EpistemicStatus;
+  evidence_view_type: string;
   limitations: string;
   reproducibility: string;
 }
@@ -120,6 +137,76 @@ export interface DiscoveriesResponse {
     n_hypotheses_tested: number;
     fdr_method: string;
   };
+}
+
+export interface FeatureNode3D {
+  feature: string;
+  domain: string;
+  mi_bits: number;
+  mean_abs_shap: number;
+  perm_auc_drop: number;
+  orig_synth_nwd: number;
+  codebook_collision_pct: number;
+  univariate_roc_auc: number;
+  coord_x: number;
+  coord_y: number;
+  coord_z: number;
+}
+
+export interface FeatureEdge3D {
+  source: string;
+  target: string;
+  strength: number;
+  signed_r: number;
+  metric: string;
+  pairwise_mi_bits: number;
+  orig_synth_delta_r: number;
+}
+
+export interface ArchetypeManifoldPoint3D {
+  x: number;
+  y: number;
+  z: number;
+  fraud_count: number;
+  legit_count: number;
+  total_count: number;
+  fraud_share: number;
+  nearest_archetype: string;
+  archetype_label: string;
+}
+
+export interface SpatialResponse {
+  models_3d: ModelRegistryEntry[];
+  feature_nodes_3d: FeatureNode3D[];
+  feature_edges_3d: FeatureEdge3D[];
+  archetype_manifold_3d: ArchetypeManifoldPoint3D[];
+}
+
+export interface OlapCubeResponse {
+  engine: string;
+  filters: Record<string, string | boolean | null>;
+  summary: {
+    total_rows: number;
+    total_frauds: number;
+    empirical_fraud_pct: number;
+    total_volume_usd: number;
+    fraud_exposure_usd: number;
+    slot1_mean_pred_pct: number;
+  };
+  segments: Array<{
+    merchant_category: string;
+    auth_method: string;
+    active_flags_bucket: string;
+    is_velocity_zero: boolean;
+    row_count: number;
+    fraud_count: number;
+    fraud_rate_pct: number;
+    wilson_ci_low_pct: number;
+    wilson_ci_high_pct: number;
+    fraud_dollars: number;
+    mean_slot1_pred_pct: number;
+    pred_vs_emp_ratio: number;
+  }>;
 }
 
 export interface EdaResponse {
@@ -249,14 +336,7 @@ export interface EdaResponse {
       mi_nats: number;
       mi_bits: number;
     }>;
-    strong_feature_edges: Array<{
-      source: string;
-      target: string;
-      strength: number;
-      signed_r: number;
-      metric: string;
-      pairwise_mi_bits: number;
-    }>;
+    strong_feature_edges: FeatureEdge3D[];
   };
   track6_feature_interactions: {
     risk_flag_stacking: Array<{

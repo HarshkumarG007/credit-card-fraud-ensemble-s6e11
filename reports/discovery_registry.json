@@ -1,8 +1,14 @@
 {
-  "registry_version": "1.0",
-  "total_records": 9,
+  "registry_version": "2.0-nexus",
+  "total_records": 12,
+  "epistemic_counts": {
+    "Validated": 6,
+    "Exploratory": 2,
+    "Rejected": 3,
+    "Inconclusive": 1
+  },
   "confirmed_count": 6,
-  "rejected_or_nuanced_count": 4,
+  "rejected_or_nuanced_count": 6,
   "discoveries": [
     {
       "id": "DISC-01",
@@ -15,7 +21,9 @@
       "effect_size": "+0.000477 nested-CV AUC jump in one stage (0.948917 -> 0.949394); Spline-GAM jumped +0.001349 (0.946855 -> 0.948204).",
       "validation_result": "Confirmed",
       "limitations": "Synthetic codebook lookup behavior reflects CTGAN/tabular-synthesizer finite support and would not generalize identically to continuous unconstrained real card streams without quantile smoothing.",
-      "reproducibility": "python -u src/build_view_d.py --verify && python -u src/deep_excavation.py"
+      "reproducibility": "python -u src/build_view_d.py --verify && python -u src/deep_excavation.py",
+      "epistemic_status": "Validated",
+      "evidence_view_type": "codebooks"
     },
     {
       "id": "DISC-02",
@@ -28,20 +36,24 @@
       "effect_size": "Negligible (|r| < 0.002); Block_A dropped Fold-0 AUC by -0.000110.",
       "validation_result": "Rejected",
       "limitations": "Strictly establishes absence of monotonic rank drift; micro-batch local clustering still tested separately via K-Means/conflict analysis.",
-      "reproducibility": "python -u src/eda.py && python -u src/probe_breakthrough_signals.py"
+      "reproducibility": "python -u src/eda.py && python -u src/probe_breakthrough_signals.py",
+      "epistemic_status": "Rejected",
+      "evidence_view_type": "id_drift_null"
     },
     {
       "id": "DISC-03",
       "track": "Track 3 \u2014 Orig vs Synth Reverse Engineering",
-      "title": "Synthetic Data Preserves Additive Core Risk While Shifting Balance Tails & Flag Calibration",
+      "title": "Appending Raw 20k Original Rows Hurts Competition CV Due to Copula & Balance Shift",
       "hypothesis": "Train (699,960) and Original (20,000) share exact identical joint conditional distributions P(Y|X) such that appending original rows improves CV.",
       "methodology": "KS/Wasserstein/JSD univariate comparison + 24x24 Spearman Copula Frobenius shift + direct outer-train-fold augmentation ablation (`src/train_orig_oracle.py`) vs out-of-dataset oracle transfer (`v1` & `v2`).",
       "sample_size": "N_orig = 20,000 vs N_synth = 699,960",
       "statistical_evidence": "account_balance_usd KS = 0.1880 (norm Wasserstein = 0.3971, q = 0.00e+00); Copula Frobenius delta = 0.2205; raw appending degraded 5-fold CV (0.947842 vs 0.948062).",
       "effect_size": "Appending raw rows: -0.000220 OOF AUC; replacing with shallow orig_lgb_stump oracle logit: 0.933789 zero-shot transfer AUC.",
       "validation_result": "Rejected (Direct Row Appending) / Confirmed (Oracle Logit Transfer)",
-      "limitations": "20,000 original rows contain 339 positives; tail subgroup comparisons have wider uncertainty than competition train.",
-      "reproducibility": "python -u src/train_orig_oracle.py && python -u src/train_orig_oracle_v2.py"
+      "limitations": "Raw row appending rejected (-0.000220 CV), while out-of-dataset oracle meta-logit transfer remained beneficial (0.933789 zero-shot transfer AUC). Original 20k sample holds 339 positives.",
+      "reproducibility": "python -u src/train_orig_oracle.py && python -u src/train_orig_oracle_v2.py",
+      "epistemic_status": "Rejected",
+      "evidence_view_type": "orig_vs_synth_drift"
     },
     {
       "id": "DISC-04",
@@ -54,7 +66,9 @@
       "effect_size": "42x\u2013100x+ risk reduction relative to 1.670% global prior.",
       "validation_result": "Confirmed",
       "limitations": "Observational gates from synthetic data distribution; in real card networks, new zero-velocity accounts could still face dormant takeover risk.",
-      "reproducibility": "python -u src/eda_micro.py && python -u src/deep_excavation.py"
+      "reproducibility": "python -u src/eda_micro.py && python -u src/deep_excavation.py",
+      "epistemic_status": "Validated",
+      "evidence_view_type": "safe_harbors"
     },
     {
       "id": "DISC-05",
@@ -67,7 +81,9 @@
       "effect_size": "Geo saturation beta=-0.7964; CategoryxAmt beta=-0.5978; near-additivity elsewhere explains Spline-GAM & L=3..4 strength.",
       "validation_result": "Confirmed (Selective Sub-Additive Saturation + Additive Core)",
       "limitations": "High-flag counts (4\u20135 flags, n=116) have small cell counts and wide exact Wilson CIs.",
-      "reproducibility": "python -u src/deep_excavation.py"
+      "reproducibility": "python -u src/deep_excavation.py",
+      "epistemic_status": "Validated",
+      "evidence_view_type": "glm_interactions"
     },
     {
       "id": "DISC-06",
@@ -80,7 +96,9 @@
       "effect_size": "Unsupervised-to-supervised gap = +0.0828 AUC; top FN cohort lacks classic binary risk flags.",
       "validation_result": "Confirmed (Multi-Archetype Structure) / Rejected (Outlier-Only Hypothesis)",
       "limitations": "Cluster boundaries depend on standardized feature scaling (`log1p` numerics + binary indicators); silhouette reflects continuous overlap among stealth fraud.",
-      "reproducibility": "python -u src/deep_excavation.py"
+      "reproducibility": "python -u src/deep_excavation.py",
+      "epistemic_status": "Validated",
+      "evidence_view_type": "archetype_isoforest"
     },
     {
       "id": "DISC-07",
@@ -93,7 +111,9 @@
       "effect_size": "Top-8 resolution empirical ceiling AUC = 1.0000 vs Top-12 and Full-24.",
       "validation_result": "Confirmed",
       "limitations": "Label conflicts on Top-8 columns show ambiguity at reduced 8-feature resolution, not an exact proof of causal Bayes error on full 24 columns.",
-      "reproducibility": "python -u src/deep_excavation.py"
+      "reproducibility": "python -u src/deep_excavation.py",
+      "epistemic_status": "Validated",
+      "evidence_view_type": "collision_ceiling"
     },
     {
       "id": "DISC-08",
@@ -106,7 +126,9 @@
       "effect_size": "+0.000544 overall ROC-AUC (+0.003693 over baseline); +0.001893 PR-AUC lift.",
       "validation_result": "Confirmed",
       "limitations": "OOF stacking weights fit on Stage 2 inner CV share fixed validation fold stopping counts across Level-1 models, mitigated by Public LB parity (0.94958 / 0.94960).",
-      "reproducibility": "python -u src/ensemble.py && python -u src/evaluate_imbalanced.py"
+      "reproducibility": "python -u src/ensemble.py && python -u src/evaluate_imbalanced.py",
+      "epistemic_status": "Validated",
+      "evidence_view_type": "regime_complementarity"
     },
     {
       "id": "DISC-09",
@@ -119,6 +141,53 @@
       "effect_size": "Cramer's V < 0.01 (negligible practical effect); Permutation AUC drop ~0.0000.",
       "validation_result": "Rejected",
       "limitations": "Large sample size (699,960) yields small p-values even for tiny noise fluctuations, underscoring why effect-size reporting (Cramer's V) prevents false positive claims.",
+      "reproducibility": "python -u src/deep_excavation.py",
+      "epistemic_status": "Rejected",
+      "evidence_view_type": "hour_null"
+    },
+    {
+      "id": "DISC-10",
+      "track": "Track 9 \u2014 Regime Exploration",
+      "title": "Neural Tabular Models Outperform GBDTs (+156 bps) Inside Zero-Velocity Safe Regime",
+      "hypothesis": "Continuous neural representations (`TabM PLE`, `EntityGatedResMLP`) generalize more cleanly than tree splits inside the sparse `velocity_score == 0.0` regime.",
+      "methodology": "Subgroup ROC-AUC comparison across all 6 model families on `velocity_score == 0.0` (`n = 48,499`).",
+      "sample_size": "n = 48,499 (positives = 19)",
+      "statistical_evidence": "tabm_ple ROC-AUC = 0.942546, nn_emb_ve = 0.941869 vs lgb_vd_3seed = 0.926920 and xgb_vd_3seed = 0.920860.",
+      "effect_size": "+156.3 bps ROC-AUC over best GBDT.",
+      "validation_result": "Exploratory (Confirmed in CV; Small Positive Count k=19)",
+      "epistemic_status": "Exploratory",
+      "evidence_view_type": "vel0_neural_lift",
+      "limitations": "Only 19 fraud cases exist in `velocity_score == 0.0`; wider rank variance requires replication on real streams before standalone gating.",
+      "reproducibility": "python -u src/deep_excavation.py"
+    },
+    {
+      "id": "DISC-11",
+      "track": "Track 1 \u2014 Precision Artifact Probe",
+      "title": "Exact Integer-Dollar (.00) Transactions Show Weak Precision Elevation",
+      "hypothesis": "Transactions rounded to exact integer dollars (`amount_usd % 1 == 0`) carry systematically higher fraud incidence than `.99` retail pricing.",
+      "methodology": "2\u00d72 Chi-square contingency test + Haldane Woolf OR (`n_00 = 6,559`) against non-round amounts.",
+      "sample_size": "n_00=6,559, n_other=693,401",
+      "statistical_evidence": "OR = 1.264 [1.066, 1.498] (2.089% vs 1.670%), FDR q = 0.0107, yet Cramer's V = 0.00295 (explains minimal global variance).",
+      "effect_size": "Cramer's V = 0.00295 (+0.42 pp localized shift; weak standalone discriminator).",
+      "validation_result": "Exploratory (Significant OR, Tiny Effect Size)",
+      "epistemic_status": "Exploratory",
+      "evidence_view_type": "round_dollar_exploratory",
+      "limitations": "Large-N statistical significance does not imply standalone tree-split value; useful only inside dense ensemble calibration.",
+      "reproducibility": "python -u src/deep_excavation.py"
+    },
+    {
+      "id": "DISC-12",
+      "track": "Track 6 \u2014 Sparse Extremum Boundary",
+      "title": "Tail Calibration Uncertainty When All 5 Binary Risk Flags Co-Occur",
+      "hypothesis": "Simultaneous activation of all 5 binary fraud flags (`is_foreign`, `new_merchant`, `vpn`, `ip_mismatch`, `billing_mismatch`) guarantees exact deterministic probability 1.000.",
+      "methodology": "Exact Wilson 95% confidence interval estimation over the extremal cell (`active_flags == 5`) and Slot 1 calibration residual check.",
+      "sample_size": "n = 4 transactions (4 frauds)",
+      "statistical_evidence": "Empirical fraud = 100.0% (4/4), Wilson 95% CI = [51.01%, 100.0%]; Slot 1 predicts 93.46%.",
+      "effect_size": "CI Span = 48.99 percentage points due to n=4 sample starvation.",
+      "validation_result": "Inconclusive (Insufficient Extreme-Cell Sample n=4)",
+      "epistemic_status": "Inconclusive",
+      "evidence_view_type": "flag5_inconclusive",
+      "limitations": "Only 4 observations exist in train; impossible to distinguish true deterministic certainty (`1.00`) from ~`0.90\u20130.95` regularized posterior risk.",
       "reproducibility": "python -u src/deep_excavation.py"
     }
   ]

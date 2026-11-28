@@ -105,6 +105,10 @@ def main() -> None:
 
     free_mem(X_raw, X_orig, y_orig, slot1_oof)
     gc.collect()
+
+    print("\n=== STAGE A-6: NEXUS PARQUET / DUCKDB OLAP CUBES & 3D SPATIAL EMBEDDINGS ===", flush=True)
+    from research.nexus_olap import run_phase02_nexus_upgrade
+    run_phase02_nexus_upgrade()
     print(f"\n[Deep Excavation COMPLETE] Total elapsed: {time.time() - t0:.1f}s", flush=True)
 
 

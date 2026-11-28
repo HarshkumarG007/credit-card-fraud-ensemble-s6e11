@@ -1,23 +1,28 @@
-"""FastAPI application serving aggregate research analytics, ROI simulation, and surrogate risk scoring."""
+"""FastAPI application for NEXUS // Fraud Intelligence Research Command Center."""
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.db import (
+    DUCKDB_PATH,
+    build_discovery_export,
     load_deep_excavation_json,
     load_discovery_registry_json,
     load_statistical_tests_json,
     query_archetypes,
     query_discoveries,
+    query_discovery_by_id,
     query_ensembles,
     query_models,
+    query_olap_cube,
     query_operating_points,
     query_overview_kpis,
+    query_spatial_ecosystem,
     query_statistical_tests,
 )
 from backend.schemas import (
@@ -29,15 +34,14 @@ from backend.schemas import (
 from backend.surrogate_scorer import get_surrogate_engine
 
 app = FastAPI(
-    title="S6E11 Fraud Intelligence & Research Workbench API",
-    version="1.0.0",
+    title="NEXUS // Fraud Intelligence Research Platform API",
+    version="2.0.0",
     description=(
-        "Aggregate-only applied ML research API and isolated surrogate transaction simulator "
-        "for Kaggle Playground Series S6E11. Never exposes raw competition CSV records."
+        "Aggregate-only applied ML research API backed by DuckDB/Parquet OLAP cubes, "
+        "SQLite metadata, Export API, and an isolated pickle-free surrogate simulator."
     ),
 )
 
-# Restrict to localhost origins during local-first competition boundary
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -54,18 +58,20 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
-    """Return service health, aggregate DB availability, and privacy policy."""
+    """Return service health, DuckDB/Parquet OLAP readiness, and privacy guardrails."""
     return {
         "status": "ok",
+        "platform": "NEXUS // FRAUD INTELLIGENCE",
         "privacy_mode": "aggregate_and_synthetic_simulation_only",
         "raw_data_exposed": False,
+        "duckdb_ready": DUCKDB_PATH.exists(),
         "surrogate_ready": True,
     }
 
 
 @app.get("/api/overview")
 def overview() -> Dict[str, Any]:
-    """Executive KPIs, 45-model library, ensemble strategies, and discovery summary."""
+    """Executive KPIs, 45-model library with 3D MDS coords, ensemble strategies, and epistemic counts."""
     exc = load_deep_excavation_json()
     kpis = query_overview_kpis()
     models = query_models()
@@ -79,14 +85,42 @@ def overview() -> Dict[str, Any]:
             "total": reg["total_records"],
             "confirmed": reg["confirmed_count"],
             "rejected_or_nuanced": reg["rejected_or_nuanced_count"],
+            "epistemic": reg.get("epistemic_counts", {}),
         },
         "total_runtime_sec": exc.get("total_runtime_sec"),
     }
 
 
+@app.get("/api/spatial")
+def spatial_ecosystem() -> Dict[str, Any]:
+    """Return pre-computed 3D coordinates for Model Diversity MDS, Feature Copula Network & Archetype Terrain."""
+    if DUCKDB_PATH.exists():
+        return query_spatial_ecosystem()
+    exc = load_deep_excavation_json()
+    return exc.get("nexus_spatial", {})
+
+
+@app.get("/api/research/cube")
+def research_olap_cube(
+    merchant_category: Optional[str] = Query(default=None, max_length=64),
+    auth_method: Optional[str] = Query(default=None, max_length=64),
+    active_flags_bucket: Optional[str] = Query(default=None, pattern="^(0|1|2|3\\+)$"),
+    is_velocity_zero: Optional[bool] = Query(default=None),
+    limit: int = Query(default=25, ge=1, le=100),
+) -> Dict[str, Any]:
+    """Dynamic parameterized DuckDB OLAP query over pre-aggregated Parquet risk cubes."""
+    return query_olap_cube(
+        merchant_category=merchant_category,
+        auth_method=auth_method,
+        active_flags_bucket=active_flags_bucket,
+        is_velocity_zero=is_velocity_zero,
+        limit=limit,
+    )
+
+
 @app.get("/api/eda")
 def eda_and_distributions() -> Dict[str, Any]:
-    """Tracks 1–4: Forensics, Distributions, Orig-vs-Synth Drift, and Dependence Graph."""
+    """Tracks 1–4 & 6: Forensics, Distributions, Orig-vs-Synth Drift, Dependence Graph, Haldane GLMs."""
     exc = load_deep_excavation_json()
     return {
         "track1_dataset_forensics": exc["track1_dataset_forensics"],
@@ -99,7 +133,7 @@ def eda_and_distributions() -> Dict[str, Any]:
 
 @app.get("/api/archetypes")
 def archetypes() -> Dict[str, Any]:
-    """Track 5: Unsupervised archetypes, HDBSCAN/GMM/IsoForest stats, binned t-SNE grid & FN clusters."""
+    """Track 5: Unsupervised archetypes, HDBSCAN/GMM/IsoForest stats, binned t-SNE grid & 3D centers."""
     exc = load_deep_excavation_json()
     return {
         "archetypes_table": query_archetypes(),
@@ -123,13 +157,50 @@ def forensics_and_xai() -> Dict[str, Any]:
 def discoveries(
     track: Optional[str] = Query(default=None, max_length=64),
     status: Optional[str] = Query(default=None, max_length=64),
+    epistemic: Optional[str] = Query(default=None, max_length=32),
 ) -> Dict[str, Any]:
-    """Track 10: Query formal discoveries and FDR-corrected statistical test results."""
+    """Track 10: Query formal discoveries with epistemic status and BH FDR-corrected statistics."""
     return {
-        "discoveries": query_discoveries(track_filter=track, status_filter=status),
+        "discoveries": query_discoveries(track_filter=track, status_filter=status, epistemic_filter=epistemic),
         "statistical_tests": query_statistical_tests(),
         "fdr_meta": load_statistical_tests_json(),
     }
+
+
+@app.get("/api/discoveries/compare")
+def compare_discoveries(ids: str = Query(..., min_length=4, max_length=120)) -> Dict[str, Any]:
+    """Side-by-side comparison payload for 2-4 bookmarked discovery IDs (comma-separated)."""
+    id_list = [i.strip() for i in ids.split(",") if i.strip()][:6]
+    records = [r for did in id_list if (r := query_discovery_by_id(did)) is not None]
+    if not records:
+        raise HTTPException(status_code=404, detail="No matching discovery IDs found.")
+    return {"compared_count": len(records), "discoveries": records}
+
+
+@app.get("/api/discoveries/{discovery_id}")
+def get_discovery_detail(discovery_id: str) -> Dict[str, Any]:
+    """Dedicated investigation payload for a single Discovery ID plus related statistical tests."""
+    rec = query_discovery_by_id(discovery_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"Discovery '{discovery_id}' not found.")
+    tests = query_statistical_tests()
+    return {"discovery": rec, "all_statistical_tests": tests}
+
+
+@app.get("/api/export/report")
+def export_research_report(
+    format: Literal["markdown", "json", "csv"] = Query(default="markdown"),
+    ids: Optional[str] = Query(default=None, max_length=160),
+) -> Response:
+    """Export selected or all NEXUS Discovery investigations as downloadable Markdown, JSON, or CSV."""
+    id_list = [i.strip() for i in ids.split(",") if i.strip()] if ids else None
+    body, media_type = build_discovery_export(id_list, format)
+    ext = "md" if format == "markdown" else format
+    return Response(
+        content=body,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="nexus_discovery_report.{ext}"'},
+    )
 
 
 @app.get("/api/thresholds")
@@ -148,7 +219,7 @@ def thresholds() -> Dict[str, Any]:
 
 @app.post("/api/simulate-threshold", response_model=ThresholdSimulationResponse)
 def simulate_threshold(req: ThresholdSimulationRequest) -> ThresholdSimulationResponse:
-    """Interpolate operational outcomes & net dollar savings for arbitrary alert capacity & cost assumptions."""
+    """Interpolate operational outcomes & net dollar savings honoring recovery_rate & manual_review_cost_usd."""
     pts = query_operating_points()
     if not pts:
         raise HTTPException(status_code=503, detail="Operating points unavailable.")
@@ -171,7 +242,9 @@ def simulate_threshold(req: ThresholdSimulationRequest) -> ThresholdSimulationRe
     captured_dollars = _interp("fraud_dollars_captured")
     missed_dollars = _interp("fraud_dollars_missed")
     dollar_pct = _interp("dollar_capture_rate_pct")
-    gross_prevented = tp * float(req.avg_fraud_loss_usd)
+
+    base_prevented = captured_dollars if req.avg_fraud_loss_usd is None else tp * float(req.avg_fraud_loss_usd)
+    gross_prevented = base_prevented * float(req.recovery_rate)
     review_cost = alerts * float(req.manual_review_cost_usd)
     net_benefit = gross_prevented - review_cost
     roi = gross_prevented / max(review_cost, 1.0)

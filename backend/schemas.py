@@ -1,41 +1,44 @@
-"""Strict Pydantic v2 input/output schemas for the Fraud Intelligence Workbench API."""
+"""Strict Pydantic v2 input/output schemas for NEXUS Fraud Intelligence API."""
 
 from __future__ import annotations
 
 from typing import Dict, List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 MerchantCategoryLiteral = Literal[
-    "Online Retail",
-    "Groceries",
-    "Restaurants",
-    "Fuel",
-    "Healthcare",
-    "Utilities",
-    "Travel",
-    "Streaming",
-    "Electronics",
-    "Gaming",
     "Crypto Exchange",
+    "Electronics",
+    "Fuel",
+    "Gaming",
     "Gift Cards",
+    "Groceries",
+    "Healthcare",
+    "Online Retail",
+    "Restaurants",
+    "Streaming",
+    "Travel",
+    "Utilities",
 ]
-CardTypeLiteral = Literal["Visa", "Mastercard", "Amex", "RuPay", "Discover"]
-AuthMethodLiteral = Literal["3D Secure", "OTP", "PIN", "Biometric", "No Authentication"]
-ChannelLiteral = Literal["Online", "POS", "Contactless", "In-App", "ATM"]
+CardTypeLiteral = Literal["Amex", "Discover", "Mastercard", "RuPay", "Visa"]
+AuthMethodLiteral = Literal["3D Secure", "Biometric", "No Authentication", "OTP", "PIN"]
+ChannelLiteral = Literal["ATM", "Contactless", "In-App", "Online", "POS"]
+# Synchronized verbatim with training dataset & surrogate_meta.json cat_levels["device_type"]
 DeviceTypeLiteral = Literal[
+    "ATM Machine",
     "Android Phone",
-    "iPhone",
+    "Mac",
     "POS Terminal",
+    "Smart Watch",
+    "Tablet",
     "Windows PC",
-    "MacBook",
-    "iPad / Tablet",
-    "ATM Terminal",
-    "Linux Desktop",
+    "iPhone",
 ]
 
 
 class TransactionSimulationInput(BaseModel):
-    """Single user-defined synthetic transaction payload with strict domain bounds."""
+    """Single user-defined synthetic transaction payload with strict dataset domain bounds."""
+
+    model_config = ConfigDict(extra="forbid")
 
     amount_usd: float = Field(default=125.0, ge=0.01, le=25000.0)
     hours_since_last_txn: float = Field(default=2.5, ge=0.0, le=500.0)
@@ -50,11 +53,11 @@ class TransactionSimulationInput(BaseModel):
     day_of_week: int = Field(default=3, ge=0, le=6)
     merchant_risk_score: float = Field(default=42.0, ge=0.0, le=100.0)
     prior_disputes: int = Field(default=0, ge=0, le=20)
-    merchant_category: str = Field(default="Online Retail", max_length=64)
+    merchant_category: MerchantCategoryLiteral = "Online Retail"
     card_type: CardTypeLiteral = "Visa"
     auth_method: AuthMethodLiteral = "OTP"
     channel: ChannelLiteral = "Online"
-    device_type: str = Field(default="Android Phone", max_length=64)
+    device_type: DeviceTypeLiteral = "Android Phone"
     is_foreign_transaction: bool = False
     is_new_merchant: bool = False
     used_vpn: bool = False
@@ -85,9 +88,14 @@ class TransactionScoreResponse(BaseModel):
 
 
 class ThresholdSimulationRequest(BaseModel):
+    """Unified ROI simulation contract (eliminates silent extra-field loss)."""
+
+    model_config = ConfigDict(extra="forbid")
+
     alert_rate_pct: float = Field(default=1.4417, ge=0.1, le=15.0)
-    avg_fraud_loss_usd: float = Field(default=165.0, ge=1.0, le=50000.0)
-    manual_review_cost_usd: float = Field(default=4.5, ge=0.0, le=1000.0)
+    manual_review_cost_usd: float = Field(default=12.0, ge=0.0, le=1000.0)
+    recovery_rate: float = Field(default=0.85, ge=0.05, le=1.0)
+    avg_fraud_loss_usd: Optional[float] = Field(default=None, ge=1.0, le=50000.0)
 
 
 class ThresholdSimulationResponse(BaseModel):

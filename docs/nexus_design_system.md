@@ -1,8 +1,8 @@
 # Phase 01 — NEXUS // FRAUD INTELLIGENCE Product & Visual Design System
 
 - **Identity:** **NEXUS // FRAUD INTELLIGENCE** — *"See the patterns. Understand the risk. Reveal the unseen."*
-- **Status:** Phase 01 Design Specification (`v1.0` · `2026-11-29`) · Governed by `ADR-017`
-- **Design Ethos:** An advanced financial intelligence command center and scientific research laboratory. Every visual surface encodes computed mathematical evidence; zero decorative "sci-fi filler" metrics, zero uncalibrated black-box claims, and hardware-budgeted rendering across ordinary laptops.
+- **Status:** Phase 01–06 Implemented & Verified (`v2.0` · `2026-11-29`) · Governed by `ADR-017`
+- **Design Ethos:** An advanced financial intelligence command center and scientific research laboratory (Visual Direction `01`: `65%` analytical clarity / `25%` WebGL spatial intelligence / `10%` restrained motion). Every visual surface encodes computed mathematical evidence; zero decorative "sci-fi filler" metrics, zero uncalibrated black-box claims, air-gapped local-first execution (`0` external requests), and hardware-budgeted rendering across ordinary laptops.
 
 ---
 
