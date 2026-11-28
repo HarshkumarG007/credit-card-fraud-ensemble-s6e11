@@ -1,7 +1,7 @@
 # Task — Breakdown and Roadmap (`playground-series-s6e11`)
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v6 · 2026-11-29 · **Phases 1–9 + Stage A + Stage B NEXUS Phases 00–09 Docker Runtime & Proxy Hardening Complete** (only post-deadline Private LB retrospective `M6-6` & optional `Phase 10` release tag after user approval open)
+- **Status:** v7 · 2026-11-29 · **Phases 1–9 + Stage A + Stage B NEXUS Release Candidate (`v2.0.0-nexus`, Phases 00–10D) Complete** (only post-deadline Private LB retrospective `M6-6` & explicit remote push open)
 - **Deadline:** `2026-11-30 23:59 UTC` (`2026-12-01 05:29 IST`)
 - **Related:** [memory.md](memory.md) · [rules.md](rules.md) · [methodology.md](methodology.md) · [testing.md](testing.md) · [PRD.md](PRD.md) · [decisions.md](decisions.md)
 
@@ -20,7 +20,7 @@
 | **M6** Final Selection | Slot 1 & Slot 2 chosen & validated; reproduction & docs finalized; **confirm 2 finals on Kaggle UI** | MUST | G6 | **Ready / Done except `M6-6` post-deadline retro** (`Public LB 0.94960 #1,700`, `0.94958` latest) |
 | **Wave 3 (Phases 8–9)** | Root cleanup, validator dedup, imbalanced diagnostics, `pytest` (`9/9`), Kaggle `.ipynb`, GitHub repo & CI fix | MUST | — | **Done** (`reports/final_imbalanced_diagnostics.json`, commit `3a864bc`) |
 | **Stage A (12-Track Research)** | Orig-vs-synth reverse engineering, archetypes, FN/conflict forensics, TreeSHAP/ALE, Haldane GLMs, FDR registry, report & notebook | MUST | ADR-017 | **Done** (`reports/deep_eda_report.md`, `notebooks/s6e11_deep_excavation.ipynb`, `assets/excavation_01..06.png`) |
-| **Stage B (NEXUS Platform Phases 00–07)** | `AGENTS.md`, DuckDB + `8` Parquet OLAP cubes, `DISC-01..12` epistemic engine, fixed ROI/DeviceType schemas, API key/rate-limit/headers, Three.js/Plotly/Recharts live provenance, CI workbench job, Docker, Playwright E2E, `release_readiness.md` | MUST | ADR-017 | **Done** (`pytest` `17/17`, CI-safe ML `5/5` + Workbench `4/4`, Vitest `1/1`, Playwright E2E `PASS`) |
+| **Stage B (NEXUS Platform Phases 00–10)** | `AGENTS.md`, DuckDB + `8` Parquet OLAP cubes, `DISC-01..12` epistemic engine, fixed ROI/DeviceType schemas, global `/api/*` auth, bounded LRU rate-limit eviction, Docker `ReadonlyRootfs`, Playwright E2E, `v2.0.0-nexus` RC | MUST | ADR-017 | **Done** (`pytest` `18/18`, CI-safe `5/5` + `5/5`, Vitest `1/1`, Docker & Playwright `PASS`) |
 
 ### Stage A & Stage B — Deep Research & Interactive Platform (`✅ COMPLETE`)
 - [x] **Stage A-1..A-5:** Executed 12-track excavation engine (`src/deep_excavation.py`, `536.73s`), discovered finite codebooks & generative copula/tail drift (`DISC-01/03`), behavioral stealth archetypes (`DISC-06`, `IsoForest=0.8666`), exact 2×2×2 Haldane-Anscombe saturation (`ST-10`, `beta=-0.7964`, `z=-11.801`), 6-family regime complementarity (`TabM +156 bps` at `vel==0`, `230` Spline-GAM rescues), published [reports/deep_eda_report.md](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/deep_eda_report.md) & [notebooks/s6e11_deep_excavation.ipynb](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/notebooks/s6e11_deep_excavation.ipynb).

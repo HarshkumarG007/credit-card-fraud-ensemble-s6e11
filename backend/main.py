@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 import hmac
 import ipaddress
 import os
@@ -40,34 +40,52 @@ from backend.schemas import (
 )
 from backend.surrogate_scorer import get_surrogate_engine
 
-PROTECTED_PATHS = (
-    "/api/research/cube",
-    "/api/export/report",
-    "/api/simulate-threshold",
-    "/api/score",
-)
-
-
 class SlidingWindowRateLimiter:
-    """Thread-safe in-memory per-IP 60-second sliding-window request limiter."""
+    """Bounded, thread-safe in-memory per-IP 60-second sliding-window request limiter with deterministic LRU eviction."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._buckets: Dict[str, Deque[float]] = defaultdict(deque)
+        self._buckets: OrderedDict[str, Deque[float]] = OrderedDict()
 
     def reset(self) -> None:
         with self._lock:
             self._buckets.clear()
 
-    def allow(self, client_key: str, limit_per_min: int) -> bool:
+    def bucket_count(self) -> int:
+        with self._lock:
+            return len(self._buckets)
+
+    def allow(self, client_key: str, limit_per_min: int, max_clients: int = 10000) -> bool:
         if limit_per_min <= 0:
             return True
+        max_clients = max(1, max_clients)
         now = time.monotonic()
         cutoff = now - 60.0
         with self._lock:
-            q = self._buckets[client_key]
-            while q and q[0] < cutoff:
-                q.popleft()
+            # Deterministically prune expired dormant buckets from head (oldest activity first)
+            while self._buckets:
+                _, oldest_q = next(iter(self._buckets.items()))
+                if not oldest_q or oldest_q[-1] < cutoff:
+                    self._buckets.popitem(last=False)
+                else:
+                    break
+
+            q = self._buckets.get(client_key)
+            if q is not None:
+                while q and q[0] < cutoff:
+                    q.popleft()
+                if not q:
+                    self._buckets.pop(client_key, None)
+                    q = None
+
+            if q is None:
+                while len(self._buckets) >= max_clients:
+                    self._buckets.popitem(last=False)
+                q = deque()
+                self._buckets[client_key] = q
+            else:
+                self._buckets.move_to_end(client_key)
+
             if len(q) >= limit_per_min:
                 return False
             q.append(now)
@@ -80,6 +98,19 @@ _RATE_LIMITER = SlidingWindowRateLimiter()
 def reset_rate_limiter() -> None:
     """Clear in-memory rate-limit counters (used cleanly between isolated tests)."""
     _RATE_LIMITER.reset()
+
+
+def rate_limiter_bucket_count() -> int:
+    """Return active tracked client IP count inside the single-process rate limiter."""
+    return _RATE_LIMITER.bucket_count()
+
+
+def _is_auth_protected_request(request: Request) -> bool:
+    """Protect all /api/* routes except /api/health (and CORS preflight OPTIONS) when auth is enabled."""
+    if request.method == "OPTIONS":
+        return False
+    path = request.url.path.rstrip("/") or "/"
+    return path.startswith("/api/") and path != "/api/health"
 
 
 def _parse_cors_origins() -> List[str]:
@@ -150,10 +181,11 @@ app.add_middleware(
 
 @app.middleware("http")
 async def nexus_security_middleware(request: Request, call_next: Any) -> Response:
-    """Enforce sliding-window rate limiting, optional NEXUS_API_KEY auth, and defensive headers."""
+    """Enforce bounded sliding-window rate limiting, global /api/* NEXUS_API_KEY auth, and defensive headers."""
     client_host = _extract_client_ip(request)
     limit_per_min = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
-    if not _RATE_LIMITER.allow(client_host, limit_per_min):
+    max_clients = int(os.environ.get("NEXUS_RATE_LIMIT_MAX_CLIENTS", "10000"))
+    if not _RATE_LIMITER.allow(client_host, limit_per_min, max_clients=max_clients):
         return JSONResponse(
             status_code=429,
             content={"detail": "Rate limit exceeded. Retry after 60 seconds."},
@@ -165,7 +197,7 @@ async def nexus_security_middleware(request: Request, call_next: Any) -> Respons
         )
 
     expected_key = os.environ.get("NEXUS_API_KEY", "").strip()
-    if expected_key and any(request.url.path.startswith(p) for p in PROTECTED_PATHS):
+    if expected_key and _is_auth_protected_request(request):
         supplied_key = request.headers.get("X-NEXUS-API-Key", "")
         if not hmac.compare_digest(supplied_key, expected_key):
             return JSONResponse(
@@ -181,7 +213,9 @@ async def nexus_security_middleware(request: Request, call_next: Any) -> Respons
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if request.url.path.startswith("/api/score") or request.url.path.startswith("/api/simulate-threshold"):
+    if (
+        expected_key and request.url.path.startswith("/api/") and request.url.path.rstrip("/") != "/api/health"
+    ) or request.url.path.startswith("/api/score") or request.url.path.startswith("/api/simulate-threshold"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -191,6 +225,7 @@ def health() -> Dict[str, Any]:
     """Return service health, DuckDB/Parquet OLAP readiness, auth status, and privacy guardrails."""
     auth_enabled = bool(os.environ.get("NEXUS_API_KEY", "").strip())
     rate_limit = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
+    max_clients = int(os.environ.get("NEXUS_RATE_LIMIT_MAX_CLIENTS", "10000"))
     return {
         "status": "ok",
         "platform": "NEXUS // FRAUD INTELLIGENCE",
@@ -200,7 +235,8 @@ def health() -> Dict[str, Any]:
         "surrogate_ready": True,
         "auth_enabled": auth_enabled,
         "rate_limit_per_min": rate_limit,
-        "rate_limiter_scope": "single-process-in-memory",
+        "rate_limit_max_clients": max_clients,
+        "rate_limiter_scope": "single-process-in-memory-bounded",
     }
 
 

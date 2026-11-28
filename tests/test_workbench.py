@@ -17,7 +17,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.main import app, reset_rate_limiter  # noqa: E402
+from backend.main import app, rate_limiter_bucket_count, reset_rate_limiter  # noqa: E402
 from backend.schemas import ThresholdSimulationRequest, TransactionSimulationInput  # noqa: E402
 from backend.surrogate_scorer import SurrogateEngine  # noqa: E402
 
@@ -87,10 +87,36 @@ def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.Monke
     assert r_health_auth.status_code == 200
     assert r_health_auth.json()["auth_enabled"] is True
 
-    r_unauth = client.post("/api/score", json={"amount_usd": 50.0})
-    assert r_unauth.status_code == 401
+    # EVERY /api/* endpoint other than /api/health must return 401 when missing or invalid API key
+    get_protected = (
+        "/api/overview",
+        "/api/spatial",
+        "/api/research/cube",
+        "/api/eda",
+        "/api/archetypes",
+        "/api/forensics-xai",
+        "/api/discoveries",
+        "/api/discoveries/compare?ids=DISC-01",
+        "/api/discoveries/DISC-01",
+        "/api/export/report",
+        "/api/thresholds",
+    )
+    for ep in get_protected:
+        assert client.get(ep).status_code == 401, f"Missing-key expected 401 on {ep}"
+        assert client.get(ep, headers={"X-NEXUS-API-Key": "wrong-key"}).status_code == 401, f"Bad-key expected 401 on {ep}"
 
-    # Passing the API key reaches validation / endpoint logic (invalid payload returns 422 rather than 401)
+    for post_ep in ("/api/simulate-threshold", "/api/score"):
+        assert client.post(post_ep, json={}).status_code == 401, f"Missing-key expected 401 on {post_ep}"
+        assert client.post(post_ep, json={}, headers={"X-NEXUS-API-Key": "wrong"}).status_code == 401
+
+    # CORS preflight OPTIONS must not be blocked by API key check before CORSMiddleware responds
+    r_preflight = client.options(
+        "/api/score",
+        headers={"Origin": "http://127.0.0.1:4173", "Access-Control-Request-Method": "POST"},
+    )
+    assert r_preflight.status_code != 401
+
+    # Passing valid API key reaches endpoint validation / handler logic cleanly
     r_authed_bad = client.post(
         "/api/score",
         json={"device_type": "MacBook"},
@@ -113,6 +139,41 @@ def test_ci_rate_limiter_enforces_limit(monkeypatch: pytest.MonkeyPatch, client:
         # Untrusted direct peer (TestClient host="testclient") cannot bypass rate limit via spoofed X-Forwarded-For
         spoofed = client.get("/api/health", headers={"X-Forwarded-For": "203.0.113.99"})
         assert spoofed.status_code == 429
+    finally:
+        reset_rate_limiter()
+
+
+def test_ci_rate_limiter_deterministic_eviction_and_bound(monkeypatch: pytest.MonkeyPatch) -> None:
+    reset_rate_limiter()
+    fake_now = [100.0]
+    monkeypatch.setattr("backend.main.time.monotonic", lambda: fake_now[0])
+    monkeypatch.setenv("NEXUS_TRUSTED_PROXIES", "127.0.0.1")
+    monkeypatch.setenv("NEXUS_RATE_LIMIT_PER_MIN", "2")
+    monkeypatch.setenv("NEXUS_RATE_LIMIT_MAX_CLIENTS", "3")
+    proxy_client = TestClient(app, client=("127.0.0.1", 50000))
+    try:
+        # Step 1: 3 dormant clients arrive at t=100.0 -> bounded bucket count = 3
+        for ip in ("198.51.100.1", "198.51.100.2", "198.51.100.3"):
+            assert proxy_client.get("/api/health", headers={"X-Forwarded-For": ip}).status_code == 200
+        assert rate_limiter_bucket_count() == 3
+
+        # Step 2: Advance clock past 60s window (t=165.0) -> single new request deterministically evicts ALL dormant buckets
+        fake_now[0] = 165.0
+        assert proxy_client.get("/api/health", headers={"X-Forwarded-For": "198.51.100.4"}).status_code == 200
+        assert rate_limiter_bucket_count() == 1
+
+        # Step 3: Active concurrency stress -> 4 distinct active clients in same window never exceed max_clients=3,
+        # while active client .6 keeps its accurate per-client count (2 allowed -> 3rd gets 429)
+        fake_now[0] = 166.0
+        assert proxy_client.get("/api/health", headers={"X-Forwarded-For": "198.51.100.5"}).status_code == 200
+        assert proxy_client.get("/api/health", headers={"X-Forwarded-For": "198.51.100.6"}).status_code == 200
+        assert rate_limiter_bucket_count() == 3
+        assert proxy_client.get("/api/health", headers={"X-Forwarded-For": "198.51.100.7"}).status_code == 200
+        assert rate_limiter_bucket_count() == 3
+
+        # Active .6 still has 1 request left (limit=2), then 3rd fails 429
+        assert proxy_client.get("/api/health", headers={"X-Forwarded-For": "198.51.100.6"}).status_code == 200
+        assert proxy_client.get("/api/health", headers={"X-Forwarded-For": "198.51.100.6"}).status_code == 429
     finally:
         reset_rate_limiter()
 

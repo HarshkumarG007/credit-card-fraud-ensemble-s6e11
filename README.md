@@ -193,7 +193,7 @@ Beyond competition scoring, the `nexus-workbench` release elevates this project 
 │   └── evaluate_imbalanced.py            # PR-AUC, Brier, LogLoss, Top-K%, & F1-optimal diagnostics
 ├── tests/
 │   ├── test_pipeline.py                  # ML & leakage verification suite (9/9 locally; 5/5 CI-safe)
-│   ├── test_workbench.py                 # API/Security/Registry & DuckDB/B-Spline tests (8/8; 4/4 CI-safe)
+│   ├── test_workbench.py                 # API/Security/Registry & DuckDB/B-Spline tests (9/9; 5/5 CI-safe)
 │   └── e2e_nexus_playwright.py           # Live headless Chromium E2E & WebGL/a11y/mobile suite
 ├── Dockerfile.backend                    # Non-root read-only FastAPI + DuckDB + TreeSHAP container
 ├── Dockerfile.frontend                   # Multi-stage Vite build + Nginx SPA/API proxy
