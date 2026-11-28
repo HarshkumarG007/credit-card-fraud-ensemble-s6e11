@@ -824,3 +824,74 @@ export interface CounterfactualValidationResponse {
     total_security_downgrades: number;
   };
 }
+
+export interface BivariateAleSummary {
+  pair_id: string;
+  title: string;
+  feature_x: string;
+  feature_y: string;
+  kx: number;
+  ky: number;
+  interaction_std_logit: number;
+  max_abs_ale_logit: number;
+  total_cells: number;
+  sparse_cells_lt10: number;
+}
+
+export interface BivariateAleCell {
+  pair_id: string;
+  title: string;
+  feature_x: string;
+  feature_y: string;
+  cell_i: number;
+  cell_j: number;
+  x_center: number;
+  y_center: number;
+  x_label: string;
+  y_label: string;
+  cell_count: number;
+  ale_logit: number;
+  has_support: boolean;
+  interaction_std_logit: number;
+}
+
+export interface DistributionShiftStressPoint {
+  scenario_id: string;
+  scenario_title: string;
+  severity_idx: number;
+  severity_label: string;
+  psi_shift: number;
+  base_rate: number;
+  model_family: string;
+  roc_auc: number;
+  pr_auc: number;
+  logloss: number;
+  brier_score: number;
+  ece_quantile15: number;
+  mean_pred: number;
+  roc_auc_delta_vs_base: number;
+  pr_auc_delta_vs_base: number;
+  ece_delta_vs_base: number;
+}
+
+export interface RobustnessAleResponse {
+  engine: string;
+  version: string;
+  random_seed: number;
+  privacy_notice: string;
+  stress_epistemic_notice: string;
+  ale_epistemic_notice: string;
+  evaluation_sample_n: number;
+  ale_sample_n: number;
+  runtime_sec: number;
+  ale_pair_summaries: BivariateAleSummary[];
+  ale_cells: BivariateAleCell[];
+  stress_curves: DistributionShiftStressPoint[];
+}
+
+export interface ExperimentCompareResponse {
+  compared_count: number;
+  scopes_present: string[];
+  scope_mismatch_warning: string | null;
+  experiments: ExperimentAutopsyRecord[];
+}

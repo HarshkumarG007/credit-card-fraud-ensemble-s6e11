@@ -173,23 +173,32 @@ def run_desktop_journey(page: Page) -> None:
     md_text = export_resp.text()
     assert "DISC-01" in md_text and "DISC-10" in md_text
 
-    # Env 07 Experiment Autopsy Lab -> filter Rejected & verify aug_orig_20k_append (-0.000220)
+    # Env 07 Experiment Autopsy Lab -> Compare modal + filter Rejected & verify aug_orig_20k_append (-0.000220)
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Autopsy Lab")).click()
     expect(page.get_by_text("Full Normalized Experiment Ledger")).to_be_visible()
+    with page.expect_response(lambda r: "/api/experiments/compare" in r.url and r.status == 200):
+        page.get_by_role("button", name=re.compile(r"Compare Experiments")).click()
+    exp_cmp_dialog = page.get_by_role("dialog", name="Experiment Side-by-Side Comparison")
+    expect(exp_cmp_dialog).to_be_visible()
+    page.get_by_role("button", name="Close Experiment Comparison").click()
     page.get_by_label("Filter Experiment Decision").select_option("Rejected")
     expect(page.locator("table tbody tr").filter(has_text="aug_orig_20k_append").first).to_be_visible()
     expect(page.get_by_text("-0.000220").first).to_be_visible()
 
-    # Env 03 Data & DuckDB Lab -> OLAP filter by Gift Cards
+    # Env 03 Data & DuckDB Lab -> Distribution-Shift Stress Simulator + OLAP filter by Gift Cards
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Data & DuckDB Lab")).click()
     expect(page.get_by_text("DuckDB + Parquet Multi-Dimensional Segment OLAP Explorer")).to_be_visible()
+    expect(page.get_by_text("Distribution-Shift Stress Simulator (ROC-AUC · PR-AUC · ECE-15 Degradation)")).to_be_visible()
+    page.get_by_role("button", name=re.compile(r"Velocity & 24h Burst Amplification")).click()
+    expect(page.get_by_text("2.50x Velocity").first).to_be_visible()
     with page.expect_response(lambda r: "/api/research/cube" in r.url and "Gift" in r.url and r.status == 200):
         page.get_by_label("Merchant Category").select_option("Gift Cards")
     expect(page.locator("table tbody tr").first).to_contain_text("Gift Cards")
 
-    # Env 04 Archetype & Failures -> jump A2 centroid into Env 06 Simulation Sandbox
+    # Env 04 Archetype & Failures -> Bivariate ALE Interaction Heatmap + jump A2 centroid into Env 06 Simulation Sandbox
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Archetype & Failures")).click()
     expect(page.get_by_text("Exact Closed-Form")).to_be_visible()
+    expect(page.get_by_text("Second-Order Bivariate ALE Interaction Surfaces")).to_be_visible()
     with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200):
         page.get_by_role("button", name=re.compile(r"Inspect in Simulation")).nth(2).click()
 

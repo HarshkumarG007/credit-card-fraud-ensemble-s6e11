@@ -456,6 +456,97 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       archetype_centroid_recourse: [],
       safety_audit: { total_immutable_violations: 0, total_security_downgrades: 0 },
     });
+    vi.spyOn(api, "compareExperiments").mockResolvedValue({
+      compared_count: 2,
+      scopes_present: ["5fold_oof", "fold0_probe"],
+      scope_mismatch_warning: "Mixed evaluation scopes selected (5fold_oof, fold0_probe).",
+      experiments: [
+        {
+          experiment_id: "EXP-23",
+          source_file: "orig_oracle_ablation.json",
+          track_stage: "Original-vs-Synthetic DGP Audit",
+          experiment_name: "aug_orig_20k_append",
+          hypothesis: "Appending 20k external original rows helps CV.",
+          change_summary: "+20,000 original rows inside folds",
+          eval_scope: "5fold_oof",
+          baseline_ref: "raw_L4_b1024_cs045",
+          baseline_auc: 0.948062,
+          candidate_auc: 0.947842,
+          metric_delta: -0.00022,
+          candidate_logloss: 0.04516,
+          n_cols: 24,
+          runtime_sec: 407.3,
+          linked_test_id: "ST-08",
+          linked_discovery_id: "DISC-03",
+          decision: "Rejected",
+          decision_cause: "Copula Frobenius divergence degraded 5-fold OOF.",
+          top_signals: {},
+        },
+      ],
+    });
+    vi.spyOn(api, "robustnessAle").mockResolvedValue({
+      engine: "DuckDB Read-Only OLAP over Parquet",
+      version: "2.1-milestone3",
+      random_seed: 42,
+      privacy_notice: "Aggregate only",
+      stress_epistemic_notice: "Synthetic Stress Test Only on Fold-0.",
+      ale_epistemic_notice: "Non-Causal Interaction Decomposition; sparse cells n<10 flagged.",
+      evaluation_sample_n: 50000,
+      ale_sample_n: 20000,
+      runtime_sec: 137.83,
+      ale_pair_summaries: [
+        {
+          pair_id: "mrs_x_vel",
+          title: "Merchant Risk Score x Behavioral Velocity",
+          feature_x: "merchant_risk_score",
+          feature_y: "velocity_score",
+          kx: 2,
+          ky: 2,
+          interaction_std_logit: 0.04039,
+          max_abs_ale_logit: 0.10782,
+          total_cells: 4,
+          sparse_cells_lt10: 0,
+        },
+      ],
+      ale_cells: [
+        {
+          pair_id: "mrs_x_vel",
+          title: "Merchant Risk Score x Behavioral Velocity",
+          feature_x: "merchant_risk_score",
+          feature_y: "velocity_score",
+          cell_i: 0,
+          cell_j: 0,
+          x_center: 10,
+          y_center: 5,
+          x_label: "[0,20]",
+          y_label: "[0,10]",
+          cell_count: 325,
+          ale_logit: 0.10782,
+          has_support: true,
+          interaction_std_logit: 0.04039,
+        },
+      ],
+      stress_curves: [
+        {
+          scenario_id: "mrs_inflation",
+          scenario_title: "Covariate Shift: Merchant Risk Score Inflation",
+          severity_idx: 0,
+          severity_label: "+0 MRS pts",
+          psi_shift: 0,
+          base_rate: 0.0167,
+          model_family: "Surrogate_Blend",
+          roc_auc: 0.951196,
+          pr_auc: 0.525542,
+          logloss: 0.0442,
+          brier_score: 0.0107,
+          ece_quantile15: 0.000931,
+          mean_pred: 0.0167,
+          roc_auc_delta_vs_base: 0,
+          pr_auc_delta_vs_base: 0,
+          ece_delta_vs_base: 0,
+        },
+      ],
+    });
   });
 
   it("renders NEXUS Cinematic Entry, toggles light/motion, opens Discovery investigation & switches environments", async () => {
@@ -496,6 +587,12 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     fireEvent.click(nav.getByRole("button", { name: /03.*Data & DuckDB Lab/i }));
     await waitFor(() => {
       expect(screen.getByText(/DuckDB \+ Parquet Multi-Dimensional Segment OLAP Explorer/i)).toBeTruthy();
+      expect(screen.getByText(/Distribution-Shift Stress Simulator/i)).toBeTruthy();
+    });
+
+    fireEvent.click(nav.getByRole("button", { name: /04.*Archetype & Failures/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Second-Order Bivariate ALE Interaction Surfaces/i)).toBeTruthy();
     });
 
     fireEvent.click(nav.getByRole("button", { name: /05.*Ensemble & ROI/i }));

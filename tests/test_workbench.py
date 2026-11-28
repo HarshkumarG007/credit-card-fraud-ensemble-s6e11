@@ -212,7 +212,9 @@ def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.Monke
         "/api/overview",
         "/api/spatial",
         "/api/research/cube",
+        "/api/research/robustness-ale",
         "/api/experiments",
+        "/api/experiments/compare?ids=EXP-01,EXP-02",
         "/api/counterfactual/validation",
         "/api/eda",
         "/api/archetypes",
@@ -360,7 +362,9 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
         "/api/overview",
         "/api/spatial",
         "/api/research/cube",
+        "/api/research/robustness-ale",
         "/api/experiments",
+        "/api/experiments/compare?ids=EXP-01,EXP-02",
         "/api/counterfactual/validation",
         "/api/eda",
         "/api/archetypes",
@@ -388,6 +392,27 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
     assert cf_val["safety_audit"]["total_security_downgrades"] == 0
     assert len(cf_val["approximation_bins"]) >= 8
     assert len(cf_val["policy_benchmarks"]) >= 3
+
+    # Milestone 3 Experiment Comparison cross-scope mismatch detection + Robustness/ALE assertions
+    r_cmp = client.get("/api/experiments/compare", params={"ids": "EXP-01,EXP-23,EXP-29"})
+    assert r_cmp.status_code == 200
+    cmp_j = r_cmp.json()
+    assert cmp_j["compared_count"] == 3
+    assert len(cmp_j["scopes_present"]) >= 2
+    assert cmp_j["scope_mismatch_warning"] is not None
+
+    rob = client.get("/api/research/robustness-ale").json()
+    assert rob["random_seed"] == 42
+    assert len(rob["ale_pair_summaries"]) == 4
+    assert len(rob["ale_cells"]) == 256
+    assert len(rob["stress_curves"]) == 75
+    assert "Synthetic Stress Test Only" in rob["stress_epistemic_notice"]
+    assert "Non-Causal" in rob["ale_epistemic_notice"]
+    for sm in rob["ale_pair_summaries"]:
+        p_cells = [c for c in rob["ale_cells"] if c["pair_id"] == sm["pair_id"]]
+        tot_w = sum(c["cell_count"] for c in p_cells)
+        w_mean = sum(c["cell_count"] * c["ale_logit"] for c in p_cells) / max(tot_w, 1)
+        assert abs(w_mean) < 1e-3, f"ALE pair {sm['pair_id']} not centered: w_mean={w_mean}"
 
     # Spatial 3D verification
     sp = client.get("/api/spatial").json()

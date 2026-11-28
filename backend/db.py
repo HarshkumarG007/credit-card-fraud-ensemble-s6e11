@@ -357,6 +357,118 @@ def query_counterfactual_validation() -> Dict[str, Any]:
     }
 
 
+def query_experiments_compare(ids: List[str]) -> Dict[str, Any]:
+    """Compare up to 6 experiments side-by-side cleanly while flagging evaluation scope mismatches."""
+    clean_ids = [i.strip().upper() for i in ids if i.strip()][:6]
+    if not clean_ids:
+        return {"compared_count": 0, "scopes_present": [], "scope_mismatch_warning": None, "experiments": []}
+    placeholders = ",".join(["?"] * len(clean_ids))
+    rows = _query_dicts(
+        f"""
+        SELECT
+            experiment_id, source_file, track_stage, experiment_name, hypothesis, change_summary,
+            eval_scope, baseline_ref, baseline_auc, candidate_auc, metric_delta,
+            candidate_logloss, n_cols, runtime_sec, linked_test_id, linked_discovery_id,
+            decision, decision_cause, top_signals_json
+        FROM experiments_autopsy
+        WHERE UPPER(experiment_id) IN ({placeholders})
+        ORDER BY CAST(REPLACE(experiment_id, 'EXP-', '') AS INTEGER) ASC
+        """,
+        clean_ids,
+    )
+    for item in rows:
+        item["top_signals"] = json.loads(item.pop("top_signals_json"))
+
+    scopes = sorted({str(r["eval_scope"]) for r in rows})
+    mismatch_warn: Optional[str] = None
+    if len(scopes) > 1:
+        mismatch_warn = (
+            f"Mixed evaluation scopes selected ({', '.join(scopes)}): Fold-0 exploratory probes and cross-domain "
+            "transfers MUST NOT be directly equated against 5-fold stratified OOF metrics."
+        )
+    return {
+        "compared_count": len(rows),
+        "scopes_present": scopes,
+        "scope_mismatch_warning": mismatch_warn,
+        "experiments": rows,
+    }
+
+
+def query_robustness_and_ale(
+    pair_id: Optional[str] = None,
+    scenario_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Query Milestone 3 Bivariate ALE interaction surfaces & synthetic distribution-shift stress curves from DuckDB."""
+    meta = _query_scalar("robustness", "meta")
+    ale_sql = "SELECT * FROM bivariate_ale_surfaces WHERE 1=1"
+    ale_params: List[Any] = []
+    if pair_id:
+        ale_sql += " AND pair_id = ?"
+        ale_params.append(pair_id)
+    ale_sql += " ORDER BY pair_id, cell_i, cell_j"
+    ale_cells = _query_dicts(ale_sql, ale_params)
+
+    stress_sql = "SELECT * FROM distribution_shift_stress WHERE 1=1"
+    stress_params: List[Any] = []
+    if scenario_id:
+        stress_sql += " AND scenario_id = ?"
+        stress_params.append(scenario_id)
+    stress_sql += " ORDER BY scenario_id, model_family, severity_idx ASC"
+    stress_rows = _query_dicts(stress_sql, stress_params)
+
+    # Compute exact deltas vs baseline severity_idx == 0 per (scenario_id, model_family)
+    base_lookup = {
+        (r["scenario_id"], r["model_family"]): r
+        for r in stress_rows
+        if int(r["severity_idx"]) == 0
+    }
+    for r in stress_rows:
+        b = base_lookup.get((r["scenario_id"], r["model_family"]))
+        if b:
+            r["roc_auc_delta_vs_base"] = round(float(r["roc_auc"]) - float(b["roc_auc"]), 6)
+            r["pr_auc_delta_vs_base"] = round(float(r["pr_auc"]) - float(b["pr_auc"]), 6)
+            r["ece_delta_vs_base"] = round(float(r["ece_quantile15"]) - float(b["ece_quantile15"]), 6)
+        else:
+            r["roc_auc_delta_vs_base"] = 0.0
+            r["pr_auc_delta_vs_base"] = 0.0
+            r["ece_delta_vs_base"] = 0.0
+
+    # Attach sparse-cell counts directly from DuckDB cell table
+    sparse_stats = _query_dicts(
+        "SELECT pair_id, COUNT(*) AS total_cells, SUM(CASE WHEN cell_count < 10 THEN 1 ELSE 0 END) AS sparse_cells "
+        "FROM bivariate_ale_surfaces GROUP BY pair_id"
+    )
+    sparse_map = {str(s["pair_id"]): s for s in sparse_stats}
+    summaries = []
+    for sm in meta.get("ale_pair_summaries", []):
+        item = dict(sm)
+        st = sparse_map.get(item["pair_id"], {})
+        item["total_cells"] = int(st.get("total_cells", 0))
+        item["sparse_cells_lt10"] = int(st.get("sparse_cells", 0))
+        summaries.append(item)
+
+    return {
+        "engine": "DuckDB Read-Only OLAP over Parquet (bivariate_ale_surfaces + distribution_shift_stress)",
+        "version": str(meta.get("version", "2.1-milestone3")),
+        "random_seed": 42,
+        "privacy_notice": str(meta.get("privacy_notice", "")),
+        "stress_epistemic_notice": (
+            "Synthetic Stress Test Only: Curves simulate controlled perturbations on held-out Fold-0 data (seed=42) "
+            "to measure fragility—distinct from observed Track-3 competition shift (Train vs Test KS=0.00215)."
+        ),
+        "ale_epistemic_notice": (
+            "Non-Causal Interaction Decomposition: Bivariate ALE isolates non-additive surrogate log-odds synergy "
+            "within populated quantile cells; cells with n < 10 are flagged as sparse support."
+        ),
+        "evaluation_sample_n": int(meta.get("evaluation_sample_n", 50000)),
+        "ale_sample_n": int(meta.get("ale_sample_n", 20000)),
+        "runtime_sec": float(meta.get("runtime_sec", 0.0)),
+        "ale_pair_summaries": summaries,
+        "ale_cells": ale_cells,
+        "stress_curves": stress_rows,
+    }
+
+
 def build_discovery_export(discovery_ids: Optional[List[str]], fmt: str) -> tuple[str, str]:
     """Build verified research brief export in Markdown, JSON, or CSV format strictly from DuckDB."""
     all_disc = query_discoveries()

@@ -10,6 +10,7 @@ import type {
   EdaResponse,
   ForensicsXaiResponse,
   MotionMode,
+  RobustnessAleResponse,
   SpatialResponse,
   ThemeMode,
   TransactionSimulationInput,
@@ -22,6 +23,7 @@ interface ArchetypeFailureViewProps {
   eda: EdaResponse;
   forensics: ForensicsXaiResponse;
   spatial: SpatialResponse;
+  robustnessAle: RobustnessAleResponse;
   motionMode: MotionMode;
   theme: ThemeMode;
   onLoadInSandbox: (preset: TransactionSimulationInput, label: string) => void;
@@ -32,6 +34,7 @@ export function ArchetypeFailureView({
   eda,
   forensics,
   spatial,
+  robustnessAle,
   motionMode,
   theme,
   onLoadInSandbox,
@@ -44,6 +47,9 @@ export function ArchetypeFailureView({
   const [xaiMode, setXaiMode] = useState<"shap" | "perm">("shap");
   const aleKeys = Object.keys(t8.pdp_and_ale);
   const [selectedAle, setSelectedAle] = useState<string>(aleKeys[0] ?? "merchant_risk_score");
+  const [selectedBivPair, setSelectedBivPair] = useState<string>(
+    robustnessAle.ale_pair_summaries[0]?.pair_id ?? "mrs_x_vel",
+  );
 
   const alePts = t8.pdp_and_ale[selectedAle]?.ale ?? [];
   const fnShifts = t7.feature_shifts_fn_tp_fp_tn.slice(0, 10);
@@ -289,6 +295,99 @@ export function ArchetypeFailureView({
           />
         </PanelCard>
       </div>
+
+      <PanelCard
+        title="Second-Order Bivariate ALE Interaction Surfaces (Pure Non-Additive Log-Odds)"
+        subtitle={`Centered Apley & Zhu joint quantile grid (n=${robustnessAle.ale_sample_n.toLocaleString()}) — 1D marginal effects orthogonalized cleanly`}
+        badge="Milestone 3 · 2D ALE"
+        badgeTone="violet"
+      >
+        {(() => {
+          const activeSum =
+            robustnessAle.ale_pair_summaries.find((s) => s.pair_id === selectedBivPair) ??
+            robustnessAle.ale_pair_summaries[0];
+          const cells = robustnessAle.ale_cells.filter((c) => c.pair_id === (activeSum?.pair_id ?? selectedBivPair));
+          const kx = activeSum?.kx ?? 0;
+          const ky = activeSum?.ky ?? 0;
+          const xCats = Array.from({ length: kx }, (_, i) => cells.find((c) => c.cell_i === i)?.x_label ?? String(i));
+          const yCats = Array.from({ length: ky }, (_, j) => cells.find((c) => c.cell_j === j)?.y_label ?? String(j));
+          const zGrid = Array.from({ length: ky }, (_, j) =>
+            Array.from({ length: kx }, (_, i) => cells.find((c) => c.cell_i === i && c.cell_j === j)?.ale_logit ?? 0),
+          );
+          const textGrid = Array.from({ length: ky }, (_, j) =>
+            Array.from({ length: kx }, (_, i) => {
+              const cell = cells.find((c) => c.cell_i === i && c.cell_j === j);
+              if (!cell) return "empty";
+              const tag = cell.has_support ? "Supported" : "SPARSE (n<10)";
+              return `${cell.feature_x}: ${cell.x_label}<br>${cell.feature_y}: ${cell.y_label}<br>2D ALE: ${cell.ale_logit.toFixed(4)} logit<br>Support n=${cell.cell_count} [${tag}]`;
+            }),
+          );
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {robustnessAle.ale_pair_summaries.map((sm) => (
+                    <button
+                      key={sm.pair_id}
+                      type="button"
+                      onClick={() => setSelectedBivPair(sm.pair_id)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
+                        (activeSum?.pair_id ?? selectedBivPair) === sm.pair_id
+                          ? "bg-violet-500/20 text-violet-300 ring-1 ring-violet-500/40"
+                          : "nx-panel-alt nx-muted"
+                      }`}
+                    >
+                      {sm.title} (σ={sm.interaction_std_logit.toFixed(3)})
+                    </button>
+                  ))}
+                </div>
+                {activeSum && (
+                  <div className="flex flex-wrap gap-2 text-[11px]">
+                    <span className="mono-num rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 text-cyan-300">
+                      Max |ALE|: {activeSum.max_abs_ale_logit.toFixed(4)} logit
+                    </span>
+                    <span className="mono-num rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-amber-300">
+                      Sparse Cells (&lt;10): {activeSum.sparse_cells_lt10} / {activeSum.total_cells}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-300">
+                <strong>Methodological Notice:</strong> {robustnessAle.ale_epistemic_notice}
+              </div>
+
+              {kx > 0 && ky > 0 ? (
+                <PlotlyChart
+                  theme={theme}
+                  height={330}
+                  data={[
+                    {
+                      type: "heatmap",
+                      x: xCats,
+                      y: yCats,
+                      z: zGrid,
+                      text: textGrid,
+                      hoverinfo: "text",
+                      colorscale: "RdBu",
+                      reversescale: true,
+                      zmid: 0,
+                      colorbar: { title: { text: "2D ALE (logit)" } },
+                    },
+                  ]}
+                  layout={{
+                    xaxis: { title: activeSum?.feature_x },
+                    yaxis: { title: activeSum?.feature_y },
+                    margin: { l: 105, r: 24, t: 16, b: 68 },
+                  }}
+                />
+              ) : (
+                <p className="nx-muted py-10 text-center text-xs">No bivariate ALE grid cells available.</p>
+              )}
+            </div>
+          );
+        })()}
+      </PanelCard>
     </div>
   );
 }

@@ -1,12 +1,20 @@
 import { lazy, useEffect, useMemo, useState } from "react";
-import { Database } from "lucide-react";
+import { AlertTriangle, Database } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import { Copula2DFallback } from "../components/FallbackVisuals";
 import { PanelCard, StatTile } from "../components/PanelCard";
 import { PlotlyChart } from "../components/PlotlyChart";
 import { WebGLGuard } from "../components/WebGLGuard";
-import type { EdaResponse, MotionMode, OlapCubeResponse, OverviewResponse, SpatialResponse, ThemeMode } from "../types";
+import type {
+  EdaResponse,
+  MotionMode,
+  OlapCubeResponse,
+  OverviewResponse,
+  RobustnessAleResponse,
+  SpatialResponse,
+  ThemeMode,
+} from "../types";
 
 const LazyFeatureCopula3D = lazy(() => import("../components/three/FeatureCopula3DCanvas"));
 
@@ -14,6 +22,7 @@ interface DatasetForensicsViewProps {
   eda: EdaResponse;
   spatial: SpatialResponse;
   overview: OverviewResponse;
+  robustnessAle: RobustnessAleResponse;
   motionMode: MotionMode;
   theme: ThemeMode;
 }
@@ -24,6 +33,7 @@ export function DatasetForensicsView({
   eda,
   spatial,
   overview,
+  robustnessAle,
   motionMode,
   theme,
 }: DatasetForensicsViewProps) {
@@ -39,6 +49,16 @@ export function DatasetForensicsView({
   const [flagFilter, setFlagFilter] = useState<string>("");
   const [velFilter, setVelFilter] = useState<string>("all");
   const [cube, setCube] = useState<OlapCubeResponse | null>(null);
+
+  const stressScenarios = useMemo(
+    () =>
+      Array.from(
+        new Map(robustnessAle.stress_curves.map((r) => [r.scenario_id, r.scenario_title])).entries(),
+      ).map(([id, title]) => ({ id, title })),
+    [robustnessAle.stress_curves],
+  );
+  const [selectedScenario, setSelectedScenario] = useState<string>(stressScenarios[0]?.id ?? "mrs_inflation");
+  const [stressFamily, setStressFamily] = useState<string>("Surrogate_Blend");
 
   useEffect(() => {
     let active = true;
@@ -381,6 +401,163 @@ export function DatasetForensicsView({
           />
         </PanelCard>
       </div>
+
+      <PanelCard
+        title="Distribution-Shift Stress Simulator (ROC-AUC · PR-AUC · ECE-15 Degradation)"
+        subtitle={`Reproducible held-out Fold-0 evaluation (n=${robustnessAle.evaluation_sample_n.toLocaleString()}, seed=${robustnessAle.random_seed})`}
+        badge="Synthetic Stress Simulation"
+        badgeTone="coral"
+      >
+        {(() => {
+          const activeCurves = robustnessAle.stress_curves.filter(
+            (r) => r.scenario_id === selectedScenario && r.model_family === stressFamily,
+          );
+          const allFamiliesAtScenario = robustnessAle.stress_curves.filter((r) => r.scenario_id === selectedScenario);
+          const families = ["Surrogate_Blend", "LightGBM_Surrogate", "Spline_GAM_LR"];
+          return (
+            <div className="space-y-4">
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>
+                  <strong>Synthetic Stress vs Observed Shift:</strong> {robustnessAle.stress_epistemic_notice}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {stressScenarios.map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => setSelectedScenario(sc.id)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
+                        selectedScenario === sc.id
+                          ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40"
+                          : "nx-panel-alt nx-muted"
+                      }`}
+                    >
+                      {sc.title}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {families.map((fam) => (
+                    <button
+                      key={fam}
+                      type="button"
+                      onClick={() => setStressFamily(fam)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
+                        stressFamily === fam
+                          ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/40"
+                          : "nx-panel-alt nx-muted"
+                      }`}
+                    >
+                      {fam.replace("_", " ")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+                <div className="nx-panel-alt rounded-xl p-3 xl:col-span-6">
+                  <div className="nx-heading mb-1 text-xs font-semibold">
+                    Ranking Degradation Across Severities (ROC-AUC vs PR-AUC)
+                  </div>
+                  <PlotlyChart
+                    theme={theme}
+                    height={270}
+                    data={families.map((fam, idx) => {
+                      const famRows = allFamiliesAtScenario.filter((r) => r.model_family === fam);
+                      const colors = ["#00e5ff", "#8b5cf6", "#10b981"];
+                      return {
+                        type: "scatter",
+                        mode: "lines+markers",
+                        name: `${fam.replace("_", " ")} PR-AUC`,
+                        x: famRows.map((r) => r.severity_label),
+                        y: famRows.map((r) => r.pr_auc),
+                        line: { color: colors[idx % colors.length], width: fam === stressFamily ? 3 : 1.8 },
+                      };
+                    })}
+                    layout={{ yaxis: { title: "PR-AUC (Validation Subsample)" }, margin: { l: 55, r: 16, t: 16, b: 56 } }}
+                  />
+                </div>
+
+                <div className="nx-panel-alt rounded-xl p-3 xl:col-span-6">
+                  <div className="nx-heading mb-1 text-xs font-semibold">
+                    Calibration Collapse Under Perturbation (ECE-15 &amp; LogLoss)
+                  </div>
+                  <PlotlyChart
+                    theme={theme}
+                    height={270}
+                    data={[
+                      {
+                        type: "scatter",
+                        mode: "lines+markers",
+                        name: "ECE (15 Quantile Bins)",
+                        x: activeCurves.map((r) => r.severity_label),
+                        y: activeCurves.map((r) => r.ece_quantile15),
+                        line: { color: "#f59e0b", width: 2.5 },
+                      },
+                      {
+                        type: "scatter",
+                        mode: "lines+markers",
+                        name: "LogLoss",
+                        x: activeCurves.map((r) => r.severity_label),
+                        y: activeCurves.map((r) => r.logloss),
+                        yaxis: "y2",
+                        line: { color: "#f43f5e", width: 2.5, dash: "dot" },
+                      },
+                    ]}
+                    layout={{
+                      yaxis: { title: "ECE-15" },
+                      yaxis2: { title: "LogLoss", overlaying: "y", side: "right" },
+                      margin: { l: 55, r: 52, t: 16, b: 56 },
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="nx-muted border-b border-slate-700/50 text-[10px] uppercase">
+                    <tr>
+                      <th className="py-2 pr-3">Severity</th>
+                      <th className="py-2 pr-3">PSI Shift</th>
+                      <th className="py-2 pr-3">ROC-AUC (Δ vs Base)</th>
+                      <th className="py-2 pr-3">PR-AUC (Δ vs Base)</th>
+                      <th className="py-2 pr-3">ECE-15 (Δ vs Base)</th>
+                      <th className="py-2">Mean Pred vs Prior</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/40">
+                    {activeCurves.map((row) => (
+                      <tr key={`${row.scenario_id}-${row.severity_idx}`}>
+                        <td className="nx-heading py-1.5 pr-3 font-medium">
+                          {row.severity_idx === 0 ? `${row.severity_label} (Baseline)` : row.severity_label}
+                        </td>
+                        <td className="mono-num nx-muted py-1.5 pr-3">{row.psi_shift.toFixed(4)}</td>
+                        <td className="mono-num py-1.5 pr-3 text-cyan-400">
+                          {row.roc_auc.toFixed(5)} ({row.roc_auc_delta_vs_base >= 0 ? "+" : ""}{row.roc_auc_delta_vs_base.toFixed(5)})
+                        </td>
+                        <td className="mono-num py-1.5 pr-3 text-violet-400">
+                          {row.pr_auc.toFixed(5)} ({row.pr_auc_delta_vs_base >= 0 ? "+" : ""}{row.pr_auc_delta_vs_base.toFixed(5)})
+                        </td>
+                        <td className="mono-num py-1.5 pr-3 text-amber-400">
+                          {row.ece_quantile15.toFixed(5)} ({row.ece_delta_vs_base >= 0 ? "+" : ""}{row.ece_delta_vs_base.toFixed(5)})
+                        </td>
+                        <td className="mono-num nx-muted py-1.5">
+                          {(row.mean_pred * 100).toFixed(2)}% vs {(row.base_rate * 100).toFixed(2)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
+      </PanelCard>
     </div>
   );
 }

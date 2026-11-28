@@ -22,6 +22,7 @@ import type {
   MotionMode,
   NexusEnvironment,
   OverviewResponse,
+  RobustnessAleResponse,
   SpatialResponse,
   ThemeMode,
   ThresholdsResponse,
@@ -35,6 +36,7 @@ interface NexusDataState {
   discoveries: DiscoveriesResponse;
   experiments: ExperimentsAutopsyResponse;
   cfValidation: CounterfactualValidationResponse;
+  robustnessAle: RobustnessAleResponse;
   eda: EdaResponse;
   archetypes: ArchetypesResponse;
   forensics: ForensicsXaiResponse;
@@ -97,14 +99,15 @@ export function App() {
       api.discoveries(),
       api.experiments(),
       api.counterfactualValidation(),
+      api.robustnessAle(),
       api.eda(),
       api.archetypes(),
       api.forensicsXai(),
       api.thresholds(),
     ])
-      .then(([health, overview, spatial, discoveries, experiments, cfValidation, eda, archetypes, forensics, thresholds]) => {
+      .then(([health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, eda, archetypes, forensics, thresholds]) => {
         if (active) {
-          setState({ health, overview, spatial, discoveries, experiments, cfValidation, eda, archetypes, forensics, thresholds });
+          setState({ health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, eda, archetypes, forensics, thresholds });
         }
       })
       .catch((err) => {
@@ -246,6 +249,7 @@ export function App() {
                   eda={state.eda}
                   spatial={state.spatial}
                   overview={state.overview}
+                  robustnessAle={state.robustnessAle}
                   motionMode={motionMode}
                   theme={theme}
                 />
@@ -257,6 +261,7 @@ export function App() {
                   eda={state.eda}
                   forensics={state.forensics}
                   spatial={state.spatial}
+                  robustnessAle={state.robustnessAle}
                   motionMode={motionMode}
                   theme={theme}
                   onLoadInSandbox={handleLoadInSandbox}

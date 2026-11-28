@@ -1,8 +1,14 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight, Filter, FlaskConical, GitCompare } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Filter, FlaskConical, GitCompare, X } from "lucide-react";
+import { api } from "../api";
 import { PanelCard, StatTile } from "../components/PanelCard";
 import { PlotlyChart } from "../components/PlotlyChart";
-import type { ExperimentAutopsyRecord, ExperimentsAutopsyResponse, ThemeMode } from "../types";
+import type {
+  ExperimentAutopsyRecord,
+  ExperimentCompareResponse,
+  ExperimentsAutopsyResponse,
+  ThemeMode,
+} from "../types";
 
 interface ExperimentAutopsyViewProps {
   data: ExperimentsAutopsyResponse;
@@ -39,6 +45,40 @@ export function ExperimentAutopsyView({ data, theme, onJumpDiscovery }: Experime
   const [stageFilter, setStageFilter] = useState<string>("ALL");
   const [search, setSearch] = useState<string>("");
   const [selectedExp, setSelectedExp] = useState<ExperimentAutopsyRecord | null>(data.experiments[0] ?? null);
+  const [compareIds, setCompareIds] = useState<string[]>(() =>
+    data.experiments.slice(0, 2).map((e) => e.experiment_id),
+  );
+  const [compareModal, setCompareModal] = useState<ExperimentCompareResponse | null>(null);
+  const [comparing, setComparing] = useState(false);
+
+  const toggleCompareId = (id: string) => {
+    setCompareIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 4 ? [...prev.slice(1), id] : [...prev, id],
+    );
+  };
+
+  const openComparison = async () => {
+    if (compareIds.length < 2) return;
+    setComparing(true);
+    try {
+      const res = await api.compareExperiments(compareIds);
+      setCompareModal(res);
+    } catch {
+      const matched = data.experiments.filter((e) => compareIds.includes(e.experiment_id));
+      const scopes = Array.from(new Set(matched.map((e) => e.eval_scope)));
+      setCompareModal({
+        compared_count: matched.length,
+        scopes_present: scopes,
+        scope_mismatch_warning:
+          scopes.length > 1
+            ? `Mixed evaluation scopes (${scopes.join(", ")}): never equate Fold-0 probes directly against 5-fold OOF.`
+            : null,
+        experiments: matched,
+      });
+    } finally {
+      setComparing(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -325,14 +365,26 @@ export function ExperimentAutopsyView({ data, theme, onJumpDiscovery }: Experime
 
       <PanelCard
         title="Full Normalized Experiment Ledger"
-        subtitle="Click any row to inspect Hypothesis, Statistical Evidence, Baseline Reference, and Causal Post-Mortem"
+        subtitle="Select 2–4 runs for Side-by-Side Comparison or click any row to inspect Hypothesis, Evidence, and Causal Post-Mortem"
         badge={`${filtered.length} Shown`}
         badgeTone="cyan"
+        action={
+          <button
+            type="button"
+            disabled={compareIds.length < 2 || comparing}
+            onClick={() => void openComparison()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/45 bg-violet-500/20 px-3 py-1.5 text-xs font-semibold text-violet-300 transition hover:bg-violet-500/30 disabled:opacity-50"
+          >
+            <GitCompare className="h-3.5 w-3.5" />
+            {comparing ? "Loading Comparison..." : `Compare Experiments (${compareIds.length})`}
+          </button>
+        }
       >
         <div className="max-h-96 overflow-x-auto overflow-y-auto">
           <table className="w-full text-left text-xs">
             <thead className="nx-muted nx-panel sticky top-0 border-b border-slate-700/60 uppercase">
               <tr>
+                <th className="py-2 pr-2">Cmp</th>
                 <th className="py-2 pr-3">ID</th>
                 <th className="py-2 pr-3">Experiment</th>
                 <th className="py-2 pr-3">Scope</th>
@@ -346,12 +398,22 @@ export function ExperimentAutopsyView({ data, theme, onJumpDiscovery }: Experime
             <tbody className="divide-y divide-slate-800/40">
               {filtered.map((exp) => {
                 const isSel = activeExp?.experiment_id === exp.experiment_id;
+                const isChecked = compareIds.includes(exp.experiment_id);
                 return (
                   <tr
                     key={exp.experiment_id}
                     onClick={() => setSelectedExp(exp)}
                     className={`cursor-pointer transition hover:bg-cyan-500/10 ${isSel ? "bg-cyan-500/15" : ""}`}
                   >
+                    <td className="py-2 pr-2" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${exp.experiment_id} for comparison`}
+                        checked={isChecked}
+                        onChange={() => toggleCompareId(exp.experiment_id)}
+                        className="accent-violet-400"
+                      />
+                    </td>
                     <td className="mono-num py-2 pr-3 font-semibold text-cyan-400">{exp.experiment_id}</td>
                     <td className="nx-heading py-2 pr-3 font-medium">{exp.experiment_name}</td>
                     <td className="mono-num nx-muted py-2 pr-3 text-[11px]">{exp.eval_scope}</td>
@@ -424,6 +486,96 @@ export function ExperimentAutopsyView({ data, theme, onJumpDiscovery }: Experime
           <span>Notice these exact high-loss codebook buckets (`merchant_risk_score`, `cvv_retry_count == 2`, `hours_since_last_txn`) directly motivated View-D Exact TE!</span>
         </div>
       </PanelCard>
+
+      {compareModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Experiment Side-by-Side Comparison"
+        >
+          <div className="nx-panel max-h-[88vh] w-full max-w-5xl overflow-y-auto rounded-2xl p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-700/50 pb-3">
+              <div>
+                <span className="mono-num text-[10px] font-semibold uppercase tracking-widest text-violet-400">
+                  NEXUS V2.1 · SIDE-BY-SIDE EXPERIMENT COMPARISON
+                </span>
+                <h3 className="font-display nx-heading text-lg font-bold">
+                  Comparing {compareModal.compared_count} Controlled Runs
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Experiment Comparison"
+                onClick={() => setCompareModal(null)}
+                className="nx-muted hover:nx-heading rounded-lg p-1.5"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {compareModal.scope_mismatch_warning && (
+              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-500/45 bg-rose-500/15 p-3 text-xs text-rose-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <strong>Evaluation Scope Mismatch Guardrail:</strong> {compareModal.scope_mismatch_warning}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {compareModal.experiments.map((exp) => (
+                <div key={exp.experiment_id} className="nx-panel-alt flex flex-col justify-between rounded-xl p-4 text-xs">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="mono-num font-bold text-cyan-400">{exp.experiment_id}</span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          DECISION_BADGE[exp.decision] ?? DECISION_BADGE.Baseline
+                        }`}
+                      >
+                        {exp.decision}
+                      </span>
+                    </div>
+                    <div className="nx-heading font-semibold">{exp.experiment_name}</div>
+                    <div className="mono-num rounded bg-slate-900/50 px-2 py-1 text-[10px] text-amber-300">
+                      Scope: {exp.eval_scope}
+                    </div>
+                    <div className="space-y-1 text-[11px]">
+                      <div className="flex justify-between">
+                        <span className="nx-muted">Baseline Ref:</span>
+                        <span className="mono-num nx-heading">{exp.baseline_ref}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="nx-muted">Candidate AUC:</span>
+                        <span className="mono-num text-cyan-400">{exp.candidate_auc.toFixed(6)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="nx-muted">Delta:</span>
+                        <span className={`mono-num font-bold ${exp.metric_delta >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                          {exp.metric_delta >= 0 ? "+" : ""}
+                          {exp.metric_delta.toFixed(6)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="border-t border-slate-700/40 pt-2 text-[11px]">
+                      <span className="nx-muted block text-[10px] uppercase">Hypothesis</span>
+                      <p className="nx-heading mt-0.5 leading-snug">{exp.hypothesis}</p>
+                    </div>
+                    <div className="border-t border-slate-700/40 pt-2 text-[11px]">
+                      <span className="nx-muted block text-[10px] uppercase">Cause / Decision</span>
+                      <p className="nx-heading mt-0.5 leading-snug">{exp.decision_cause}</p>
+                    </div>
+                  </div>
+                  <div className="mono-num nx-muted mt-3 border-t border-slate-700/40 pt-2 text-[10px]">
+                    {exp.source_file} {exp.linked_discovery_id ? `· ${exp.linked_discovery_id}` : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -296,6 +296,31 @@ def build_v21_unified_parquet_and_duckdb(
         pd.DataFrame(scalar_rows).to_parquet(parquet_dir / "analytical_scalars.parquet", index=False)
         all_tables.extend(["surrogate_approximation_bins", "counterfactual_validation_cohorts"])
 
+    # Milestone 3 Bivariate ALE Surfaces & Distribution-Shift Stress Cubes
+    rob_path = rep_dir / "robustness_and_ale.json"
+    if rob_path.exists():
+        rob = json.loads(rob_path.read_text(encoding="utf-8"))
+        pd.DataFrame(rob["ale_cells"]).to_parquet(parquet_dir / "bivariate_ale_surfaces.parquet", index=False)
+        pd.DataFrame(rob["stress_curves"]).to_parquet(parquet_dir / "distribution_shift_stress.parquet", index=False)
+        scalar_rows.append(
+            {
+                "scope": "robustness",
+                "key": "meta",
+                "value_json": json.dumps(
+                    {
+                        "version": rob["version"],
+                        "privacy_notice": rob["privacy_notice"],
+                        "evaluation_sample_n": rob["evaluation_sample_n"],
+                        "ale_sample_n": rob["ale_sample_n"],
+                        "runtime_sec": rob["runtime_sec"],
+                        "ale_pair_summaries": rob["ale_pair_summaries"],
+                    }
+                ),
+            }
+        )
+        pd.DataFrame(scalar_rows).to_parquet(parquet_dir / "analytical_scalars.parquet", index=False)
+        all_tables.extend(["bivariate_ale_surfaces", "distribution_shift_stress"])
+
     if duckdb_path.exists():
         duckdb_path.unlink()
     dcon = duckdb.connect(str(duckdb_path))

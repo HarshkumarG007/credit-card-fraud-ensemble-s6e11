@@ -309,3 +309,74 @@ class CounterfactualValidationResponse(BaseModel):
     policy_benchmarks: List[PolicyValidationRecord]
     archetype_centroid_recourse: List[Dict[str, Any]]
     safety_audit: Dict[str, int]
+
+
+class BivariateAleSummary(BaseModel):
+    pair_id: str
+    title: str
+    feature_x: str
+    feature_y: str
+    kx: int
+    ky: int
+    interaction_std_logit: float
+    max_abs_ale_logit: float
+    total_cells: int = 0
+    sparse_cells_lt10: int = 0
+
+
+class BivariateAleCell(BaseModel):
+    pair_id: str
+    title: str
+    feature_x: str
+    feature_y: str
+    cell_i: int
+    cell_j: int
+    x_center: float
+    y_center: float
+    x_label: str
+    y_label: str
+    cell_count: int
+    ale_logit: float
+    has_support: bool
+    interaction_std_logit: float
+
+
+class DistributionShiftStressPoint(BaseModel):
+    scenario_id: str
+    scenario_title: str
+    severity_idx: int
+    severity_label: str
+    psi_shift: float
+    base_rate: float
+    model_family: str
+    roc_auc: float
+    pr_auc: float
+    logloss: float
+    brier_score: float
+    ece_quantile15: float
+    mean_pred: float
+    roc_auc_delta_vs_base: float = 0.0
+    pr_auc_delta_vs_base: float = 0.0
+    ece_delta_vs_base: float = 0.0
+
+
+class RobustnessAleResponse(BaseModel):
+    engine: str
+    version: str
+    random_seed: int = 42
+    privacy_notice: str
+    stress_epistemic_notice: str
+    ale_epistemic_notice: str
+    evaluation_sample_n: int
+    ale_sample_n: int
+    runtime_sec: float
+    ale_pair_summaries: List[BivariateAleSummary]
+    ale_cells: List[BivariateAleCell]
+    stress_curves: List[DistributionShiftStressPoint]
+
+
+class ExperimentCompareResponse(BaseModel):
+    compared_count: int
+    scopes_present: List[str]
+    scope_mismatch_warning: Optional[str] = None
+    experiments: List[ExperimentAutopsyRecord]

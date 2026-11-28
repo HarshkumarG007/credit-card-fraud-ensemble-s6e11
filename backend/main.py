@@ -26,11 +26,13 @@ from backend.db import (
     query_discovery_counts,
     query_ensembles,
     query_experiments_autopsy,
+    query_experiments_compare,
     query_fdr_meta,
     query_models,
     query_olap_cube,
     query_operating_points,
     query_overview_kpis,
+    query_robustness_and_ale,
     query_spatial_ecosystem,
     query_statistical_tests,
     query_total_runtime_sec,
@@ -42,7 +44,9 @@ from backend.schemas import (
     CounterfactualRecourseRequest,
     CounterfactualRecourseResponse,
     CounterfactualValidationResponse,
+    ExperimentCompareResponse,
     ExperimentsAutopsyResponse,
+    RobustnessAleResponse,
     ThresholdSimulationRequest,
     ThresholdSimulationResponse,
     TransactionScoreResponse,
@@ -304,6 +308,25 @@ def experiments_autopsy(
         search=search,
         limit=limit,
     )
+
+
+@app.get("/api/experiments/compare", response_model=ExperimentCompareResponse)
+def compare_experiments(ids: str = Query(..., min_length=4, max_length=120)) -> Dict[str, Any]:
+    """Side-by-side experiment comparison with explicit cross-scope mismatch warnings."""
+    id_list = [i.strip() for i in ids.split(",") if i.strip()][:6]
+    res = query_experiments_compare(id_list)
+    if res["compared_count"] == 0:
+        raise HTTPException(status_code=404, detail="No matching experiment IDs found.")
+    return res
+
+
+@app.get("/api/research/robustness-ale", response_model=RobustnessAleResponse)
+def research_robustness_and_ale(
+    pair_id: Optional[str] = Query(default=None, max_length=40),
+    scenario_id: Optional[str] = Query(default=None, max_length=40),
+) -> Dict[str, Any]:
+    """Query 2D Bivariate ALE interaction surfaces and synthetic distribution-shift stress degradation curves."""
+    return query_robustness_and_ale(pair_id=pair_id, scenario_id=scenario_id)
 
 
 @app.get("/api/eda")

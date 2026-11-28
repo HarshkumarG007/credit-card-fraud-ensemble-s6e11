@@ -57,7 +57,7 @@ class SurrogateEngine:
             np.load(model_dir / f"gam_coef_fold_{f}.npy").astype(np.float64) for f in range(5)
         ]
 
-    def _to_lgb_df_batch(self, payloads: List[TransactionSimulationInput]) -> pd.DataFrame:
+    def _to_raw_df_batch(self, payloads: List[TransactionSimulationInput]) -> pd.DataFrame:
         raw_list = [p.model_dump() for p in payloads]
         cols: Dict[str, Any] = {}
         for c in self.features:
@@ -74,43 +74,39 @@ class SurrogateEngine:
                 cols[c] = np.array(vals, dtype=np.float32)
         return pd.DataFrame(cols)[self.features]
 
+    def _to_lgb_df_batch(self, payloads: List[TransactionSimulationInput]) -> pd.DataFrame:
+        return self._to_raw_df_batch(payloads)
+
     def _to_lgb_df(self, payload: TransactionSimulationInput) -> pd.DataFrame:
         return self._to_lgb_df_batch([payload])
 
-    def _eval_gam_fold_probs_batch(self, raw_list: List[Dict[str, Any]], fold_idx: int) -> np.ndarray:
+    def _eval_gam_fold_probs_df(self, df_raw: pd.DataFrame, fold_idx: int) -> np.ndarray:
         fold_cfg = self.meta["gam_folds"][fold_idx]
         deg = int(fold_cfg["bsplines_degree"])
-        n = len(raw_list)
+        n = len(df_raw)
         parts: List[np.ndarray] = []
 
         for col, t_list in zip(self.spline_cols, fold_cfg["bsplines_knots"]):
             t = np.asarray(t_list, dtype=np.float64)
-            x_arr = np.clip(
-                np.array([float(r[col]) for r in raw_list], dtype=np.float64),
-                float(t[deg]),
-                float(t[-deg - 1]),
-            )
+            x_arr = np.clip(df_raw[col].to_numpy(dtype=np.float64), float(t[deg]), float(t[-deg - 1]))
             basis = BSpline.design_matrix(x_arr, t, deg).toarray()
             parts.append(basis)
 
         for col, cats in zip(self.ohe_cols, fold_cfg["ohe_categories"]):
             cat_lookup = {str(cval): idx for idx, cval in enumerate(cats)}
             mat = np.zeros((n, len(cats)), dtype=np.float64)
-            for row_idx, r in enumerate(raw_list):
-                idx = cat_lookup.get(str(r[col]))
+            vals = df_raw[col].astype(str).tolist()
+            for row_idx, v in enumerate(vals):
+                idx = cat_lookup.get(v)
                 if idx is not None:
                     mat[row_idx, idx] = 1.0
             parts.append(mat)
 
         bin_mat = np.zeros((n, len(BIN_FLAGS) + 2), dtype=np.float64)
-        for row_idx, r in enumerate(raw_list):
-            for col_idx, c in enumerate(BIN_FLAGS):
-                if bool(r[c]):
-                    bin_mat[row_idx, col_idx] = 1.0
-            if float(r["velocity_score"]) == 0.0:
-                bin_mat[row_idx, len(BIN_FLAGS)] = 1.0
-            if float(r["merchant_risk_score"]) < 13.1:
-                bin_mat[row_idx, len(BIN_FLAGS) + 1] = 1.0
+        for col_idx, c in enumerate(BIN_FLAGS):
+            bin_mat[:, col_idx] = df_raw[c].to_numpy(dtype=np.float64)
+        bin_mat[:, len(BIN_FLAGS)] = (df_raw["velocity_score"].to_numpy(dtype=np.float64) == 0.0).astype(np.float64)
+        bin_mat[:, len(BIN_FLAGS) + 1] = (df_raw["merchant_risk_score"].to_numpy(dtype=np.float64) < 13.1).astype(np.float64)
         parts.append(bin_mat)
 
         x_full = np.hstack(parts)
@@ -128,19 +124,19 @@ class SurrogateEngine:
             return "Elevated (Top 5% Watch Tier)"
         return "Low Risk (Standard Clear)"
 
-    def _predict_probs_batch(
-        self, payloads: List[TransactionSimulationInput], df_lgb: pd.DataFrame | None = None
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        """Vectorized 5-fold LightGBM + Spline-GAM blended probabilities across batch."""
-        if not payloads:
+    def predict_probs_df(self, df_raw: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Vectorized 5-fold LightGBM + Spline-GAM blended probabilities directly from a 24-col DataFrame."""
+        if len(df_raw) == 0:
             empty = np.zeros((0,), dtype=np.float64)
             return empty, empty, empty, np.zeros((0, 5), dtype=np.float64)
-        if df_lgb is None:
-            df_lgb = self._to_lgb_df_batch(payloads)
-        raw_list = [p.model_dump() for p in payloads]
+        df_lgb = df_raw[self.features].copy()
+        for c in BIN_FLAGS:
+            df_lgb[c] = df_lgb[c].astype(np.int8)
+        for c, levels in self.cat_levels.items():
+            df_lgb[c] = pd.Categorical(df_lgb[c].astype(str), categories=levels, ordered=False)
 
         lgb_folds = np.column_stack([np.asarray(b.predict(df_lgb), dtype=np.float64) for b in self.boosters])
-        gam_folds = np.column_stack([self._eval_gam_fold_probs_batch(raw_list, f) for f in range(5)])
+        gam_folds = np.column_stack([self._eval_gam_fold_probs_df(df_lgb, f) for f in range(5)])
 
         p_lgb = lgb_folds.mean(axis=1)
         p_gam = gam_folds.mean(axis=1)
@@ -153,6 +149,16 @@ class SurrogateEngine:
             + self.w_gam * logit(np.clip(gam_folds, 1e-6, 1.0 - 1e-6))
         )
         return p_blend, p_lgb, p_gam, fold_blends
+
+    def _predict_probs_batch(
+        self, payloads: List[TransactionSimulationInput], df_lgb: pd.DataFrame | None = None
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Vectorized 5-fold LightGBM + Spline-GAM blended probabilities across Pydantic payloads."""
+        if not payloads:
+            empty = np.zeros((0,), dtype=np.float64)
+            return empty, empty, empty, np.zeros((0, 5), dtype=np.float64)
+        df_frame = df_lgb if df_lgb is not None else self._to_lgb_df_batch(payloads)
+        return self.predict_probs_df(df_frame)
 
     def score_probabilities_batch(self, payloads: List[TransactionSimulationInput]) -> List[tuple[float, str]]:
         """Fast vectorized surrogate blended probability & tier for search/validation."""

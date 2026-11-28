@@ -5,11 +5,13 @@ import type {
   CounterfactualValidationResponse,
   DiscoveriesResponse,
   EdaResponse,
+  ExperimentCompareResponse,
   ExperimentsAutopsyResponse,
   ForensicsXaiResponse,
   HealthResponse,
   OlapCubeResponse,
   OverviewResponse,
+  RobustnessAleResponse,
   SpatialResponse,
   ThresholdSimulationResponse,
   ThresholdsResponse,
@@ -100,4 +102,7 @@ export const api = {
     }),
   counterfactualValidation: () =>
     requestJson<CounterfactualValidationResponse>("/api/counterfactual/validation"),
+  compareExperiments: (ids: string[]) =>
+    requestJson<ExperimentCompareResponse>(`/api/experiments/compare?ids=${encodeURIComponent(ids.join(","))}`),
+  robustnessAle: () => requestJson<RobustnessAleResponse>("/api/research/robustness-ale"),
 };
