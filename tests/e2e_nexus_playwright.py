@@ -82,6 +82,9 @@ def _stop_services(procs: list[subprocess.Popen[Any]]) -> None:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+    dbg = ROOT / "debug.log"
+    if dbg.exists():
+        dbg.unlink(missing_ok=True)
 
 
 def _attach_error_listeners(page: Page, console_errors: list[str], page_errors: list[str], bad_responses: list[str]) -> None:
@@ -244,6 +247,7 @@ def main() -> int:
                     "--use-angle=swiftshader-webgl",
                     "--enable-webgl",
                     "--ignore-gpu-blocklist",
+                    "--disable-logging",
                 ],
             )
             try:

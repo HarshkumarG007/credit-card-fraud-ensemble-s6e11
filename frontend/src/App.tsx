@@ -190,6 +190,7 @@ export function App() {
                 <CinematicEntryView
                   overview={state.overview}
                   spatial={state.spatial}
+                  archetypes={state.archetypes}
                   health={state.health}
                   theme={theme}
                   onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
@@ -204,6 +205,7 @@ export function App() {
                   overview={state.overview}
                   discoveries={state.discoveries}
                   spatial={state.spatial}
+                  forensics={state.forensics}
                   motionMode={motionMode}
                   onJumpDiscovery={handleJumpDiscovery}
                   onSelectEnv={setActiveEnv}

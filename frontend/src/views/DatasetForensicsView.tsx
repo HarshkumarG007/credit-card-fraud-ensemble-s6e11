@@ -76,6 +76,14 @@ export function DatasetForensicsView({
 
   const qCurve = t2.quantile_curves_15[selectedQuantile] ?? [];
   const catLevels = overview.kpis.surrogate.cat_levels;
+  const totalComb = t1.n_train + t1.n_test;
+  const totalNaNs = t1.missing_cells_train + t1.missing_cells_test;
+  const totalDups = t1.exact_24col_dups_train + t1.exact_24col_dups_test + t1.exact_24col_test_in_train;
+  const mrsDiv = t3.per_feature_divergence.find((d) => d.feature === "merchant_risk_score");
+  const maxTestPsi = Math.max(0, ...t3.per_feature_divergence.map((d) => d.psi_test_vs_train ?? 0));
+  const cvv2Shift = t3.conditional_target_shifts.find(
+    (s) => s.subgroup.toLowerCase().includes("cvv") && s.subgroup.includes("2"),
+  );
 
   return (
     <div className="space-y-6">
@@ -89,10 +97,10 @@ export function DatasetForensicsView({
       </header>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Data Purity" value="0 NaNs / 0 Dups" detail="999,944 combined rows checked across 24 columns" tone="emerald" />
-        <StatTile label="Train-vs-Test Shift" value="0.00215 KS" detail="Max PSI < 0.00014 · Adv AUC 0.500631" tone="cyan" />
+        <StatTile label="Data Purity" value={`${totalNaNs} NaNs / ${totalDups} Dups`} detail={`${totalComb.toLocaleString()} combined rows checked across 24 columns`} tone="emerald" />
+        <StatTile label="Train-vs-Test Shift" value={`${(mrsDiv?.ks_test_vs_train_stat ?? 0).toFixed(5)} KS`} detail={`Max PSI ${maxTestPsi.toFixed(5)} · Same-split parity`} tone="cyan" />
         <StatTile label="Copula Frobenius Δ" value={t3.copula_spearman_frobenius_num_flag.toFixed(4)} detail={`Max |Δrho| = ${t3.max_abs_spearman_shift.toFixed(4)}`} tone="amber" />
-        <StatTile label="CVV=2 Amplification" value="16.14% -> 41.73%" detail="Explains why appending 20k orig hurt CV (-0.00022)" tone="coral" />
+        <StatTile label="CVV=2 Amplification" value={cvv2Shift ? `${cvv2Shift.orig_fraud_pct.toFixed(2)}% -> ${cvv2Shift.synth_fraud_pct.toFixed(2)}%` : "Target Drift"} detail="Explains why appending 20k orig hurt CV (-0.00022)" tone="coral" />
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

@@ -3,7 +3,7 @@
 **Dataset:** Kaggle Playground Series S6E11 (`699,960` train, `299,984` test, `11,689` positives / `1.6700%` base rate) & Original Reference (`credit_card_fraud_2026.csv`, `20,000` rows, `339` positives / `1.6950%`)  
 **Primary Benchmark Ensemble:** `Slot 1` (`F1_Pruned_r0999_RankLogit_C0.10`) — **`0.949422` Nested OOF ROC-AUC**, **`0.94960` Public LB**, **`0.526712` PR-AUC** (`31.54x` lift), **`0.010799` Brier**, **`0.044623` LogLoss**  
 **Interactive Surrogate (`[Synthetic Simulation]`):** `0.80 LightGBM (L4-b1024) + 0.20 Spline-GAM` on 24 raw features — **`0.948053` OOF ROC-AUC** (`Spearman r = 0.982247` vs. Slot 1)  
-**Statistical Governance:** `15` pre-registered hypotheses adjusted via **Benjamini-Hochberg FDR** (`reports/statistical_tests.json`); `9` formal discovery records (`reports/discovery_registry.json`)  
+**Statistical Governance:** `15` pre-registered hypotheses adjusted via **Benjamini-Hochberg FDR** (`reports/statistical_tests.json`); **`12` formal discovery records** (`reports/discovery_registry.json` `v2.0-nexus`: `6` Validated, `2` Exploratory, `3` Rejected, `1` Inconclusive)  
 **Privacy & Immutability Guarantee:** Aggregate statistics and synthetic centroid profiles only; zero raw competition CSV rows are exposed in reports, notebooks, SQLite tables, or API endpoints.
 
 ---
@@ -199,6 +199,14 @@ Total fraud exposure across `699,960` training transactions equals **`$1,291,687
 | **ST-13** | FN vs TP shifts on `cvv_retry` & `merchant_risk` | Mann-Whitney U | `6,079 vs 5,610` | `cvv r_rb = -0.4489`, `mrs r_rb = -0.2589` | `3.87e-129` | **Confirmed** |
 | **ST-14** | `Slot 1` paired fold lift vs best single model | Paired 5-Fold `t`-test | `K = 5` folds | `mean Δ = +0.000505 (+0.000544 overall), 5/5 wins` | `0.0058` | **Confirmed** |
 | **ST-15** | `IsolationForest` explains majority of fraud | Unsupervised ROC-AUC | `100,000` sample | `Iso AUC = 0.8666` vs `Slot 1 = 0.9494` | `1.88e-12` | **Partially Confirmed (Tail-Only)** |
+
+### Additional Epistemic Probes Added in Registry `v2.0-nexus` (`DISC-10..DISC-12`)
+
+| Discovery ID | Epistemic State | Finding | Sample & Statistical Boundary |
+| :--- | :--- | :--- | :--- |
+| **DISC-10** | `Exploratory` | Neural tabular models (`tabm_ple = 0.942546`, `nn_emb_ve = 0.941869`) beat `lgb_vd_3seed` (`0.926920`) by `+156.3 bps` inside `velocity_score == 0.0` | `n = 48,499` (`k = 19` positives — insufficient positive sample for `Validated` gating) |
+| **DISC-11** | `Exploratory` | Integer-dollar `.00` amounts elevate fraud (`OR = 1.264 [1.066, 1.498]`, `q = 0.0107`) | `n_00 = 6,559`; tiny effect size `Cramer's V = 0.00295` |
+| **DISC-12** | `Inconclusive` | Simultaneous activation of all `5` binary fraud flags (`100.0%` empirical vs `93.46%` Slot 1) | `n = 4` observations (`Wilson 95% CI [51.01%, 100.0%]` spans `48.99 pp`) |
 
 ---
 

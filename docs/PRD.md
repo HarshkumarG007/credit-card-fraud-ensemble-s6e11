@@ -1,7 +1,7 @@
 # PRD — Product Requirements Document
 
-- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · updated to reflect the completed, verified pipeline (baseline through Phases 8–9 and CI setup)
+- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`) / **NEXUS // FRAUD INTELLIGENCE**
+- **Status:** v3 · 2026-11-29 · Competition ML pipeline (`Phases 1–9`) + Stage A (`12`-track excavation) + Stage B NEXUS Platform (`Phases 00–07`) complete and verified on `nexus-workbench`
 - **Owner:** HarshkumarG007 (solo participant) · documentation maintained cleanly in `docs/`
 - **Related:** [task.md](task.md) · [methodology.md](methodology.md) · [decisions.md](decisions.md) · [rules.md](rules.md) · [security.md](security.md)
 

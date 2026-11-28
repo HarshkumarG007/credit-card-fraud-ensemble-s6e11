@@ -13,6 +13,7 @@ import gsap from "gsap";
 import { Core2DFallback } from "../components/FallbackVisuals";
 import { WebGLGuard } from "../components/WebGLGuard";
 import type {
+  ArchetypesResponse,
   HealthResponse,
   MotionMode,
   NexusEnvironment,
@@ -26,6 +27,7 @@ const LazyIntelligenceCore = lazy(() => import("../components/three/Intelligence
 interface CinematicEntryViewProps {
   overview: OverviewResponse;
   spatial: SpatialResponse;
+  archetypes: ArchetypesResponse;
   health: HealthResponse | null;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -37,6 +39,7 @@ interface CinematicEntryViewProps {
 export function CinematicEntryView({
   overview,
   spatial,
+  archetypes,
   health,
   theme,
   onToggleTheme,
@@ -198,7 +201,9 @@ export function CinematicEntryView({
               </div>
               <div>
                 <div className="nx-muted text-[10px] font-semibold uppercase tracking-wider">Surrogate / OLAP</div>
-                <div className="mono-num mt-0.5 text-lg font-bold text-emerald-400">0.948053</div>
+                <div className="mono-num mt-0.5 text-lg font-bold text-emerald-400">
+                  {overview.kpis.surrogate.validation.surrogate_oof_auc.toFixed(6)}
+                </div>
                 <div className="nx-muted text-[10px]">DuckDB + TreeSHAP</div>
               </div>
             </div>
@@ -263,7 +268,7 @@ export function CinematicEntryView({
           </div>
           <h3 className="font-display nx-heading mt-2 text-base font-bold">Stealth Fraud Terrain &amp; Haldane GLMs</h3>
           <p className="nx-muted mt-1.5 text-xs leading-relaxed">
-            Orbit the 3D archetype terrain showing why IsolationForest misses stealth fraud (0.8666) and explore exact geo/category saturation.
+            Orbit the 3D archetype terrain showing why IsolationForest misses stealth fraud ({archetypes.track5_fraud_archetypes.isolation_forest_auc.toFixed(4)}) and explore exact geo/category saturation.
           </p>
         </button>
       </section>

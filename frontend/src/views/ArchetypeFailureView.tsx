@@ -47,6 +47,9 @@ export function ArchetypeFailureView({
 
   const alePts = t8.pdp_and_ale[selectedAle]?.ale ?? [];
   const fnShifts = t7.feature_shifts_fn_tp_fp_tn.slice(0, 10);
+  const stealthArch = archetypes.archetypes_table.find((a) => a.cluster_id === 1);
+  const topFnShift = t7.feature_shifts_fn_tp_fp_tn[0];
+  const geoSat = t6.pairwise_glm_interactions.find((p) => p.pair.includes("is_foreign")) ?? t6.pairwise_glm_interactions[0];
 
   return (
     <div className="space-y-6">
@@ -60,16 +63,16 @@ export function ArchetypeFailureView({
       </header>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Archetype Segmentation" value={`K = ${t5.selected_archetype_k}`} detail={`Split-half ARI ${t5.split_half_ari.toFixed(3)} · 62.3% stealth mode`} tone="violet" />
+        <StatTile label="Archetype Segmentation" value={`K = ${t5.selected_archetype_k}`} detail={`Split-half ARI ${t5.split_half_ari.toFixed(3)} · ${stealthArch ? stealthArch.share_pct.toFixed(1) : "—"}% stealth mode`} tone="violet" />
         <StatTile label="IsolationForest Contrast" value={`${t5.isolation_forest_auc.toFixed(4)} AUC`} detail="Fails dense normal-mode stealth fraud" tone="amber" />
-        <StatTile label="Top FN Miss Driver" value="cvv r_rb = -0.4489" detail="Missed frauds lack explicit security triggers" tone="coral" />
-        <StatTile label="Geo Saturation Contrast" value="beta = -0.7964" detail="is_foreign x ip_mismatch (z=-11.801)" tone="cyan" />
+        <StatTile label="Top FN Miss Driver" value={topFnShift ? `${topFnShift.feature.slice(0, 10)} r=${topFnShift.fn_vs_tp_rank_biserial.toFixed(4)}` : "Rank Shift"} detail="Missed frauds lack explicit security triggers" tone="coral" />
+        <StatTile label="Geo Saturation Contrast" value={geoSat ? `beta = ${geoSat.beta_interaction.toFixed(4)}` : "Haldane GLM"} detail={geoSat ? `${geoSat.pair} (z=${geoSat.wald_z.toFixed(3)})` : "2x2x2 saturation contrast"} tone="cyan" />
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <PanelCard
           title="Rotatable 3D Fraud Archetype & Stealth Density Landscape"
-          subtitle="Elevated peaks reveal flag-heavy clusters; broad cyan basins contain 62.3% low-flag stealth fraud"
+          subtitle={`Elevated peaks reveal flag-heavy clusters; broad cyan basins contain ${stealthArch ? stealthArch.share_pct.toFixed(1) : "dominant"}% low-flag stealth fraud`}
           badge="3D Instanced WebGL"
           badgeTone="violet"
           className="xl:col-span-7"

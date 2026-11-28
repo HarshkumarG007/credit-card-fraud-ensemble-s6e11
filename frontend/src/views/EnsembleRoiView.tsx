@@ -70,7 +70,7 @@ export function EnsembleRoiView({ forensics, thresholds, theme }: EnsembleRoiVie
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <PanelCard
           title="Interactive Decision Policy & Financial ROI Controls"
-          subtitle="Live synchronized simulation honoring manual_review_cost_usd & recovery_rate over $1,291,687.48 total exposure"
+          subtitle={`Live synchronized simulation honoring manual_review_cost_usd & recovery_rate over $${thresholds.summary.total_fraud_dollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} exposure`}
           badge="Fixed Contract /api/simulate-threshold"
           badgeTone="cyan"
           className="xl:col-span-5"
@@ -224,7 +224,7 @@ export function EnsembleRoiView({ forensics, thresholds, theme }: EnsembleRoiVie
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <PanelCard
           title="Six-Family Operational Regime Dominance Matrix"
-          subtitle="TabM PLE (+156 bps) leads Velocity == 0.0; CatBoost leads Biometric Auth; Spline-GAM rescues 230 LGB FNs"
+          subtitle={`Spline-GAM rescues ${t9.complementarity_counts.lgb_fn_rescued_by_spline_gam} LGB FNs; CatBoost leads Biometric Auth; Neural models excel in vel=0`}
           badge="Track 9 Complementarity"
           badgeTone="violet"
           className="xl:col-span-7"

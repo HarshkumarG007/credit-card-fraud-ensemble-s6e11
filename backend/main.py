@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Literal, Optional
+from collections import defaultdict, deque
+import hmac
+import os
+import threading
+import time
+from typing import Any, Deque, Dict, Literal, Optional
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.db import (
     DUCKDB_PATH,
@@ -33,6 +39,48 @@ from backend.schemas import (
 )
 from backend.surrogate_scorer import get_surrogate_engine
 
+PROTECTED_PATHS = (
+    "/api/research/cube",
+    "/api/export/report",
+    "/api/simulate-threshold",
+    "/api/score",
+)
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe in-memory per-IP 60-second sliding-window request limiter."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._buckets: Dict[str, Deque[float]] = defaultdict(deque)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._buckets.clear()
+
+    def allow(self, client_key: str, limit_per_min: int) -> bool:
+        if limit_per_min <= 0:
+            return True
+        now = time.monotonic()
+        cutoff = now - 60.0
+        with self._lock:
+            q = self._buckets[client_key]
+            while q and q[0] < cutoff:
+                q.popleft()
+            if len(q) >= limit_per_min:
+                return False
+            q.append(now)
+            return True
+
+
+_RATE_LIMITER = SlidingWindowRateLimiter()
+
+
+def reset_rate_limiter() -> None:
+    """Clear in-memory rate-limit counters (used cleanly between isolated tests)."""
+    _RATE_LIMITER.reset()
+
+
 app = FastAPI(
     title="NEXUS // Fraud Intelligence Research Platform API",
     version="2.0.0",
@@ -52,13 +100,53 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type", "X-NEXUS-API-Key"],
 )
+
+
+@app.middleware("http")
+async def nexus_security_middleware(request: Request, call_next: Any) -> Response:
+    """Enforce sliding-window rate limiting, optional NEXUS_API_KEY auth, and defensive headers."""
+    client_host = request.client.host if request.client else "unknown"
+    limit_per_min = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
+    if not _RATE_LIMITER.allow(client_host, limit_per_min):
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Rate limit exceeded. Retry after 60 seconds."},
+            headers={
+                "Retry-After": "60",
+                "X-Content-Type-Options": "nosniff",
+                "X-Frame-Options": "DENY",
+            },
+        )
+
+    expected_key = os.environ.get("NEXUS_API_KEY", "").strip()
+    if expected_key and any(request.url.path.startswith(p) for p in PROTECTED_PATHS):
+        supplied_key = request.headers.get("X-NEXUS-API-Key", "")
+        if not hmac.compare_digest(supplied_key, expected_key):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Valid X-NEXUS-API-Key header required for protected endpoints."},
+                headers={
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Frame-Options": "DENY",
+                },
+            )
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.url.path.startswith("/api/score") or request.url.path.startswith("/api/simulate-threshold"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
-    """Return service health, DuckDB/Parquet OLAP readiness, and privacy guardrails."""
+    """Return service health, DuckDB/Parquet OLAP readiness, auth status, and privacy guardrails."""
+    auth_enabled = bool(os.environ.get("NEXUS_API_KEY", "").strip())
+    rate_limit = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
     return {
         "status": "ok",
         "platform": "NEXUS // FRAUD INTELLIGENCE",
@@ -66,6 +154,8 @@ def health() -> Dict[str, Any]:
         "raw_data_exposed": False,
         "duckdb_ready": DUCKDB_PATH.exists(),
         "surrogate_ready": True,
+        "auth_enabled": auth_enabled,
+        "rate_limit_per_min": rate_limit,
     }
 
 

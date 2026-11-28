@@ -1,6 +1,12 @@
 import json
+import os
 import time
 import warnings
+
+os.environ.setdefault("OMP_NUM_THREADS", "10")
+os.environ.setdefault("MKL_NUM_THREADS", "10")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "10")
 
 import lightgbm as lgb
 import numpy as np
@@ -52,7 +58,7 @@ def main() -> None:
         "colsample_bytree": 0.8,
         "min_child_samples": 50,
         "random_state": SEED,
-        "n_jobs": -1,
+        "n_jobs": 10,
         "verbose": -1,
     }
 

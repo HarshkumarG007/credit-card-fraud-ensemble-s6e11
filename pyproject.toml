@@ -2,4 +2,5 @@
 pythonpath = ["src"]
 markers = [
     "requires_kaggle_data: Tests requiring local playground-series-s6e11 CSVs and generated OOF/submission artifacts",
+    "requires_workbench_artifacts: Tests requiring locally generated backend/data SQLite+DuckDB stores and artifacts/surrogate",
 ]

@@ -15,6 +15,7 @@ import { EpistemicBadge, PanelCard, StatTile } from "../components/PanelCard";
 import { WebGLGuard } from "../components/WebGLGuard";
 import type {
   DiscoveriesResponse,
+  ForensicsXaiResponse,
   ModelRegistryEntry,
   MotionMode,
   NexusEnvironment,
@@ -28,6 +29,7 @@ interface CommandCenterViewProps {
   overview: OverviewResponse;
   discoveries: DiscoveriesResponse;
   spatial: SpatialResponse;
+  forensics: ForensicsXaiResponse;
   motionMode: MotionMode;
   onJumpDiscovery: (id: string) => void;
   onSelectEnv: (env: NexusEnvironment) => void;
@@ -46,6 +48,7 @@ export function CommandCenterView({
   overview,
   discoveries,
   spatial,
+  forensics,
   motionMode,
   onJumpDiscovery,
   onSelectEnv,
@@ -56,6 +59,9 @@ export function CommandCenterView({
   );
 
   const { slot1, best_single, surrogate } = overview.kpis;
+  const s1Cal = forensics.track11_calibration_science.model_calibration_profiles.find(
+    (m) => m.model === "Slot1_Ensemble",
+  );
   const families = useMemo(
     () => ["ALL", ...Array.from(new Set(overview.models.map((m) => m.family)))],
     [overview.models],
@@ -94,13 +100,13 @@ export function CommandCenterView({
         <StatTile
           label="Precision-Recall Area"
           value={slot1.pr_auc.toFixed(6)}
-          detail={`${slot1.pr_auc_lift_vs_random.toFixed(2)}x lift over 1.6700% prior`}
+          detail={`${slot1.pr_auc_lift_vs_random.toFixed(2)}x lift over ${(slot1.base_rate * 100).toFixed(4)}% prior`}
           tone="emerald"
         />
         <StatTile
           label="Calibrated Brier / LogLoss"
           value={slot1.brier_score.toFixed(6)}
-          detail={`LogLoss ${slot1.logloss.toFixed(6)} · Slope 0.9991`}
+          detail={`LogLoss ${slot1.logloss.toFixed(6)} · Slope ${s1Cal ? s1Cal.cal_slope.toFixed(4) : "—"}`}
           tone="violet"
         />
         <StatTile

@@ -10,14 +10,15 @@ import sys
 from fastapi.testclient import TestClient
 import numpy as np
 import pandas as pd
+from pydantic import ValidationError
 import pytest
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.main import app  # noqa: E402
-from backend.schemas import TransactionSimulationInput  # noqa: E402
+from backend.main import app, reset_rate_limiter  # noqa: E402
+from backend.schemas import ThresholdSimulationRequest, TransactionSimulationInput  # noqa: E402
 from backend.surrogate_scorer import SurrogateEngine  # noqa: E402
 
 REP_DIR = ROOT_DIR / "reports"
@@ -30,6 +31,89 @@ def client() -> TestClient:
     return TestClient(app)
 
 
+def test_ci_discovery_registry_epistemic_integrity() -> None:
+    reg = json.loads((REP_DIR / "discovery_registry.json").read_text(encoding="utf-8"))
+    st = json.loads((REP_DIR / "statistical_tests.json").read_text(encoding="utf-8"))
+    required_keys = {
+        "id",
+        "track",
+        "title",
+        "hypothesis",
+        "methodology",
+        "sample_size",
+        "statistical_evidence",
+        "effect_size",
+        "validation_result",
+        "epistemic_status",
+        "evidence_view_type",
+        "limitations",
+        "reproducibility",
+    }
+    assert reg["total_records"] == 12
+    assert reg["epistemic_counts"] == {"Validated": 6, "Exploratory": 2, "Rejected": 3, "Inconclusive": 1}
+    assert st["fdr_method"] == "Benjamini-Hochberg"
+    assert len(st["tests"]) == 15
+    for disc in reg["discoveries"]:
+        assert required_keys.issubset(disc.keys())
+
+
+def test_ci_pydantic_contracts_and_device_literal() -> None:
+    valid_sim = ThresholdSimulationRequest(alert_rate_pct=1.5, manual_review_cost_usd=12.0, recovery_rate=0.85)
+    assert valid_sim.recovery_rate == 0.85
+
+    with pytest.raises(ValidationError):
+        ThresholdSimulationRequest(alert_rate_pct=1.5, unknown_key=99.0)  # type: ignore[call-arg]
+
+    valid_txn = TransactionSimulationInput(device_type="Android Phone", merchant_category="Gift Cards")
+    assert valid_txn.device_type == "Android Phone"
+
+    with pytest.raises(ValidationError):
+        TransactionSimulationInput(device_type="MacBook")  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError):
+        TransactionSimulationInput(amount_usd=-10.0)
+
+
+def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
+    reset_rate_limiter()
+    r_open = client.get("/api/health")
+    assert r_open.status_code == 200
+    assert r_open.headers["x-content-type-options"] == "nosniff"
+    assert r_open.headers["x-frame-options"] == "DENY"
+    assert r_open.json()["auth_enabled"] is False
+
+    monkeypatch.setenv("NEXUS_API_KEY", "test-nexus-secret-token")
+    r_health_auth = client.get("/api/health")
+    assert r_health_auth.status_code == 200
+    assert r_health_auth.json()["auth_enabled"] is True
+
+    r_unauth = client.post("/api/score", json={"amount_usd": 50.0})
+    assert r_unauth.status_code == 401
+
+    # Passing the API key reaches validation / endpoint logic (invalid payload returns 422 rather than 401)
+    r_authed_bad = client.post(
+        "/api/score",
+        json={"device_type": "MacBook"},
+        headers={"X-NEXUS-API-Key": "test-nexus-secret-token"},
+    )
+    assert r_authed_bad.status_code == 422
+    assert r_authed_bad.headers.get("cache-control") == "no-store"
+
+
+def test_ci_rate_limiter_enforces_limit(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
+    reset_rate_limiter()
+    monkeypatch.setenv("NEXUS_RATE_LIMIT_PER_MIN", "3")
+    try:
+        for _ in range(3):
+            assert client.get("/api/health").status_code == 200
+        blocked = client.get("/api/health")
+        assert blocked.status_code == 429
+        assert blocked.headers.get("retry-after") == "60"
+    finally:
+        reset_rate_limiter()
+
+
+@pytest.mark.requires_workbench_artifacts
 def test_excavation_artifacts_and_sqlite_schema() -> None:
     for fname in ("deep_excavation.json", "statistical_tests.json", "discovery_registry.json"):
         p = REP_DIR / fname
@@ -72,6 +156,7 @@ def test_excavation_artifacts_and_sqlite_schema() -> None:
         assert op_cnt >= 12
 
 
+@pytest.mark.requires_workbench_artifacts
 def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) -> None:
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
@@ -141,6 +226,7 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
     assert bad_dev.status_code == 422
 
 
+@pytest.mark.requires_workbench_artifacts
 def test_surrogate_scoring_and_strict_bounds(client: TestClient) -> None:
     # Low risk synthetic profile (zero velocity, biometric auth, low merchant risk)
     low_payload = {
@@ -203,6 +289,7 @@ def test_surrogate_scoring_and_strict_bounds(client: TestClient) -> None:
     assert bad_resp.status_code == 422
 
 
+@pytest.mark.requires_workbench_artifacts
 def test_surrogate_bspline_reconstruction_matches_sklearn() -> None:
     """Verify pickle-free BSpline evaluator reproduces SplineTransformer math to <1e-10."""
     from scipy.interpolate import BSpline

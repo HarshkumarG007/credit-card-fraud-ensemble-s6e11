@@ -173,16 +173,17 @@ Beyond competition scoring, the `nexus-workbench` release elevates this project 
 ## Repository Structure & Documentation
 
 ```text
-├── .github/workflows/ci.yml              # Python ML checks + Node 22 TypeScript/Vitest CI
+├── .github/workflows/ci.yml              # ML verify + Workbench API verify + Node 22 build/Vitest CI
+├── AGENTS.md                             # NEXUS three-layer constitution & engineering governance rules
 ├── artifacts/parquet/                    # 8 pre-aggregated OLAP Parquet cubes & 3D spatial embeddings
 ├── assets/                               # Kaggle screenshots, excavation plots & NEXUS UI captures
-├── backend/                              # FastAPI read-only DuckDB+SQLite analytics, Export & TreeSHAP API
+├── backend/                              # FastAPI read-only DuckDB+SQLite analytics, Auth/RateLimit & XAI
 ├── docs/                                 # Governance specs, NEXUS design system & ADR-001..ADR-017
 ├── frontend/                             # React 18 + TS + Three.js R3F + Plotly + Recharts + Motion UI
 ├── notebooks/
 │   ├── s6e11_final_pipeline.ipynb        # Self-contained Kaggle-ready dual-path pipeline
 │   └── s6e11_deep_excavation.ipynb       # 12-track interactive Plotly scientific notebook
-├── reports/                              # Verified JSON metrics, deep_eda_report.md, discovery registry
+├── reports/                              # Verified JSON metrics, deep_eda_report.md & release_readiness.md
 ├── src/
 │   ├── research/                         # 12-track excavation engine, Haldane GLMs, TreeSHAP, nexus_olap.py
 │   ├── deep_excavation.py                # Reproducible research runner + workbench DB builder
@@ -192,13 +193,14 @@ Beyond competition scoring, the `nexus-workbench` release elevates this project 
 │   └── evaluate_imbalanced.py            # PR-AUC, Brier, LogLoss, Top-K%, & F1-optimal diagnostics
 ├── tests/
 │   ├── test_pipeline.py                  # ML & leakage verification suite (9/9 locally; 5/5 CI-safe)
-│   ├── test_workbench.py                 # FastAPI, DuckDB/SQLite, ROI/DeviceType & B-Spline tests (4/4)
+│   ├── test_workbench.py                 # API/Security/Registry & DuckDB/B-Spline tests (8/8; 4/4 CI-safe)
 │   └── e2e_nexus_playwright.py           # Live headless Chromium E2E & WebGL/a11y/mobile suite
-├── Dockerfile.backend                    # Minimal FastAPI + DuckDB + LightGBM/TreeSHAP container
+├── Dockerfile.backend                    # Non-root read-only FastAPI + DuckDB + TreeSHAP container
 ├── Dockerfile.frontend                   # Multi-stage Vite build + Nginx SPA/API proxy
 └── docker-compose.yml                    # Local-first 127.0.0.1 stack mounting aggregates :ro
 ```
 
+- Release Readiness & Hardening Audit: [`reports/release_readiness.md`](reports/release_readiness.md)
 - Product & Visual Design System: [`docs/nexus_design_system.md`](docs/nexus_design_system.md)
 - Deep 12-Track Scientific Excavation Report: [`reports/deep_eda_report.md`](reports/deep_eda_report.md)
 - Retrospective EDA & Shipped Summary: [`reports/eda_and_modeling_plan.md`](reports/eda_and_modeling_plan.md)

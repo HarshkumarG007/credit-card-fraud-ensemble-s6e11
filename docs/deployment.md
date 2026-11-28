@@ -1,17 +1,16 @@
 # Deployment — Reproducible Delivery of the Submission
 
-- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · updated to reflect actual shipped CLI/script workflow, verified submission hashes, and Kaggle notebook packaging
-- **Related:** [architecture.md](architecture.md) · [testing.md](testing.md) · [task.md](task.md) · [security.md](security.md) · [methodology.md](methodology.md)
+- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`) / **NEXUS // FRAUD INTELLIGENCE**
+- **Status:** v3 · 2026-11-29 · documents both reproducible ML/Kaggle batch execution and local-first NEXUS API/DuckDB/React Docker deployment (`ADR-017`)
+- **Related:** [architecture.md](architecture.md) · [testing.md](testing.md) · [task.md](task.md) · [security.md](security.md) · [methodology.md](methodology.md) · [nexus_design_system.md](nexus_design_system.md)
 
 ---
 
-## 1. What "Deployment" Means Here
+## 1. Two Coordinated Deployment Targets (`ADR-017`)
 
-There is no API server, microservice, or frontend release. Deployment covers:
-1. **Reproducible Local Batch Pipeline:** Deterministic execution of `src/` scripts over read-only competition CSVs to produce `oof/*.npy`, imbalanced diagnostics, and validated `submissions/*.csv`.
-2. **Self-Contained Kaggle Notebook:** Dual-path notebook [notebooks/s6e11_final_pipeline.ipynb](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/notebooks/s6e11_final_pipeline.ipynb) supporting `/kaggle/input/playground-series-s6e11/` + optional `/kaggle/input/datasets/uditjain13/credit-card-fraud-detection-2026/credit_card_fraud_2026.csv` and local fallback.
-3. **Final-Day Kaggle Submission Selection & GitHub CI Verification:** Safely selecting Final Slot 1 and Slot 2 before `2026-11-30 23:59 UTC` (`2026-12-01 05:29 IST`).
+1. **Reproducible Local Batch ML & Research Pipeline (`src/`):** Deterministic execution over read-only competition CSVs (`playground-series-s6e11/`) producing `92` aligned OOF/test arrays (`oof/*.npy`), `6` schema-validated submissions (`submissions/*.csv`), `8` Parquet OLAP cubes (`artifacts/parquet/`), read-only `backend/data/workbench.{duckdb,db}`, and the pickle-free surrogate bundle (`artifacts/surrogate/`).
+2. **Self-Contained Kaggle Notebook (`notebooks/s6e11_final_pipeline.ipynb`):** Dual-path execution supporting `/kaggle/input/playground-series-s6e11/` + optional CC0 oracle `credit_card_fraud_2026.csv`.
+3. **Local-First NEXUS Platform (`backend/` + `frontend/` + Docker Compose):** FastAPI analytical & surrogate API bound strictly to `127.0.0.1:8000` paired with a multi-stage Nginx + React/Vite SPA on `127.0.0.1:4173` ([docker-compose.yml](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/docker-compose.yml)), mounting `./backend/data`, `./artifacts`, and `./reports` read-only (`:ro`) with HTTP security headers, configurable rate limiting, and `NEXUS_API_KEY` protection required before any non-localhost deployment.
 
 ## 2. Environments (Verified Reality)
 
