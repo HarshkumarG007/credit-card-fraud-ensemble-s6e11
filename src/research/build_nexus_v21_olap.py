@@ -237,6 +237,65 @@ def build_v21_unified_parquet_and_duckdb(
         "track_sections",
     ]
 
+    # Milestone 2 Counterfactual & Surrogate Approximation Error Validation Cubes (when validated report exists)
+    cf_val_path = rep_dir / "counterfactual_validation.json"
+    if cf_val_path.exists():
+        cf_val = json.loads(cf_val_path.read_text(encoding="utf-8"))
+        bins_df = pd.DataFrame(cf_val["surrogate_vs_slot1"]["approximation_bins"])
+        bins_df.to_parquet(parquet_dir / "surrogate_approximation_bins.parquet", index=False)
+
+        cohorts_df = pd.DataFrame(
+            [
+                {
+                    "policy_name": p["policy_name"],
+                    "target_probability": float(p["target_probability"]),
+                    "max_changes": int(p["max_changes"]),
+                    "allow_amount_reduction": bool(p["allow_amount_reduction"]),
+                    "n_cohort": int(p["n_cohort"]),
+                    "n_feasible": int(p["n_feasible"]),
+                    "feasibility_pct": float(p["feasibility_pct"]),
+                    "feasibility_ci_low_pct": float(p["feasibility_ci_low_pct"]),
+                    "feasibility_ci_high_pct": float(p["feasibility_ci_high_pct"]),
+                    "mean_edits": float(p["mean_edits"]) if p.get("mean_edits") is not None else None,
+                    "median_edits": float(p["median_edits"]) if p.get("median_edits") is not None else None,
+                    "mean_cost": float(p["mean_cost"]) if p.get("mean_cost") is not None else None,
+                    "mean_prob_drop": float(p["mean_prob_drop"]) if p.get("mean_prob_drop") is not None else None,
+                    "mean_interfold_std": float(p["mean_interfold_std"]) if p.get("mean_interfold_std") is not None else None,
+                    "unanimous_5of5_folds_pct": float(p["unanimous_5of5_folds_pct"]),
+                    "conservative_margin_safe_pct": float(p["conservative_margin_safe_pct"]),
+                    "immutable_violations": int(p["immutable_violations"]),
+                    "security_downgrades": int(p["security_downgrades"]),
+                    "action_frequencies_json": json.dumps(p.get("action_frequencies", [])),
+                    "stability_json": json.dumps(p.get("stability", {})),
+                }
+                for p in cf_val["policy_benchmarks"]
+            ]
+        )
+        cohorts_df.to_parquet(parquet_dir / "counterfactual_validation_cohorts.parquet", index=False)
+
+        scalar_rows.append(
+            {
+                "scope": "counterfactual",
+                "key": "validation_meta",
+                "value_json": json.dumps(
+                    {
+                        "validation_version": cf_val["validation_version"],
+                        "privacy_notice": cf_val["privacy_notice"],
+                        "runtime_sec": cf_val["runtime_sec"],
+                        "surrogate_fidelity": {
+                            k: v
+                            for k, v in cf_val["surrogate_vs_slot1"].items()
+                            if k not in {"approximation_bins"}
+                        },
+                        "archetype_centroid_recourse": cf_val["archetype_centroid_recourse"],
+                        "safety_audit": cf_val["safety_audit"],
+                    }
+                ),
+            }
+        )
+        pd.DataFrame(scalar_rows).to_parquet(parquet_dir / "analytical_scalars.parquet", index=False)
+        all_tables.extend(["surrogate_approximation_bins", "counterfactual_validation_cohorts"])
+
     if duckdb_path.exists():
         duckdb_path.unlink()
     dcon = duckdb.connect(str(duckdb_path))

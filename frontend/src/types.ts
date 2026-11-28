@@ -715,6 +715,12 @@ export interface CounterfactualCandidate {
   probability_drop: number;
   resulting_tier: string;
   crosses_target: boolean;
+  fold_std: number;
+  fold_min_prob: number;
+  fold_max_prob: number;
+  folds_below_target: number;
+  slot1_discordance_risk_pct: number | null;
+  conservative_margin_safe: boolean;
   changes: CounterfactualChange[];
   remediated_transaction: TransactionSimulationInput;
 }
@@ -722,6 +728,7 @@ export interface CounterfactualCandidate {
 export interface CounterfactualRecourseResponse {
   is_surrogate_simulation: boolean;
   simulation_notice: string;
+  epistemic_warning: string;
   security_policy_enforced: string;
   immutable_features: string[];
   target_probability: number;
@@ -729,4 +736,91 @@ export interface CounterfactualRecourseResponse {
   achieved: boolean;
   baseline: TransactionScoreResponse;
   candidates: CounterfactualCandidate[];
+}
+
+export interface SurrogateApproximationBin {
+  bin_idx: number;
+  bin_label: string;
+  prob_low: number;
+  prob_high: number;
+  n: number;
+  mean_surrogate: number;
+  mean_slot1: number;
+  mae: number;
+  p90_abs_err: number;
+  slot1_exceeds_f1_pct: number;
+  slot1_exceeds_f1_ci_low_pct: number;
+  slot1_exceeds_f1_ci_high_pct: number;
+  slot1_exceeds_top1_pct: number;
+}
+
+export interface PolicyValidationRecord {
+  policy_name: string;
+  target_probability: number;
+  max_changes: number;
+  allow_amount_reduction: boolean;
+  n_cohort: number;
+  n_feasible: number;
+  feasibility_pct: number;
+  feasibility_ci_low_pct: number;
+  feasibility_ci_high_pct: number;
+  mean_edits: number | null;
+  median_edits: number | null;
+  mean_cost: number | null;
+  mean_prob_drop: number | null;
+  mean_interfold_std: number | null;
+  unanimous_5of5_folds_pct: number;
+  conservative_margin_safe_pct: number;
+  immutable_violations: number;
+  security_downgrades: number;
+  action_frequencies: Array<{ feature: string; count: number; share_pct: number }>;
+  stability: Record<string, unknown>;
+}
+
+export interface CounterfactualValidationResponse {
+  engine: string;
+  validation_version: string;
+  privacy_notice: string;
+  runtime_sec: number;
+  surrogate_fidelity: {
+    n_oof_rows: number;
+    spearman_rho: number;
+    pearson_r: number;
+    mae: number;
+    rmse: number;
+    mean_signed_bias: number;
+    p95_abs_diff: number;
+    p99_abs_diff: number;
+    threshold_discordance: Array<{
+      threshold_name: string;
+      threshold: number;
+      overall_agreement_pct: number;
+      surr_below_slot1_above_count: number;
+      false_clear_risk_pct: number;
+      surr_above_slot1_below_count: number;
+      both_flagged_count: number;
+    }>;
+    calibrated_safety_buffers: {
+      f1_nominal_target: number;
+      local_boundary_10pct_discordance_target: number;
+      local_boundary_5pct_discordance_target: number;
+    };
+  };
+  approximation_bins: SurrogateApproximationBin[];
+  policy_benchmarks: PolicyValidationRecord[];
+  archetype_centroid_recourse: Array<{
+    cluster_id: number;
+    descriptor: string;
+    baseline_prob: number;
+    achieved: boolean;
+    best_edits: number;
+    best_resulting_prob: number;
+    folds_below_target: number;
+    fold_std: number;
+    recommended_features: string[];
+  }>;
+  safety_audit: {
+    total_immutable_violations: number;
+    total_security_downgrades: number;
+  };
 }

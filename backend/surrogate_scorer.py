@@ -57,89 +57,124 @@ class SurrogateEngine:
             np.load(model_dir / f"gam_coef_fold_{f}.npy").astype(np.float64) for f in range(5)
         ]
 
-    def _to_lgb_df(self, payload: TransactionSimulationInput) -> pd.DataFrame:
-        raw = payload.model_dump()
-        row = {}
+    def _to_lgb_df_batch(self, payloads: List[TransactionSimulationInput]) -> pd.DataFrame:
+        raw_list = [p.model_dump() for p in payloads]
+        cols: Dict[str, Any] = {}
         for c in self.features:
-            val = raw[c]
+            vals = [r[c] for r in raw_list]
             if c in BIN_FLAGS:
-                row[c] = np.int8(1 if bool(val) else 0)
+                cols[c] = np.array([1 if bool(v) else 0 for v in vals], dtype=np.int8)
             elif c in self.cat_levels:
-                row[c] = pd.Categorical([str(val)], categories=self.cat_levels[c], ordered=False)
-            elif isinstance(val, bool):
-                row[c] = np.int8(1 if val else 0)
-            elif isinstance(val, int):
-                row[c] = np.int32(val)
+                cols[c] = pd.Categorical([str(v) for v in vals], categories=self.cat_levels[c], ordered=False)
+            elif isinstance(vals[0], bool):
+                cols[c] = np.array([1 if bool(v) else 0 for v in vals], dtype=np.int8)
+            elif isinstance(vals[0], int):
+                cols[c] = np.array(vals, dtype=np.int32)
             else:
-                row[c] = np.float32(val)
-        return pd.DataFrame(row)[self.features]
+                cols[c] = np.array(vals, dtype=np.float32)
+        return pd.DataFrame(cols)[self.features]
 
-    def _eval_gam_fold_prob(self, payload: TransactionSimulationInput, fold_idx: int) -> float:
-        raw = payload.model_dump()
+    def _to_lgb_df(self, payload: TransactionSimulationInput) -> pd.DataFrame:
+        return self._to_lgb_df_batch([payload])
+
+    def _eval_gam_fold_probs_batch(self, raw_list: List[Dict[str, Any]], fold_idx: int) -> np.ndarray:
         fold_cfg = self.meta["gam_folds"][fold_idx]
         deg = int(fold_cfg["bsplines_degree"])
+        n = len(raw_list)
         parts: List[np.ndarray] = []
 
-        # 1. Exact B-spline basis per spline column matching sklearn extrapolation="constant"
         for col, t_list in zip(self.spline_cols, fold_cfg["bsplines_knots"]):
             t = np.asarray(t_list, dtype=np.float64)
-            x_val = float(np.clip(float(raw[col]), float(t[deg]), float(t[-deg - 1])))
-            basis = BSpline.design_matrix(np.array([x_val], dtype=np.float64), t, deg).toarray()[0]
+            x_arr = np.clip(
+                np.array([float(r[col]) for r in raw_list], dtype=np.float64),
+                float(t[deg]),
+                float(t[-deg - 1]),
+            )
+            basis = BSpline.design_matrix(x_arr, t, deg).toarray()
             parts.append(basis)
 
-        # 2. Exact OneHotEncoder vector (handle_unknown="ignore")
         for col, cats in zip(self.ohe_cols, fold_cfg["ohe_categories"]):
-            val = raw[col]
-            vec = np.zeros(len(cats), dtype=np.float64)
-            for idx, cval in enumerate(cats):
-                if str(val) == str(cval) or val == cval:
-                    vec[idx] = 1.0
-                    break
-            parts.append(vec)
+            cat_lookup = {str(cval): idx for idx, cval in enumerate(cats)}
+            mat = np.zeros((n, len(cats)), dtype=np.float64)
+            for row_idx, r in enumerate(raw_list):
+                idx = cat_lookup.get(str(r[col]))
+                if idx is not None:
+                    mat[row_idx, idx] = 1.0
+            parts.append(mat)
 
-        # 3. Binary flags + sharp indicator pass-throughs
-        bin_vec = [1.0 if bool(raw[c]) else 0.0 for c in BIN_FLAGS]
-        bin_vec.append(1.0 if float(raw["velocity_score"]) == 0.0 else 0.0)
-        bin_vec.append(1.0 if float(raw["merchant_risk_score"]) < 13.1 else 0.0)
-        parts.append(np.asarray(bin_vec, dtype=np.float64))
+        bin_mat = np.zeros((n, len(BIN_FLAGS) + 2), dtype=np.float64)
+        for row_idx, r in enumerate(raw_list):
+            for col_idx, c in enumerate(BIN_FLAGS):
+                if bool(r[c]):
+                    bin_mat[row_idx, col_idx] = 1.0
+            if float(r["velocity_score"]) == 0.0:
+                bin_mat[row_idx, len(BIN_FLAGS)] = 1.0
+            if float(r["merchant_risk_score"]) < 13.1:
+                bin_mat[row_idx, len(BIN_FLAGS) + 1] = 1.0
+        parts.append(bin_mat)
 
-        x_full = np.concatenate(parts)
+        x_full = np.hstack(parts)
         coef = self.gam_coefs[fold_idx]
-        z = float(fold_cfg["intercept"]) + float(np.dot(x_full, coef))
-        return float(expit(np.clip(z, -20.0, 20.0)))
+        z = float(fold_cfg["intercept"]) + x_full @ coef
+        return expit(np.clip(z, -20.0, 20.0))
 
-    def _predict_probs(self, payload: TransactionSimulationInput, df_lgb: pd.DataFrame | None = None) -> tuple[float, float, float, str]:
-        """Compute pure 5-fold LightGBM + Spline-GAM blended probability and tier without TreeSHAP overhead."""
-        if df_lgb is None:
-            df_lgb = self._to_lgb_df(payload)
-        lgb_probs = [float(b.predict(df_lgb)[0]) for b in self.boosters]
-        gam_probs = [self._eval_gam_fold_prob(payload, f) for f in range(5)]
-
-        p_lgb = float(np.mean(lgb_probs))
-        p_gam = float(np.mean(gam_probs))
-        z_blend = self.w_lgb * float(logit(np.clip(p_lgb, 1e-6, 1.0 - 1e-6))) + self.w_gam * float(
-            logit(np.clip(p_gam, 1e-6, 1.0 - 1e-6))
-        )
-        p_blend = float(expit(z_blend))
-
+    @staticmethod
+    def _tier_of(p_blend: float) -> str:
         if p_blend >= 0.37622:
-            tier = "Critical (Top 1% Alert Tier)"
-        elif p_blend >= 0.26817:
-            tier = "High (F1-Optimal Review Tier)"
-        elif p_blend >= 0.06137:
-            tier = "Elevated (Top 5% Watch Tier)"
-        else:
-            tier = "Low Risk (Standard Clear)"
-        return p_blend, p_lgb, p_gam, tier
+            return "Critical (Top 1% Alert Tier)"
+        if p_blend >= 0.26817:
+            return "High (F1-Optimal Review Tier)"
+        if p_blend >= 0.06137:
+            return "Elevated (Top 5% Watch Tier)"
+        return "Low Risk (Standard Clear)"
+
+    def _predict_probs_batch(
+        self, payloads: List[TransactionSimulationInput], df_lgb: pd.DataFrame | None = None
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Vectorized 5-fold LightGBM + Spline-GAM blended probabilities across batch."""
+        if not payloads:
+            empty = np.zeros((0,), dtype=np.float64)
+            return empty, empty, empty, np.zeros((0, 5), dtype=np.float64)
+        if df_lgb is None:
+            df_lgb = self._to_lgb_df_batch(payloads)
+        raw_list = [p.model_dump() for p in payloads]
+
+        lgb_folds = np.column_stack([np.asarray(b.predict(df_lgb), dtype=np.float64) for b in self.boosters])
+        gam_folds = np.column_stack([self._eval_gam_fold_probs_batch(raw_list, f) for f in range(5)])
+
+        p_lgb = lgb_folds.mean(axis=1)
+        p_gam = gam_folds.mean(axis=1)
+        z_blend = self.w_lgb * logit(np.clip(p_lgb, 1e-6, 1.0 - 1e-6)) + self.w_gam * logit(
+            np.clip(p_gam, 1e-6, 1.0 - 1e-6)
+        )
+        p_blend = expit(z_blend)
+        fold_blends = expit(
+            self.w_lgb * logit(np.clip(lgb_folds, 1e-6, 1.0 - 1e-6))
+            + self.w_gam * logit(np.clip(gam_folds, 1e-6, 1.0 - 1e-6))
+        )
+        return p_blend, p_lgb, p_gam, fold_blends
+
+    def score_probabilities_batch(self, payloads: List[TransactionSimulationInput]) -> List[tuple[float, str]]:
+        """Fast vectorized surrogate blended probability & tier for search/validation."""
+        p_blend, _, _, _ = self._predict_probs_batch(payloads)
+        return [(round(float(p), 6), self._tier_of(float(p))) for p in p_blend]
 
     def score_probability(self, payload: TransactionSimulationInput) -> tuple[float, str]:
         """Fast verified surrogate blended probability & tier for search/counterfactual steps."""
-        p_blend, _, _, tier = self._predict_probs(payload)
-        return round(p_blend, 6), tier
+        return self.score_probabilities_batch([payload])[0]
+
+    def score_fold_probabilities(self, payload: TransactionSimulationInput) -> List[float]:
+        """Return all 5 per-fold LightGBM + Spline-GAM blended probabilities for uncertainty analysis."""
+        _, _, _, fold_blends = self._predict_probs_batch([payload])
+        return [round(float(x), 6) for x in fold_blends[0]]
 
     def score(self, payload: TransactionSimulationInput) -> TransactionScoreResponse:
         df_lgb = self._to_lgb_df(payload)
-        p_blend, p_lgb, p_gam, tier = self._predict_probs(payload, df_lgb=df_lgb)
+        p_blend_arr, p_lgb_arr, p_gam_arr, _ = self._predict_probs_batch([payload], df_lgb=df_lgb)
+        p_blend = float(p_blend_arr[0])
+        p_lgb = float(p_lgb_arr[0])
+        p_gam = float(p_gam_arr[0])
+        tier = self._tier_of(p_blend)
 
         # Exact TreeSHAP local explanation from Fold-0 LightGBM surrogate
         sv = self.explainer.shap_values(df_lgb)

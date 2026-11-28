@@ -2,6 +2,7 @@ import type {
   ArchetypesResponse,
   CounterfactualRecourseRequest,
   CounterfactualRecourseResponse,
+  CounterfactualValidationResponse,
   DiscoveriesResponse,
   EdaResponse,
   ExperimentsAutopsyResponse,
@@ -97,4 +98,6 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
+  counterfactualValidation: () =>
+    requestJson<CounterfactualValidationResponse>("/api/counterfactual/validation"),
 };

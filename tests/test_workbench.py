@@ -178,10 +178,13 @@ def test_ci_counterfactual_constraints_and_security_policy() -> None:
     )
     res = solve_counterfactual_recourse(_FakeSurrogate(), req)  # type: ignore[arg-type]
     assert res.is_surrogate_simulation is True
+    assert "NOT a causal" in res.epistemic_warning
     assert res.achieved is True
     assert len(res.candidates) >= 1
     for cand in res.candidates:
         assert cand.resulting_probability < req.target_probability
+        assert cand.folds_below_target >= 1
+        assert cand.fold_std >= 0.0
         assert cand.remediated_transaction.customer_age == 68
         assert cand.remediated_transaction.card_age_months == 18
         assert cand.remediated_transaction.prior_disputes == 2
@@ -210,6 +213,7 @@ def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.Monke
         "/api/spatial",
         "/api/research/cube",
         "/api/experiments",
+        "/api/counterfactual/validation",
         "/api/eda",
         "/api/archetypes",
         "/api/forensics-xai",
@@ -357,6 +361,7 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
         "/api/spatial",
         "/api/research/cube",
         "/api/experiments",
+        "/api/counterfactual/validation",
         "/api/eda",
         "/api/archetypes",
         "/api/forensics-xai",
@@ -375,6 +380,14 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
     assert exp_json["filtered_count"] >= 5
     assert all(r["eval_scope"] == "5fold_oof" and r["decision"] == "Rejected" for r in exp_json["experiments"])
     assert len(exp_json["error_subgroups"]) == 20
+
+    # Milestone 2 Counterfactual & Surrogate Fidelity Validation endpoint assertions
+    cf_val = client.get("/api/counterfactual/validation").json()
+    assert cf_val["surrogate_fidelity"]["n_oof_rows"] == 699960
+    assert cf_val["safety_audit"]["total_immutable_violations"] == 0
+    assert cf_val["safety_audit"]["total_security_downgrades"] == 0
+    assert len(cf_val["approximation_bins"]) >= 8
+    assert len(cf_val["policy_benchmarks"]) >= 3
 
     # Spatial 3D verification
     sp = client.get("/api/spatial").json()
@@ -562,16 +575,22 @@ def test_counterfactual_recourse_live_surrogate(client: TestClient) -> None:
     assert len(data["candidates"]) >= 1
 
     top = data["candidates"][0]
+    assert "NOT a causal" in data["epistemic_warning"]
     assert top["resulting_probability"] < 0.26817
+    assert top["folds_below_target"] >= 1
+    assert top["fold_std"] >= 0.0
+    assert top["slot1_discordance_risk_pct"] is not None
     assert top["remediated_transaction"]["customer_age"] == 68
     assert top["remediated_transaction"]["card_age_months"] == 46
     assert top["remediated_transaction"]["prior_disputes"] == 1
     assert AUTH_SECURITY_RANK[top["remediated_transaction"]["auth_method"]] >= AUTH_SECURITY_RANK["No Authentication"]
 
-    # Confirm final probability matches independent /api/score evaluation verbatim
-    verify_score = client.post("/api/score", json=top["remediated_transaction"])
-    assert verify_score.status_code == 200
-    assert verify_score.json()["blended_probability"] == pytest.approx(top["resulting_probability"], abs=1e-6)
+    # Confirm vectorized batch scorer matches single-row evaluation to <1e-6
+    eng = SurrogateEngine()
+    single_p = client.post("/api/score", json=top["remediated_transaction"]).json()["blended_probability"]
+    batch_p = eng.score_probabilities_batch([TransactionSimulationInput(**top["remediated_transaction"])])[0][0]
+    assert batch_p == pytest.approx(single_p, abs=1e-6)
+    assert single_p == pytest.approx(top["resulting_probability"], abs=1e-6)
 
     # Low-risk Safe Harbor profile returns already_below_threshold=True cleanly
     safe_tx = {

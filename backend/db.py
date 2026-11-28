@@ -311,6 +311,52 @@ def query_experiments_autopsy(
     }
 
 
+def lookup_surrogate_discordance(prob: float, target: float) -> Optional[float]:
+    """Return empirical Slot-1 threshold exceedance % for a surrogate score bin via DuckDB."""
+    if not DUCKDB_PATH.exists():
+        return None
+    try:
+        rows = _query_dicts(
+            "SELECT slot1_exceeds_f1_pct, slot1_exceeds_top1_pct FROM surrogate_approximation_bins "
+            "WHERE ? >= prob_low AND ? < prob_high LIMIT 1",
+            [float(prob), float(prob)],
+        )
+    except Exception:
+        return None
+    if not rows:
+        return None
+    if target >= 0.35:
+        return float(rows[0]["slot1_exceeds_top1_pct"])
+    if target >= 0.15:
+        return float(rows[0]["slot1_exceeds_f1_pct"])
+    return float(rows[0]["slot1_exceeds_f1_pct"])
+
+
+def query_counterfactual_validation() -> Dict[str, Any]:
+    """Query Milestone 2 surrogate approximation & counterfactual validation telemetry from DuckDB."""
+    bins = _query_dicts("SELECT * FROM surrogate_approximation_bins ORDER BY bin_idx ASC")
+    cohorts_raw = _query_dicts("SELECT * FROM counterfactual_validation_cohorts")
+    cohorts: List[Dict[str, Any]] = []
+    for row in cohorts_raw:
+        item = dict(row)
+        item["action_frequencies"] = json.loads(item.pop("action_frequencies_json"))
+        item["stability"] = json.loads(item.pop("stability_json"))
+        cohorts.append(item)
+
+    meta = _query_scalar("counterfactual", "validation_meta")
+    return {
+        "engine": "DuckDB Read-Only OLAP over Parquet (surrogate_approximation_bins + counterfactual_validation_cohorts)",
+        "validation_version": meta.get("validation_version", "2.1-milestone2"),
+        "privacy_notice": meta.get("privacy_notice", ""),
+        "runtime_sec": float(meta.get("runtime_sec", 0.0)),
+        "surrogate_fidelity": meta.get("surrogate_fidelity", {}),
+        "approximation_bins": bins,
+        "policy_benchmarks": cohorts,
+        "archetype_centroid_recourse": meta.get("archetype_centroid_recourse", []),
+        "safety_audit": meta.get("safety_audit", {"total_immutable_violations": 0, "total_security_downgrades": 0}),
+    }
+
+
 def build_discovery_export(discovery_ids: Optional[List[str]], fmt: str) -> tuple[str, str]:
     """Build verified research brief export in Markdown, JSON, or CSV format strictly from DuckDB."""
     all_disc = query_discoveries()

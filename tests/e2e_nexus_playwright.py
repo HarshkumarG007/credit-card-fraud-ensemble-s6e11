@@ -206,7 +206,10 @@ def run_desktop_journey(page: Page) -> None:
     cf_json = cf_info.value.json()
     assert cf_json["is_surrogate_simulation"] is True
     assert cf_json["achieved"] is True and len(cf_json["candidates"]) >= 1
+    assert cf_json["candidates"][0]["folds_below_target"] >= 1
     expect(page.get_by_text("Path #1").first).to_be_visible()
+    expect(page.get_by_text("Non-Causal Caveat:").first).to_be_visible()
+    expect(page.get_by_text("Milestone 2 · Counterfactual Stability & Surrogate Error Lab")).to_be_visible()
 
     # Click Safe Harbor preset -> confirm low risk probability (< 5%) both in API payload and rendered DOM
     prob_loc = page.locator("text=Blended Prob").locator("..").locator(".mono-num")

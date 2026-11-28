@@ -18,7 +18,9 @@ from fastapi.responses import JSONResponse
 from backend.db import (
     DUCKDB_PATH,
     build_discovery_export,
+    lookup_surrogate_discordance,
     query_archetypes,
+    query_counterfactual_validation,
     query_discoveries,
     query_discovery_by_id,
     query_discovery_counts,
@@ -39,6 +41,7 @@ from backend.recourse_solver import solve_counterfactual_recourse
 from backend.schemas import (
     CounterfactualRecourseRequest,
     CounterfactualRecourseResponse,
+    CounterfactualValidationResponse,
     ExperimentsAutopsyResponse,
     ThresholdSimulationRequest,
     ThresholdSimulationResponse,
@@ -449,4 +452,10 @@ def score_transaction(payload: TransactionSimulationInput) -> TransactionScoreRe
 def counterfactual_recourse(req: CounterfactualRecourseRequest) -> CounterfactualRecourseResponse:
     """Compute minimal policy-constrained counterfactual recourse paths re-scored via SurrogateEngine."""
     engine = get_surrogate_engine()
-    return solve_counterfactual_recourse(engine, req)
+    return solve_counterfactual_recourse(engine, req, discordance_lookup=lookup_surrogate_discordance)
+
+
+@app.get("/api/counterfactual/validation", response_model=CounterfactualValidationResponse)
+def counterfactual_validation() -> Dict[str, Any]:
+    """Return Milestone 2 counterfactual feasibility, stability & surrogate-vs-Slot-1 concordance telemetry."""
+    return query_counterfactual_validation()

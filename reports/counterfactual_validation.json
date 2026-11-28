@@ -1,0 +1,572 @@
+{
+  "validation_version": "2.1-milestone2",
+  "privacy_notice": "Aggregate validation metrics only; zero raw training rows retained.",
+  "runtime_sec": 89.56,
+  "surrogate_vs_slot1": {
+    "n_oof_rows": 699960,
+    "spearman_rho": 0.982247,
+    "pearson_r": 0.987695,
+    "mae": 0.002988,
+    "rmse": 0.01155,
+    "mean_signed_bias": -0.000135,
+    "p95_abs_diff": 0.01255,
+    "p99_abs_diff": 0.056711,
+    "threshold_discordance": [
+      {
+        "threshold_name": "top_5_pct",
+        "threshold": 0.06137,
+        "overall_agreement_pct": 99.0564,
+        "surr_below_slot1_above_count": 4362,
+        "false_clear_risk_pct": 0.6539,
+        "surr_above_slot1_below_count": 2243,
+        "both_flagged_count": 30636
+      },
+      {
+        "threshold_name": "f1_optimal",
+        "threshold": 0.26817,
+        "overall_agreement_pct": 99.7373,
+        "surr_below_slot1_above_count": 1338,
+        "false_clear_risk_pct": 0.1937,
+        "surr_above_slot1_below_count": 501,
+        "both_flagged_count": 8753
+      },
+      {
+        "threshold_name": "top_1_pct",
+        "threshold": 0.37622,
+        "overall_agreement_pct": 99.8311,
+        "surr_below_slot1_above_count": 775,
+        "false_clear_risk_pct": 0.1118,
+        "surr_above_slot1_below_count": 407,
+        "both_flagged_count": 6224
+      }
+    ],
+    "approximation_bins": [
+      {
+        "bin_idx": 0,
+        "bin_label": "[0.000, 0.030)",
+        "prob_low": 0.0,
+        "prob_high": 0.03,
+        "n": 641843,
+        "mean_surrogate": 0.003651,
+        "mean_slot1": 0.003389,
+        "mae": 0.000961,
+        "p90_abs_err": 0.002425,
+        "slot1_exceeds_f1_pct": 0.0,
+        "slot1_exceeds_f1_ci_low_pct": 0.0,
+        "slot1_exceeds_f1_ci_high_pct": 0.0006,
+        "slot1_exceeds_top1_pct": 0.0
+      },
+      {
+        "bin_idx": 1,
+        "bin_label": "[0.030, 0.061)",
+        "prob_low": 0.03,
+        "prob_high": 0.06137,
+        "n": 25238,
+        "mean_surrogate": 0.042624,
+        "mean_slot1": 0.045631,
+        "mae": 0.011237,
+        "p90_abs_err": 0.023912,
+        "slot1_exceeds_f1_pct": 0.0,
+        "slot1_exceeds_f1_ci_low_pct": 0.0,
+        "slot1_exceeds_f1_ci_high_pct": 0.0152,
+        "slot1_exceeds_top1_pct": 0.0
+      },
+      {
+        "bin_idx": 2,
+        "bin_label": "[0.061, 0.120)",
+        "prob_low": 0.06137,
+        "prob_high": 0.12,
+        "n": 13987,
+        "mean_surrogate": 0.085195,
+        "mean_slot1": 0.094007,
+        "mae": 0.022419,
+        "p90_abs_err": 0.048182,
+        "slot1_exceeds_f1_pct": 0.05,
+        "slot1_exceeds_f1_ci_low_pct": 0.0242,
+        "slot1_exceeds_f1_ci_high_pct": 0.1033,
+        "slot1_exceeds_top1_pct": 0.0
+      },
+      {
+        "bin_idx": 3,
+        "bin_label": "[0.120, 0.180)",
+        "prob_low": 0.12,
+        "prob_high": 0.18,
+        "n": 5463,
+        "mean_surrogate": 0.14673,
+        "mean_slot1": 0.162486,
+        "mae": 0.036082,
+        "p90_abs_err": 0.077166,
+        "slot1_exceeds_f1_pct": 2.764,
+        "slot1_exceeds_f1_ci_low_pct": 2.3614,
+        "slot1_exceeds_f1_ci_high_pct": 3.2331,
+        "slot1_exceeds_top1_pct": 0.0549
+      },
+      {
+        "bin_idx": 4,
+        "bin_label": "[0.180, 0.220)",
+        "prob_low": 0.18,
+        "prob_high": 0.22,
+        "n": 2247,
+        "mean_surrogate": 0.198879,
+        "mean_slot1": 0.217295,
+        "mae": 0.044803,
+        "p90_abs_err": 0.094467,
+        "slot1_exceeds_f1_pct": 16.6889,
+        "slot1_exceeds_f1_ci_low_pct": 15.2043,
+        "slot1_exceeds_f1_ci_high_pct": 18.2872,
+        "slot1_exceeds_top1_pct": 0.9791
+      },
+      {
+        "bin_idx": 5,
+        "bin_label": "[0.220, 0.268)",
+        "prob_low": 0.22,
+        "prob_high": 0.26817,
+        "n": 1928,
+        "mean_surrogate": 0.242378,
+        "mean_slot1": 0.25953,
+        "mae": 0.04901,
+        "p90_abs_err": 0.105354,
+        "slot1_exceeds_f1_pct": 41.7531,
+        "slot1_exceeds_f1_ci_low_pct": 39.5704,
+        "slot1_exceeds_f1_ci_high_pct": 43.9687,
+        "slot1_exceeds_top1_pct": 3.8382
+      },
+      {
+        "bin_idx": 6,
+        "bin_label": "[0.268, 0.376)",
+        "prob_low": 0.26817,
+        "prob_high": 0.37622,
+        "n": 2623,
+        "mean_surrogate": 0.31815,
+        "mean_slot1": 0.3329,
+        "mae": 0.053687,
+        "p90_abs_err": 0.113247,
+        "slot1_exceeds_f1_pct": 82.0053,
+        "slot1_exceeds_f1_ci_low_pct": 80.4888,
+        "slot1_exceeds_f1_ci_high_pct": 83.4283,
+        "slot1_exceeds_top1_pct": 25.772
+      },
+      {
+        "bin_idx": 7,
+        "bin_label": "[0.376, 0.600)",
+        "prob_low": 0.37622,
+        "prob_high": 0.6,
+        "n": 2871,
+        "mean_surrogate": 0.475148,
+        "mean_slot1": 0.471621,
+        "mae": 0.05713,
+        "p90_abs_err": 0.116618,
+        "slot1_exceeds_f1_pct": 98.9899,
+        "slot1_exceeds_f1_ci_low_pct": 98.5531,
+        "slot1_exceeds_f1_ci_high_pct": 99.2958,
+        "slot1_exceeds_top1_pct": 85.8586
+      },
+      {
+        "bin_idx": 8,
+        "bin_label": "[0.600, 1.000)",
+        "prob_low": 0.6,
+        "prob_high": 1.01,
+        "n": 3760,
+        "mean_surrogate": 0.816487,
+        "mean_slot1": 0.783089,
+        "mae": 0.047898,
+        "p90_abs_err": 0.104305,
+        "slot1_exceeds_f1_pct": 100.0,
+        "slot1_exceeds_f1_ci_low_pct": 99.8979,
+        "slot1_exceeds_f1_ci_high_pct": 100.0,
+        "slot1_exceeds_top1_pct": 99.9734
+      }
+    ],
+    "calibrated_safety_buffers": {
+      "f1_nominal_target": 0.26817,
+      "local_boundary_10pct_discordance_target": 0.1815,
+      "local_boundary_5pct_discordance_target": 0.1656
+    }
+  },
+  "policy_benchmarks": [
+    {
+      "policy_name": "Default Operational (F1-Opt <=3 edits)",
+      "target_probability": 0.26817,
+      "max_changes": 3,
+      "allow_amount_reduction": true,
+      "n_cohort": 120,
+      "n_feasible": 120,
+      "feasibility_pct": 100.0,
+      "feasibility_ci_low_pct": 96.9,
+      "feasibility_ci_high_pct": 100.0,
+      "mean_edits": 1.033,
+      "median_edits": 1.0,
+      "mean_cost": 0.2648,
+      "mean_prob_drop": 0.5031,
+      "mean_interfold_std": 0.01362,
+      "unanimous_5of5_folds_pct": 91.67,
+      "conservative_margin_safe_pct": 86.67,
+      "immutable_violations": 0,
+      "security_downgrades": 0,
+      "action_frequencies": [
+        {
+          "feature": "auth_method",
+          "count": 54,
+          "share_pct": 45.0
+        },
+        {
+          "feature": "cvv_retry_count",
+          "count": 43,
+          "share_pct": 35.83
+        },
+        {
+          "feature": "velocity_score",
+          "count": 21,
+          "share_pct": 17.5
+        },
+        {
+          "feature": "billing_shipping_mismatch",
+          "count": 2,
+          "share_pct": 1.67
+        },
+        {
+          "feature": "merchant_risk_score",
+          "count": 2,
+          "share_pct": 1.67
+        },
+        {
+          "feature": "used_vpn",
+          "count": 1,
+          "share_pct": 0.83
+        },
+        {
+          "feature": "ip_country_mismatch",
+          "count": 1,
+          "share_pct": 0.83
+        }
+      ],
+      "stability": {
+        "rel_sigma_2pct": {
+          "n_tested": 120,
+          "threshold_preserved_count": 116,
+          "threshold_preservation_pct": 96.67,
+          "mean_noisy_prob": 0.112932
+        },
+        "rel_sigma_5pct": {
+          "n_tested": 120,
+          "threshold_preserved_count": 110,
+          "threshold_preservation_pct": 91.67,
+          "mean_noisy_prob": 0.117793
+        },
+        "rel_sigma_10pct": {
+          "n_tested": 120,
+          "threshold_preserved_count": 114,
+          "threshold_preservation_pct": 95.0,
+          "mean_noisy_prob": 0.11036
+        },
+        "resolve_action_jaccard_sigma5pct": 1.0
+      }
+    },
+    {
+      "policy_name": "Ticket-Locked Policy (amount_usd fixed)",
+      "target_probability": 0.26817,
+      "max_changes": 3,
+      "allow_amount_reduction": false,
+      "n_cohort": 120,
+      "n_feasible": 120,
+      "feasibility_pct": 100.0,
+      "feasibility_ci_low_pct": 96.9,
+      "feasibility_ci_high_pct": 100.0,
+      "mean_edits": 1.033,
+      "median_edits": 1.0,
+      "mean_cost": 0.2648,
+      "mean_prob_drop": 0.5031,
+      "mean_interfold_std": 0.01362,
+      "unanimous_5of5_folds_pct": 91.67,
+      "conservative_margin_safe_pct": 86.67,
+      "immutable_violations": 0,
+      "security_downgrades": 0,
+      "action_frequencies": [
+        {
+          "feature": "auth_method",
+          "count": 54,
+          "share_pct": 45.0
+        },
+        {
+          "feature": "cvv_retry_count",
+          "count": 43,
+          "share_pct": 35.83
+        },
+        {
+          "feature": "velocity_score",
+          "count": 21,
+          "share_pct": 17.5
+        },
+        {
+          "feature": "billing_shipping_mismatch",
+          "count": 2,
+          "share_pct": 1.67
+        },
+        {
+          "feature": "merchant_risk_score",
+          "count": 2,
+          "share_pct": 1.67
+        },
+        {
+          "feature": "used_vpn",
+          "count": 1,
+          "share_pct": 0.83
+        },
+        {
+          "feature": "ip_country_mismatch",
+          "count": 1,
+          "share_pct": 0.83
+        }
+      ],
+      "stability": {}
+    },
+    {
+      "policy_name": "Expanded Budget (F1-Opt <=4 edits)",
+      "target_probability": 0.26817,
+      "max_changes": 4,
+      "allow_amount_reduction": true,
+      "n_cohort": 120,
+      "n_feasible": 120,
+      "feasibility_pct": 100.0,
+      "feasibility_ci_low_pct": 96.9,
+      "feasibility_ci_high_pct": 100.0,
+      "mean_edits": 1.033,
+      "median_edits": 1.0,
+      "mean_cost": 0.2648,
+      "mean_prob_drop": 0.5031,
+      "mean_interfold_std": 0.01362,
+      "unanimous_5of5_folds_pct": 91.67,
+      "conservative_margin_safe_pct": 86.67,
+      "immutable_violations": 0,
+      "security_downgrades": 0,
+      "action_frequencies": [
+        {
+          "feature": "auth_method",
+          "count": 54,
+          "share_pct": 45.0
+        },
+        {
+          "feature": "cvv_retry_count",
+          "count": 43,
+          "share_pct": 35.83
+        },
+        {
+          "feature": "velocity_score",
+          "count": 21,
+          "share_pct": 17.5
+        },
+        {
+          "feature": "billing_shipping_mismatch",
+          "count": 2,
+          "share_pct": 1.67
+        },
+        {
+          "feature": "merchant_risk_score",
+          "count": 2,
+          "share_pct": 1.67
+        },
+        {
+          "feature": "used_vpn",
+          "count": 1,
+          "share_pct": 0.83
+        },
+        {
+          "feature": "ip_country_mismatch",
+          "count": 1,
+          "share_pct": 0.83
+        }
+      ],
+      "stability": {}
+    },
+    {
+      "policy_name": "Conservative Safety Buffer (<0.166)",
+      "target_probability": 0.1656,
+      "max_changes": 3,
+      "allow_amount_reduction": true,
+      "n_cohort": 120,
+      "n_feasible": 120,
+      "feasibility_pct": 100.0,
+      "feasibility_ci_low_pct": 96.9,
+      "feasibility_ci_high_pct": 100.0,
+      "mean_edits": 1.058,
+      "median_edits": 1.0,
+      "mean_cost": 0.2993,
+      "mean_prob_drop": 0.541,
+      "mean_interfold_std": 0.00979,
+      "unanimous_5of5_folds_pct": 90.83,
+      "conservative_margin_safe_pct": 85.0,
+      "immutable_violations": 0,
+      "security_downgrades": 0,
+      "action_frequencies": [
+        {
+          "feature": "auth_method",
+          "count": 44,
+          "share_pct": 36.67
+        },
+        {
+          "feature": "cvv_retry_count",
+          "count": 38,
+          "share_pct": 31.67
+        },
+        {
+          "feature": "velocity_score",
+          "count": 35,
+          "share_pct": 29.17
+        },
+        {
+          "feature": "billing_shipping_mismatch",
+          "count": 5,
+          "share_pct": 4.17
+        },
+        {
+          "feature": "merchant_risk_score",
+          "count": 3,
+          "share_pct": 2.5
+        },
+        {
+          "feature": "used_vpn",
+          "count": 1,
+          "share_pct": 0.83
+        },
+        {
+          "feature": "ip_country_mismatch",
+          "count": 1,
+          "share_pct": 0.83
+        }
+      ],
+      "stability": {
+        "rel_sigma_2pct": {
+          "n_tested": 120,
+          "threshold_preserved_count": 114,
+          "threshold_preservation_pct": 95.0,
+          "mean_noisy_prob": 0.07593
+        },
+        "rel_sigma_5pct": {
+          "n_tested": 120,
+          "threshold_preserved_count": 111,
+          "threshold_preservation_pct": 92.5,
+          "mean_noisy_prob": 0.080364
+        },
+        "rel_sigma_10pct": {
+          "n_tested": 120,
+          "threshold_preserved_count": 106,
+          "threshold_preservation_pct": 88.33,
+          "mean_noisy_prob": 0.078587
+        },
+        "resolve_action_jaccard_sigma5pct": 0.9655
+      }
+    }
+  ],
+  "default_stability": {
+    "rel_sigma_2pct": {
+      "n_tested": 120,
+      "threshold_preserved_count": 116,
+      "threshold_preservation_pct": 96.67,
+      "mean_noisy_prob": 0.112932
+    },
+    "rel_sigma_5pct": {
+      "n_tested": 120,
+      "threshold_preserved_count": 110,
+      "threshold_preservation_pct": 91.67,
+      "mean_noisy_prob": 0.117793
+    },
+    "rel_sigma_10pct": {
+      "n_tested": 120,
+      "threshold_preserved_count": 114,
+      "threshold_preservation_pct": 95.0,
+      "mean_noisy_prob": 0.11036
+    },
+    "resolve_action_jaccard_sigma5pct": 1.0
+  },
+  "default_action_frequencies": [
+    {
+      "feature": "auth_method",
+      "count": 54,
+      "share_pct": 45.0
+    },
+    {
+      "feature": "cvv_retry_count",
+      "count": 43,
+      "share_pct": 35.83
+    },
+    {
+      "feature": "velocity_score",
+      "count": 21,
+      "share_pct": 17.5
+    },
+    {
+      "feature": "billing_shipping_mismatch",
+      "count": 2,
+      "share_pct": 1.67
+    },
+    {
+      "feature": "merchant_risk_score",
+      "count": 2,
+      "share_pct": 1.67
+    },
+    {
+      "feature": "used_vpn",
+      "count": 1,
+      "share_pct": 0.83
+    },
+    {
+      "feature": "ip_country_mismatch",
+      "count": 1,
+      "share_pct": 0.83
+    }
+  ],
+  "archetype_centroid_recourse": [
+    {
+      "cluster_id": 0,
+      "descriptor": "Low-Flag / Stealth Behavioral Fraud",
+      "baseline_prob": 0.291948,
+      "achieved": true,
+      "best_edits": 1,
+      "best_resulting_prob": 0.1181,
+      "folds_below_target": 5,
+      "fold_std": 0.013968,
+      "recommended_features": [
+        "auth_method"
+      ]
+    },
+    {
+      "cluster_id": 1,
+      "descriptor": "Low-Flag / Stealth Behavioral Fraud",
+      "baseline_prob": 0.244022,
+      "achieved": true,
+      "best_edits": 0,
+      "best_resulting_prob": 0.244022,
+      "folds_below_target": 0,
+      "fold_std": 0.0,
+      "recommended_features": []
+    },
+    {
+      "cluster_id": 2,
+      "descriptor": "Digital Goods / High-Risk Merchant + High-Ticket",
+      "baseline_prob": 0.296388,
+      "achieved": true,
+      "best_edits": 1,
+      "best_resulting_prob": 0.023395,
+      "folds_below_target": 5,
+      "fold_std": 0.001997,
+      "recommended_features": [
+        "auth_method"
+      ]
+    },
+    {
+      "cluster_id": 3,
+      "descriptor": "Low-Flag / Stealth Behavioral Fraud",
+      "baseline_prob": 0.016675,
+      "achieved": true,
+      "best_edits": 0,
+      "best_resulting_prob": 0.016675,
+      "folds_below_target": 0,
+      "fold_std": 0.0,
+      "recommended_features": []
+    }
+  ],
+  "safety_audit": {
+    "total_immutable_violations": 0,
+    "total_security_downgrades": 0
+  }
+}

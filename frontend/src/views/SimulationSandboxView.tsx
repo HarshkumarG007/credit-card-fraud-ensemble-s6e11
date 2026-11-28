@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowRight, CheckCircle2, Lock, Play, ShieldAlert, Sparkles } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, Lock, Play, ShieldAlert, Sparkles } from "lucide-react";
 import { api } from "../api";
-import { PanelCard } from "../components/PanelCard";
+import { PanelCard, StatTile } from "../components/PanelCard";
 import { PlotlyChart } from "../components/PlotlyChart";
 import type {
   ArchetypesResponse,
   CounterfactualRecourseResponse,
+  CounterfactualValidationResponse,
   OverviewResponse,
   ThemeMode,
   TransactionScoreResponse,
@@ -15,6 +16,7 @@ import type {
 interface SimulationSandboxViewProps {
   overview: OverviewResponse;
   archetypes: ArchetypesResponse;
+  cfValidation: CounterfactualValidationResponse;
   initialPreset: { input: TransactionSimulationInput; label: string } | null;
   theme: ThemeMode;
 }
@@ -76,6 +78,7 @@ const SAFE_HARBOR_PRESET: TransactionSimulationInput = {
 export function SimulationSandboxView({
   overview,
   archetypes,
+  cfValidation,
   initialPreset,
   theme,
 }: SimulationSandboxViewProps) {
@@ -395,6 +398,9 @@ export function SimulationSandboxView({
               >
                 <option value="0.37622">Top 1% Alert Tier (&lt; 37.62%)</option>
                 <option value="0.26817">F1-Optimal Review (&lt; 26.82%)</option>
+                <option value={String(cfValidation.surrogate_fidelity?.calibrated_safety_buffers?.local_boundary_5pct_discordance_target ?? 0.1656)}>
+                  Conservative Safety Buffer (&lt; 16.56% · &le;5% Slot-1 Risk)
+                </option>
                 <option value="0.06137">Top 5% Watch Tier (&lt; 6.14%)</option>
               </select>
             </label>
@@ -451,7 +457,15 @@ export function SimulationSandboxView({
           {recourseResult && (
             <div className="space-y-3">
               <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-300">
-                <strong>[Synthetic Simulation]</strong> {recourseResult.simulation_notice}
+                <p>
+                  <strong>[Synthetic Simulation]</strong> {recourseResult.simulation_notice}
+                </p>
+                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-rose-300">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    <strong>Non-Causal Caveat:</strong> {recourseResult.epistemic_warning}
+                  </span>
+                </p>
               </div>
 
               {recourseResult.already_below_threshold ? (
@@ -503,6 +517,23 @@ export function SimulationSandboxView({
                           </span>
                         </div>
 
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="mono-num rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 text-cyan-300">
+                            {cand.folds_below_target}/5 folds &lt; thr (&sigma;={cand.fold_std.toFixed(3)})
+                          </span>
+                          {cand.slot1_discordance_risk_pct !== null && (
+                            <span
+                              className={`mono-num rounded border px-1.5 py-0.5 ${
+                                cand.conservative_margin_safe
+                                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                                  : "border-amber-500/35 bg-amber-500/10 text-amber-300"
+                              }`}
+                            >
+                              Slot-1 risk: {cand.slot1_discordance_risk_pct.toFixed(2)}%
+                            </span>
+                          )}
+                        </div>
+
                         <div className="space-y-1.5 border-t border-slate-700/40 pt-2">
                           {cand.changes.map((chg, cIdx) => (
                             <div key={`${cand.rank}-${chg.feature}-${cIdx}`} className="rounded-lg border border-slate-700/35 p-2">
@@ -535,6 +566,130 @@ export function SimulationSandboxView({
             </div>
           )}
         </div>
+      </PanelCard>
+
+      <PanelCard
+        title="Milestone 2 · Counterfactual Stability & Surrogate Error Lab"
+        subtitle={`Full ${(cfValidation.surrogate_fidelity?.n_oof_rows ?? 699960).toLocaleString()}-row Surrogate-vs-Slot-1 concordance + 120-profile counterfactual policy benchmark`}
+        badge={`Spearman ρ=${(cfValidation.surrogate_fidelity?.spearman_rho ?? 0.982247).toFixed(4)}`}
+        badgeTone="violet"
+      >
+        {(() => {
+          const defPolicy = cfValidation.policy_benchmarks[0];
+          const rel5 = (defPolicy?.stability as { rel_sigma_5pct?: { threshold_preservation_pct?: number } })?.rel_sigma_5pct;
+          return (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatTile
+                  label="Cohort Feasibility"
+                  value={`${(defPolicy?.feasibility_pct ?? 100).toFixed(1)}%`}
+                  detail={`${defPolicy?.n_feasible ?? 120}/${defPolicy?.n_cohort ?? 120} high-risk profiles (median ${defPolicy?.median_edits ?? 1} edit)`}
+                  tone="emerald"
+                />
+                <StatTile
+                  label="5/5 Cross-Fold Unanimous"
+                  value={`${(defPolicy?.unanimous_5of5_folds_pct ?? 91.67).toFixed(2)}%`}
+                  detail={`Mean inter-fold σ = ${(defPolicy?.mean_interfold_std ?? 0.0136).toFixed(4)}`}
+                  tone="cyan"
+                />
+                <StatTile
+                  label="±5% Perturbation Preservation"
+                  value={`${(rel5?.threshold_preservation_pct ?? 91.67).toFixed(2)}%`}
+                  detail="Remediated paths staying below τ under noise"
+                  tone="amber"
+                />
+                <StatTile
+                  label="Invariant Security Audit"
+                  value={`${cfValidation.safety_audit.total_immutable_violations + cfValidation.safety_audit.total_security_downgrades}`}
+                  detail="Immutable field edits & auth downgrades"
+                  tone="violet"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+                <div className="nx-panel-alt rounded-xl p-3 xl:col-span-6">
+                  <div className="nx-heading mb-1 text-xs font-semibold">
+                    Surrogate Bin vs Empirical Slot-1 Exceedance Risk P(Slot-1 &ge; 0.26817)
+                  </div>
+                  <p className="nx-muted mb-2 text-[11px]">
+                    Calibrated 5% discordance safety buffer:{" "}
+                    <span className="mono-num font-semibold text-emerald-400">
+                      {(cfValidation.surrogate_fidelity?.calibrated_safety_buffers?.local_boundary_5pct_discordance_target ?? 0.1656).toFixed(4)}
+                    </span>{" "}
+                    (vs nominal F1-Optimal 0.26817, MAE {cfValidation.surrogate_fidelity?.mae?.toFixed(5)})
+                  </p>
+                  <PlotlyChart
+                    theme={theme}
+                    height={265}
+                    data={[
+                      {
+                        type: "bar",
+                        name: "Slot-1 Exceeds 0.26817 (%)",
+                        x: cfValidation.approximation_bins.map((b) => b.bin_label),
+                        y: cfValidation.approximation_bins.map((b) => b.slot1_exceeds_f1_pct),
+                        marker: {
+                          color: cfValidation.approximation_bins.map((b) =>
+                            b.prob_high <= 0.19 ? "#10b981" : b.prob_high <= 0.27 ? "#f59e0b" : "#f43f5e",
+                          ),
+                        },
+                      },
+                    ]}
+                    layout={{
+                      yaxis: { title: "P(Slot-1 ≥ 0.26817) %" },
+                      margin: { l: 55, r: 16, t: 10, b: 68 },
+                    }}
+                  />
+                </div>
+
+                <div className="nx-panel-alt overflow-x-auto rounded-xl p-3 xl:col-span-6">
+                  <div className="nx-heading mb-2 text-xs font-semibold">
+                    Constrained Policy Benchmarks (Strict Safety Guardrails Enforced)
+                  </div>
+                  <table className="w-full text-left text-xs">
+                    <thead className="nx-muted border-b border-slate-700/50 text-[10px] uppercase">
+                      <tr>
+                        <th className="py-1.5 pr-2">Policy</th>
+                        <th className="py-1.5 pr-2">Feasible</th>
+                        <th className="py-1.5 pr-2">Mean Edits</th>
+                        <th className="py-1.5 pr-2">5/5 Folds</th>
+                        <th className="py-1.5">Fold σ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/40">
+                      {cfValidation.policy_benchmarks.map((p) => (
+                        <tr key={p.policy_name}>
+                          <td className="nx-heading py-1.5 pr-2 font-medium">{p.policy_name}</td>
+                          <td className="mono-num py-1.5 pr-2 text-emerald-400">{p.feasibility_pct.toFixed(1)}%</td>
+                          <td className="mono-num nx-heading py-1.5 pr-2">{p.mean_edits?.toFixed(3) ?? "—"}</td>
+                          <td className="mono-num py-1.5 pr-2 text-cyan-400">{p.unanimous_5of5_folds_pct.toFixed(2)}%</td>
+                          <td className="mono-num nx-muted py-1.5">{p.mean_interfold_std?.toFixed(4) ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  {defPolicy?.action_frequencies?.length > 0 && (
+                    <div className="mt-3 border-t border-slate-700/40 pt-2">
+                      <div className="nx-muted mb-1.5 text-[10px] font-semibold uppercase tracking-wider">
+                        Dominant Remediations (Zero Immutable / Security Violations)
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {defPolicy.action_frequencies.slice(0, 5).map((af) => (
+                          <span
+                            key={af.feature}
+                            className="mono-num rounded-md border border-slate-700/60 px-2 py-0.5 text-[10px] text-cyan-300"
+                          >
+                            {af.feature}: {af.share_pct.toFixed(1)}%
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </PanelCard>
     </div>
   );

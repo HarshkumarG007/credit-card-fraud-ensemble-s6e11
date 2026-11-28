@@ -309,6 +309,7 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     vi.spyOn(api, "counterfactual").mockResolvedValue({
       is_surrogate_simulation: true,
       simulation_notice: "[Synthetic Simulation] Policy-constrained counterfactual recourse.",
+      epistemic_warning: "Model sensitivity diagnostic only; not a real-world causal guarantee.",
       security_policy_enforced: "Monotonic step-up auth only.",
       immutable_features: ["card_age_months", "customer_age", "is_ai_generated_scam_attempt", "prior_disputes"],
       target_probability: 0.26817,
@@ -337,6 +338,12 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
           probability_drop: 0.8576,
           resulting_tier: "Elevated (Top 5% Watch Tier)",
           crosses_target: true,
+          fold_std: 0.012,
+          fold_min_prob: 0.12,
+          fold_max_prob: 0.16,
+          folds_below_target: 5,
+          slot1_discordance_risk_pct: 2.76,
+          conservative_margin_safe: true,
           changes: [
             {
               feature: "auth_method",
@@ -383,6 +390,71 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
           },
         },
       ],
+    });
+    vi.spyOn(api, "counterfactualValidation").mockResolvedValue({
+      engine: "DuckDB Read-Only OLAP over Parquet",
+      validation_version: "2.1-milestone2",
+      privacy_notice: "Aggregate validation metrics only",
+      runtime_sec: 89.56,
+      surrogate_fidelity: {
+        n_oof_rows: 699960,
+        spearman_rho: 0.982247,
+        pearson_r: 0.987695,
+        mae: 0.002988,
+        rmse: 0.01155,
+        mean_signed_bias: -0.000135,
+        p95_abs_diff: 0.01255,
+        p99_abs_diff: 0.056711,
+        threshold_discordance: [],
+        calibrated_safety_buffers: {
+          f1_nominal_target: 0.26817,
+          local_boundary_10pct_discordance_target: 0.1815,
+          local_boundary_5pct_discordance_target: 0.1656,
+        },
+      },
+      approximation_bins: [
+        {
+          bin_idx: 3,
+          bin_label: "[0.120, 0.180)",
+          prob_low: 0.12,
+          prob_high: 0.18,
+          n: 5463,
+          mean_surrogate: 0.1467,
+          mean_slot1: 0.1625,
+          mae: 0.0361,
+          p90_abs_err: 0.0772,
+          slot1_exceeds_f1_pct: 2.764,
+          slot1_exceeds_f1_ci_low_pct: 2.36,
+          slot1_exceeds_f1_ci_high_pct: 3.23,
+          slot1_exceeds_top1_pct: 0.0549,
+        },
+      ],
+      policy_benchmarks: [
+        {
+          policy_name: "Default Operational (F1-Opt <=3 edits)",
+          target_probability: 0.26817,
+          max_changes: 3,
+          allow_amount_reduction: true,
+          n_cohort: 120,
+          n_feasible: 120,
+          feasibility_pct: 100.0,
+          feasibility_ci_low_pct: 96.9,
+          feasibility_ci_high_pct: 100.0,
+          mean_edits: 1.033,
+          median_edits: 1.0,
+          mean_cost: 0.2648,
+          mean_prob_drop: 0.5031,
+          mean_interfold_std: 0.01362,
+          unanimous_5of5_folds_pct: 91.67,
+          conservative_margin_safe_pct: 86.67,
+          immutable_violations: 0,
+          security_downgrades: 0,
+          action_frequencies: [{ feature: "auth_method", count: 54, share_pct: 45.0 }],
+          stability: { rel_sigma_5pct: { threshold_preservation_pct: 91.67 } },
+        },
+      ],
+      archetype_centroid_recourse: [],
+      safety_audit: { total_immutable_violations: 0, total_security_downgrades: 0 },
     });
   });
 
@@ -435,12 +507,15 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     await waitFor(() => {
       expect(screen.getAllByText(/\[Synthetic Simulation\]/).length).toBeGreaterThan(0);
       expect(screen.getByText(/Constrained Counterfactual Recourse Solver/i)).toBeTruthy();
+      expect(screen.getByText(/Milestone 2 · Counterfactual Stability & Surrogate Error Lab/i)).toBeTruthy();
     });
 
     // Solve constrained counterfactual recourse in Sandbox
     fireEvent.click(screen.getByRole("button", { name: /Solve Minimal Recourse/i }));
     await waitFor(() => {
       expect(screen.getByText(/Path #1 \(2 edits\)/i)).toBeTruthy();
+      expect(screen.getByText(/Non-Causal Caveat:/i)).toBeTruthy();
+      expect(screen.getAllByText(/5\/5 folds < thr/i).length).toBeGreaterThan(0);
     });
   });
 });

@@ -13,6 +13,7 @@ import { ExperimentAutopsyView } from "./views/ExperimentAutopsyView";
 import { SimulationSandboxView } from "./views/SimulationSandboxView";
 import type {
   ArchetypesResponse,
+  CounterfactualValidationResponse,
   DiscoveriesResponse,
   EdaResponse,
   ExperimentsAutopsyResponse,
@@ -33,6 +34,7 @@ interface NexusDataState {
   spatial: SpatialResponse;
   discoveries: DiscoveriesResponse;
   experiments: ExperimentsAutopsyResponse;
+  cfValidation: CounterfactualValidationResponse;
   eda: EdaResponse;
   archetypes: ArchetypesResponse;
   forensics: ForensicsXaiResponse;
@@ -94,14 +96,15 @@ export function App() {
       api.spatial(),
       api.discoveries(),
       api.experiments(),
+      api.counterfactualValidation(),
       api.eda(),
       api.archetypes(),
       api.forensicsXai(),
       api.thresholds(),
     ])
-      .then(([health, overview, spatial, discoveries, experiments, eda, archetypes, forensics, thresholds]) => {
+      .then(([health, overview, spatial, discoveries, experiments, cfValidation, eda, archetypes, forensics, thresholds]) => {
         if (active) {
-          setState({ health, overview, spatial, discoveries, experiments, eda, archetypes, forensics, thresholds });
+          setState({ health, overview, spatial, discoveries, experiments, cfValidation, eda, archetypes, forensics, thresholds });
         }
       })
       .catch((err) => {
@@ -272,6 +275,7 @@ export function App() {
                 <SimulationSandboxView
                   overview={state.overview}
                   archetypes={state.archetypes}
+                  cfValidation={state.cfValidation}
                   initialPreset={sandboxPreset}
                   theme={theme}
                 />

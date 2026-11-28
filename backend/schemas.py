@@ -157,6 +157,12 @@ class CounterfactualCandidate(BaseModel):
     probability_drop: float
     resulting_tier: str
     crosses_target: bool
+    fold_std: float = 0.0
+    fold_min_prob: float = 0.0
+    fold_max_prob: float = 0.0
+    folds_below_target: int = 0
+    slot1_discordance_risk_pct: Optional[float] = None
+    conservative_margin_safe: bool = False
     changes: List[CounterfactualChange]
     remediated_transaction: TransactionSimulationInput
 
@@ -164,6 +170,7 @@ class CounterfactualCandidate(BaseModel):
 class CounterfactualRecourseResponse(BaseModel):
     is_surrogate_simulation: bool = True
     simulation_notice: str
+    epistemic_warning: str
     security_policy_enforced: str
     immutable_features: List[str]
     target_probability: float
@@ -251,3 +258,54 @@ class ExperimentsAutopsyResponse(BaseModel):
     residual_summary: Dict[str, float]
     experiments: List[ExperimentAutopsyRecord]
     error_subgroups: List[ErrorSubgroupAuditRecord]
+
+
+class SurrogateApproximationBin(BaseModel):
+    bin_idx: int
+    bin_label: str
+    prob_low: float
+    prob_high: float
+    n: int
+    mean_surrogate: float
+    mean_slot1: float
+    mae: float
+    p90_abs_err: float
+    slot1_exceeds_f1_pct: float
+    slot1_exceeds_f1_ci_low_pct: float
+    slot1_exceeds_f1_ci_high_pct: float
+    slot1_exceeds_top1_pct: float
+
+
+class PolicyValidationRecord(BaseModel):
+    policy_name: str
+    target_probability: float
+    max_changes: int
+    allow_amount_reduction: bool
+    n_cohort: int
+    n_feasible: int
+    feasibility_pct: float
+    feasibility_ci_low_pct: float
+    feasibility_ci_high_pct: float
+    mean_edits: Optional[float] = None
+    median_edits: Optional[float] = None
+    mean_cost: Optional[float] = None
+    mean_prob_drop: Optional[float] = None
+    mean_interfold_std: Optional[float] = None
+    unanimous_5of5_folds_pct: float
+    conservative_margin_safe_pct: float
+    immutable_violations: int
+    security_downgrades: int
+    action_frequencies: List[Dict[str, Any]]
+    stability: Dict[str, Any]
+
+
+class CounterfactualValidationResponse(BaseModel):
+    engine: str
+    validation_version: str
+    privacy_notice: str
+    runtime_sec: float
+    surrogate_fidelity: Dict[str, Any]
+    approximation_bins: List[SurrogateApproximationBin]
+    policy_benchmarks: List[PolicyValidationRecord]
+    archetype_centroid_recourse: List[Dict[str, Any]]
+    safety_audit: Dict[str, int]
