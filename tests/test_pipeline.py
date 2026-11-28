@@ -16,16 +16,6 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import baseline  # noqa: E402
-from build_view_d import (  # noqa: E402
-    CAT_COLS_VD,
-    add_view_d_static_features,
-    build_view_d_fold,
-)
-from build_view_e import (  # noqa: E402
-    CAT_COLS_VE,
-    add_view_e_static_features,
-    build_view_e_fold,
-)
 from features import _smoothed_woe_te  # noqa: E402
 from utils import (  # noqa: E402
     DATA_DIR,
@@ -138,6 +128,17 @@ def _make_subsample_fixture(train: pd.DataFrame, test: pd.DataFrame) -> tuple:
 
 @pytest.mark.requires_kaggle_data
 def test_view_d_and_view_e_zero_leakage_fixture(raw_comp_frames) -> None:
+    # Heavy imports deferred here — build_view_d/e chain into catboost which is not in CI
+    from build_view_d import (  # noqa: E402
+        CAT_COLS_VD,
+        add_view_d_static_features,
+        build_view_d_fold,
+    )
+    from build_view_e import (  # noqa: E402
+        CAT_COLS_VE,
+        add_view_e_static_features,
+        build_view_e_fold,
+    )
     train, test, _ = raw_comp_frames
     X_raw_sub, y_sub, X_te_sub, oracle_v1, oracle_v2 = _make_subsample_fixture(train, test)
 

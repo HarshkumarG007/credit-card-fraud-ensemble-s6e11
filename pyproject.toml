@@ -1,4 +1,5 @@
 [tool.pytest.ini_options]
+pythonpath = ["src"]
 markers = [
     "requires_kaggle_data: Tests requiring local playground-series-s6e11 CSVs and generated OOF/submission artifacts",
 ]

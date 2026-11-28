@@ -8,7 +8,6 @@ os.environ.setdefault("MKL_NUM_THREADS", "10")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("NUMEXPR_NUM_THREADS", "10")
 
-from catboost import CatBoostClassifier
 import numpy as np
 import pandas as pd
 from scipy.special import logit
@@ -136,6 +135,8 @@ def eval_fold0_catboost(
     for c in cat_cols:
         X_tr[c] = X_tr[c].astype(str)
         X_va[c] = X_va[c].astype(str)
+
+    from catboost import CatBoostClassifier  # lazy import — not available in CI
 
     cb_dir = REP_DIR / "catboost_info"
     cb_dir.mkdir(parents=True, exist_ok=True)
