@@ -18,8 +18,20 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from backend.main import app, rate_limiter_bucket_count, reset_rate_limiter  # noqa: E402
-from backend.schemas import ThresholdSimulationRequest, TransactionSimulationInput  # noqa: E402
+from backend.recourse_solver import (  # noqa: E402
+    AUTH_SECURITY_RANK,
+    HARD_IMMUTABLE_FEATURES,
+    _generate_valid_edits,
+    solve_counterfactual_recourse,
+)
+from backend.schemas import (  # noqa: E402
+    CounterfactualRecourseRequest,
+    ThresholdSimulationRequest,
+    TransactionScoreResponse,
+    TransactionSimulationInput,
+)
 from backend.surrogate_scorer import SurrogateEngine  # noqa: E402
+from src.research.experiment_autopsy import build_experiments_autopsy_rows  # noqa: E402
 
 REP_DIR = ROOT_DIR / "reports"
 DB_PATH = ROOT_DIR / "backend" / "data" / "workbench.db"
@@ -73,6 +85,111 @@ def test_ci_pydantic_contracts_and_device_literal() -> None:
     with pytest.raises(ValidationError):
         TransactionSimulationInput(amount_usd=-10.0)
 
+    with pytest.raises(ValidationError):
+        CounterfactualRecourseRequest(
+            transaction=valid_txn,
+            locked_features=["nonexistent_column"],
+        )
+
+    with pytest.raises(ValidationError):
+        CounterfactualRecourseRequest(transaction=valid_txn, extra_field=True)  # type: ignore[call-arg]
+
+
+def test_ci_experiment_autopsy_normalization_and_provenance() -> None:
+    rows = build_experiments_autopsy_rows(REP_DIR)
+    assert len(rows) >= 60
+    ids = [r["experiment_id"] for r in rows]
+    assert len(ids) == len(set(ids))
+
+    by_name = {r["experiment_name"]: r for r in rows}
+    assert by_name["aug_orig_20k_append"]["eval_scope"] == "5fold_oof"
+    assert by_name["aug_orig_20k_append"]["decision"] == "Rejected"
+    assert by_name["aug_orig_20k_append"]["metric_delta"] == pytest.approx(-0.00022, abs=1e-6)
+
+    assert by_name["+GroupB_risk_interactions"]["decision"] == "Rejected"
+    assert by_name["+GroupB_risk_interactions"]["metric_delta"] == pytest.approx(-0.000371, abs=2e-6)
+
+    assert by_name["sparse_ohe_lr"]["eval_scope"] == "5fold_oof"
+    assert by_name["sparse_ohe_lr"]["candidate_auc"] == pytest.approx(0.937965, abs=1e-6)
+    assert by_name["sparse_ohe_lr"]["decision"] == "Failed alternative"
+
+    assert by_name["Block_D_3Way_4Way_TE"]["eval_scope"] == "fold0_probe"
+    assert by_name["Block_D_3Way_4Way_TE"]["decision"] == "Rejected"
+
+    for row in rows:
+        assert row["eval_scope"] in {"5fold_oof", "fold0_probe", "cross_domain_transfer"}
+        assert row["hypothesis"] and row["decision_cause"] and row["baseline_ref"]
+
+
+def test_ci_counterfactual_constraints_and_security_policy() -> None:
+    class _FakeSurrogate:
+        def score(self, payload: TransactionSimulationInput) -> TransactionScoreResponse:
+            p = 0.80
+            if payload.used_vpn is False:
+                p -= 0.25
+            if payload.auth_method == "Biometric":
+                p -= 0.35
+            elif payload.auth_method == "3D Secure":
+                p -= 0.30
+            if payload.cvv_retry_count == 0:
+                p -= 0.20
+            if payload.amount_usd < 200.0:
+                p -= 0.15
+            p = max(0.02, min(0.99, p))
+            return TransactionScoreResponse(
+                is_surrogate_simulation=True,
+                simulation_notice="Mock surrogate",
+                risk_tier="High" if p >= 0.26817 else "Low",
+                blended_probability=round(p, 6),
+                lgb_surrogate_prob=round(p, 6),
+                spline_gam_prob=round(p, 6),
+                base_logit=-6.3,
+                predicted_logit=0.0,
+                active_risk_flags=2,
+                top_contributors=[],
+                surrogate_oof_auc=0.948053,
+                slot1_benchmark_oof_auc=0.949422,
+            )
+
+    tx = TransactionSimulationInput(
+        amount_usd=350.0,
+        cvv_retry_count=2,
+        customer_age=68,
+        card_age_months=18,
+        prior_disputes=2,
+        auth_method="OTP",
+        used_vpn=True,
+        is_ai_generated_scam_attempt=True,
+    )
+    edits = _generate_valid_edits(tx.model_dump(), frozenset(HARD_IMMUTABLE_FEATURES), allow_amount_reduction=False)
+    edit_features = {e.feature for e in edits}
+    assert not edit_features.intersection(HARD_IMMUTABLE_FEATURES)
+    assert "amount_usd" not in edit_features
+    for e in edits:
+        if e.feature == "auth_method":
+            assert AUTH_SECURITY_RANK[e.to_value] > AUTH_SECURITY_RANK[tx.auth_method]
+
+    req = CounterfactualRecourseRequest(
+        transaction=tx,
+        target_probability=0.26817,
+        locked_features=["cvv_retry_count"],
+        max_changes=3,
+        allow_amount_reduction=False,
+    )
+    res = solve_counterfactual_recourse(_FakeSurrogate(), req)  # type: ignore[arg-type]
+    assert res.is_surrogate_simulation is True
+    assert res.achieved is True
+    assert len(res.candidates) >= 1
+    for cand in res.candidates:
+        assert cand.resulting_probability < req.target_probability
+        assert cand.remediated_transaction.customer_age == 68
+        assert cand.remediated_transaction.card_age_months == 18
+        assert cand.remediated_transaction.prior_disputes == 2
+        assert cand.remediated_transaction.is_ai_generated_scam_attempt is True
+        assert cand.remediated_transaction.cvv_retry_count == 2
+        assert cand.remediated_transaction.amount_usd == 350.0
+        assert AUTH_SECURITY_RANK[cand.remediated_transaction.auth_method] >= AUTH_SECURITY_RANK[tx.auth_method]
+
 
 def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
     reset_rate_limiter()
@@ -92,6 +209,7 @@ def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.Monke
         "/api/overview",
         "/api/spatial",
         "/api/research/cube",
+        "/api/experiments",
         "/api/eda",
         "/api/archetypes",
         "/api/forensics-xai",
@@ -105,7 +223,7 @@ def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.Monke
         assert client.get(ep).status_code == 401, f"Missing-key expected 401 on {ep}"
         assert client.get(ep, headers={"X-NEXUS-API-Key": "wrong-key"}).status_code == 401, f"Bad-key expected 401 on {ep}"
 
-    for post_ep in ("/api/simulate-threshold", "/api/score"):
+    for post_ep in ("/api/simulate-threshold", "/api/score", "/api/counterfactual"):
         assert client.post(post_ep, json={}).status_code == 401, f"Missing-key expected 401 on {post_ep}"
         assert client.post(post_ep, json={}, headers={"X-NEXUS-API-Key": "wrong"}).status_code == 401
 
@@ -227,11 +345,18 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
     assert r_health.status_code == 200
     assert r_health.json()["raw_data_exposed"] is False
     assert r_health.json()["duckdb_ready"] is True
+    assert r_health.json()["duckdb_unified"] is True
+
+    # Ensure backend/db.py no longer uses monolithic deep_excavation.json or SQLite fallback
+    db_src = (ROOT_DIR / "backend" / "db.py").read_text(encoding="utf-8")
+    assert "deep_excavation.json" not in db_src
+    assert "sqlite3" not in db_src
 
     for ep in (
         "/api/overview",
         "/api/spatial",
         "/api/research/cube",
+        "/api/experiments",
         "/api/eda",
         "/api/archetypes",
         "/api/forensics-xai",
@@ -241,6 +366,15 @@ def test_api_analytics_endpoints_clean_and_aggregate_only(client: TestClient) ->
         resp = client.get(ep)
         assert resp.status_code == 200, f"Failed {ep}: {resp.text}"
         assert resp.json()
+
+    # Experiment Autopsy Ledger DuckDB endpoint check
+    r_exp = client.get("/api/experiments", params={"eval_scope": "5fold_oof", "decision": "Rejected"})
+    assert r_exp.status_code == 200
+    exp_json = r_exp.json()
+    assert exp_json["total_experiments"] >= 60
+    assert exp_json["filtered_count"] >= 5
+    assert all(r["eval_scope"] == "5fold_oof" and r["decision"] == "Rejected" for r in exp_json["experiments"])
+    assert len(exp_json["error_subgroups"]) == 20
 
     # Spatial 3D verification
     sp = client.get("/api/spatial").json()
@@ -385,3 +519,77 @@ def test_surrogate_bspline_reconstruction_matches_sklearn() -> None:
     )
     assert float(np.max(np.abs(expected - reconstructed))) < 1e-10
     assert engine.boosters[0].num_trees() > 100
+
+
+@pytest.mark.requires_workbench_artifacts
+def test_counterfactual_recourse_live_surrogate(client: TestClient) -> None:
+    """Verify real SurrogateEngine counterfactual recourse search, immutable constraints, and verified re-scoring."""
+    high_tx = {
+        "amount_usd": 265.0,
+        "hours_since_last_txn": 1.8,
+        "txn_count_last_24h": 6,
+        "distance_from_home_km": 28.5,
+        "card_age_months": 46,
+        "customer_age": 68,
+        "account_balance_usd": 1120.0,
+        "cvv_retry_count": 2,
+        "velocity_score": 34.0,
+        "time_of_day_hour": 14,
+        "day_of_week": 3,
+        "merchant_risk_score": 68.5,
+        "prior_disputes": 1,
+        "merchant_category": "Gift Cards",
+        "card_type": "Visa",
+        "auth_method": "No Authentication",
+        "channel": "Online",
+        "device_type": "Android Phone",
+        "is_foreign_transaction": True,
+        "is_new_merchant": True,
+        "used_vpn": True,
+        "ip_country_mismatch": True,
+        "billing_shipping_mismatch": False,
+        "is_ai_generated_scam_attempt": False,
+    }
+    resp = client.post(
+        "/api/counterfactual",
+        json={"transaction": high_tx, "target_probability": 0.26817, "max_changes": 4},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["is_surrogate_simulation"] is True
+    assert data["baseline"]["blended_probability"] > 0.50
+    assert data["achieved"] is True
+    assert len(data["candidates"]) >= 1
+
+    top = data["candidates"][0]
+    assert top["resulting_probability"] < 0.26817
+    assert top["remediated_transaction"]["customer_age"] == 68
+    assert top["remediated_transaction"]["card_age_months"] == 46
+    assert top["remediated_transaction"]["prior_disputes"] == 1
+    assert AUTH_SECURITY_RANK[top["remediated_transaction"]["auth_method"]] >= AUTH_SECURITY_RANK["No Authentication"]
+
+    # Confirm final probability matches independent /api/score evaluation verbatim
+    verify_score = client.post("/api/score", json=top["remediated_transaction"])
+    assert verify_score.status_code == 200
+    assert verify_score.json()["blended_probability"] == pytest.approx(top["resulting_probability"], abs=1e-6)
+
+    # Low-risk Safe Harbor profile returns already_below_threshold=True cleanly
+    safe_tx = {
+        **high_tx,
+        "amount_usd": 34.5,
+        "velocity_score": 0.0,
+        "cvv_retry_count": 0,
+        "merchant_risk_score": 11.4,
+        "merchant_category": "Groceries",
+        "auth_method": "Biometric",
+        "channel": "POS",
+        "device_type": "POS Terminal",
+        "is_foreign_transaction": False,
+        "is_new_merchant": False,
+        "used_vpn": False,
+        "ip_country_mismatch": False,
+    }
+    r_safe = client.post("/api/counterfactual", json={"transaction": safe_tx, "target_probability": 0.26817})
+    assert r_safe.status_code == 200
+    assert r_safe.json()["already_below_threshold"] is True
+    assert r_safe.json()["candidates"] == []

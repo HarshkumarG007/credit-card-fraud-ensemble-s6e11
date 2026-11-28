@@ -59,7 +59,7 @@ def _start_services() -> list[subprocess.Popen[Any]]:
         [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(BACKEND_PORT)],
         cwd=str(ROOT),
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
     )
     _wait_http_ok(f"http://127.0.0.1:{BACKEND_PORT}/api/health")
 
@@ -68,7 +68,7 @@ def _start_services() -> list[subprocess.Popen[Any]]:
         [npm_cmd, "--prefix", "frontend", "run", "preview", "--", "--host", "127.0.0.1", "--port", str(FRONTEND_PORT), "--strictPort"],
         cwd=str(ROOT),
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
     )
     _wait_http_ok(BASE_URL)
     return [backend_proc, frontend_proc]
@@ -173,6 +173,13 @@ def run_desktop_journey(page: Page) -> None:
     md_text = export_resp.text()
     assert "DISC-01" in md_text and "DISC-10" in md_text
 
+    # Env 07 Experiment Autopsy Lab -> filter Rejected & verify aug_orig_20k_append (-0.000220)
+    page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Autopsy Lab")).click()
+    expect(page.get_by_text("Full Normalized Experiment Ledger")).to_be_visible()
+    page.get_by_label("Filter Experiment Decision").select_option("Rejected")
+    expect(page.locator("table tbody tr").filter(has_text="aug_orig_20k_append").first).to_be_visible()
+    expect(page.get_by_text("-0.000220").first).to_be_visible()
+
     # Env 03 Data & DuckDB Lab -> OLAP filter by Gift Cards
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Data & DuckDB Lab")).click()
     expect(page.get_by_text("DuckDB + Parquet Multi-Dimensional Segment OLAP Explorer")).to_be_visible()
@@ -186,8 +193,20 @@ def run_desktop_journey(page: Page) -> None:
     with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200):
         page.get_by_role("button", name=re.compile(r"Inspect in Simulation")).nth(2).click()
 
-    expect(page.get_by_text("[Synthetic Simulation]")).to_be_visible()
+    expect(page.get_by_text("[Synthetic Simulation]").first).to_be_visible()
     expect(page.locator(".js-plotly-plot").first).to_be_visible()
+
+    # Solve Counterfactual Recourse on Cross-Border Attack preset before Safe Harbor test
+    with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200):
+        page.get_by_role("button", name="Cross-Border Attack").click()
+    solve_btn = page.get_by_role("button", name="Solve Minimal Recourse")
+    solve_btn.scroll_into_view_if_needed()
+    with page.expect_response(lambda r: "/api/counterfactual" in r.url and r.status == 200) as cf_info:
+        solve_btn.click()
+    cf_json = cf_info.value.json()
+    assert cf_json["is_surrogate_simulation"] is True
+    assert cf_json["achieved"] is True and len(cf_json["candidates"]) >= 1
+    expect(page.get_by_text("Path #1").first).to_be_visible()
 
     # Click Safe Harbor preset -> confirm low risk probability (< 5%) both in API payload and rendered DOM
     prob_loc = page.locator("text=Blended Prob").locator("..").locator(".mono-num")

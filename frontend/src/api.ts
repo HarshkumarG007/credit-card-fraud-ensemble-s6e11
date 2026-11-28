@@ -1,7 +1,10 @@
 import type {
   ArchetypesResponse,
+  CounterfactualRecourseRequest,
+  CounterfactualRecourseResponse,
   DiscoveriesResponse,
   EdaResponse,
+  ExperimentsAutopsyResponse,
   ForensicsXaiResponse,
   HealthResponse,
   OlapCubeResponse,
@@ -70,6 +73,26 @@ export const api = {
     }),
   scoreTransaction: (payload: TransactionSimulationInput) =>
     requestJson<TransactionScoreResponse>("/api/score", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  experiments: (params?: {
+    eval_scope?: string;
+    decision?: string;
+    track_stage?: string;
+    search?: string;
+  }) => {
+    const q = new URLSearchParams();
+    if (params?.eval_scope) q.set("eval_scope", params.eval_scope);
+    if (params?.decision) q.set("decision", params.decision);
+    if (params?.track_stage) q.set("track_stage", params.track_stage);
+    if (params?.search) q.set("search", params.search);
+    const qs = q.toString();
+    return requestJson<ExperimentsAutopsyResponse>(`/api/experiments${qs ? `?${qs}` : ""}`);
+  },
+  counterfactual: (payload: CounterfactualRecourseRequest) =>
+    requestJson<CounterfactualRecourseResponse>("/api/counterfactual", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

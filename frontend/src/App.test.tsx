@@ -21,6 +21,7 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       privacy_mode: "aggregate_only",
       raw_data_exposed: false,
       duckdb_ready: true,
+      duckdb_unified: true,
       surrogate_ready: true,
     });
     vi.spyOn(api, "overview").mockResolvedValue({
@@ -258,6 +259,131 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       surrogate_oof_auc: 0.948053,
       slot1_benchmark_oof_auc: 0.949422,
     });
+    vi.spyOn(api, "experiments").mockResolvedValue({
+      engine: "DuckDB Read-Only OLAP over Parquet (experiments_autopsy)",
+      total_experiments: 64,
+      filtered_count: 1,
+      scope_counts: { "5fold_oof": 28, fold0_probe: 31, cross_domain_transfer: 5 },
+      decision_counts: { Adopted: 6, Rejected: 35, "Failed alternative": 2, Superseded: 16, Baseline: 5 },
+      track_stages: ["Original-vs-Synthetic DGP Audit", "FE Group Ablation"],
+      source_files: ["orig_oracle_ablation.json", "fe_ablation_results.json"],
+      residual_summary: { overall_mean_ll: 0.0449, pos_mean_ll: 1.9533, neg_mean_ll: 0.0125, pos_loss_share_pct: 72.58 },
+      experiments: [
+        {
+          experiment_id: "EXP-23",
+          source_file: "orig_oracle_ablation.json",
+          track_stage: "Original-vs-Synthetic DGP Audit",
+          experiment_name: "aug_orig_20k_append",
+          hypothesis: "Appending 20k external original rows helps CV.",
+          change_summary: "+20,000 original rows inside folds",
+          eval_scope: "5fold_oof",
+          baseline_ref: "raw_L4_b1024_cs045",
+          baseline_auc: 0.948062,
+          candidate_auc: 0.947842,
+          metric_delta: -0.00022,
+          candidate_logloss: 0.04516,
+          n_cols: 24,
+          runtime_sec: 407.3,
+          linked_test_id: "ST-08",
+          linked_discovery_id: "DISC-03",
+          decision: "Rejected",
+          decision_cause: "Copula Frobenius divergence degraded 5-fold OOF.",
+          top_signals: {},
+        },
+      ],
+      error_subgroups: [
+        {
+          rank: 1,
+          feature: "cvv_retry_count",
+          bucket: "2",
+          n: 1905,
+          fraud_rate: 0.4173,
+          mean_pred: 0.4109,
+          mean_ll: 0.3121,
+          loss_sum: 594.58,
+          loss_ratio_vs_global: 6.94,
+          loss_share_pct: 1.89,
+        },
+      ],
+    });
+    vi.spyOn(api, "counterfactual").mockResolvedValue({
+      is_surrogate_simulation: true,
+      simulation_notice: "[Synthetic Simulation] Policy-constrained counterfactual recourse.",
+      security_policy_enforced: "Monotonic step-up auth only.",
+      immutable_features: ["card_age_months", "customer_age", "is_ai_generated_scam_attempt", "prior_disputes"],
+      target_probability: 0.26817,
+      already_below_threshold: false,
+      achieved: true,
+      baseline: {
+        is_surrogate_simulation: true,
+        simulation_notice: "Simulation notice",
+        risk_tier: "Critical (Top 1% Alert Tier)",
+        blended_probability: 0.9996,
+        lgb_surrogate_prob: 0.9995,
+        spline_gam_prob: 0.9998,
+        base_logit: -6.3557,
+        predicted_logit: 7.97,
+        active_risk_flags: 4,
+        top_contributors: [],
+        surrogate_oof_auc: 0.948053,
+        slot1_benchmark_oof_auc: 0.949422,
+      },
+      candidates: [
+        {
+          rank: 1,
+          n_changes: 2,
+          normalized_cost: 0.46,
+          resulting_probability: 0.142,
+          probability_drop: 0.8576,
+          resulting_tier: "Elevated (Top 5% Watch Tier)",
+          crosses_target: true,
+          changes: [
+            {
+              feature: "auth_method",
+              from_value: "No Authentication",
+              to_value: "Biometric",
+              step_blended_probability: 0.41,
+              policy_category: "Verification Step-Up",
+              action_rationale: "Require strong device biometric verification",
+            },
+            {
+              feature: "used_vpn",
+              from_value: "True",
+              to_value: "False",
+              step_blended_probability: 0.142,
+              policy_category: "Network Verification",
+              action_rationale: "Require non-anonymized network session",
+            },
+          ],
+          remediated_transaction: {
+            amount_usd: 265,
+            hours_since_last_txn: 1.8,
+            txn_count_last_24h: 6,
+            distance_from_home_km: 28.5,
+            card_age_months: 46,
+            customer_age: 68,
+            account_balance_usd: 1120,
+            cvv_retry_count: 2,
+            velocity_score: 34,
+            time_of_day_hour: 14,
+            day_of_week: 3,
+            merchant_risk_score: 68.5,
+            prior_disputes: 1,
+            merchant_category: "Gift Cards",
+            card_type: "Visa",
+            auth_method: "Biometric",
+            channel: "Online",
+            device_type: "Android Phone",
+            is_foreign_transaction: true,
+            is_new_merchant: true,
+            used_vpn: false,
+            ip_country_mismatch: true,
+            billing_shipping_mismatch: false,
+            is_ai_generated_scam_attempt: false,
+          },
+        },
+      ],
+    });
   });
 
   it("renders NEXUS Cinematic Entry, toggles light/motion, opens Discovery investigation & switches environments", async () => {
@@ -288,6 +414,12 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       expect(screen.getByText(/Back to Discovery Engine/i)).toBeTruthy();
     });
 
+    // Navigate Experiment Autopsy Lab (Env 07)
+    fireEvent.click(nav.getByRole("button", { name: /07.*Autopsy Lab/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText(/aug_orig_20k_append/i).length).toBeGreaterThan(0);
+    });
+
     // Navigate remaining environments
     fireEvent.click(nav.getByRole("button", { name: /03.*Data & DuckDB Lab/i }));
     await waitFor(() => {
@@ -302,6 +434,13 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     fireEvent.click(nav.getByRole("button", { name: /06.*Live Simulation/i }));
     await waitFor(() => {
       expect(screen.getAllByText(/\[Synthetic Simulation\]/).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Constrained Counterfactual Recourse Solver/i)).toBeTruthy();
+    });
+
+    // Solve constrained counterfactual recourse in Sandbox
+    fireEvent.click(screen.getByRole("button", { name: /Solve Minimal Recourse/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Path #1 \(2 edits\)/i)).toBeTruthy();
     });
   });
 });

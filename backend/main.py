@@ -1,4 +1,4 @@
-"""FastAPI application for NEXUS // Fraud Intelligence Research Command Center."""
+"""FastAPI application for NEXUS // Fraud Intelligence Research Command Center (v2.1)."""
 
 from __future__ import annotations
 
@@ -18,27 +18,35 @@ from fastapi.responses import JSONResponse
 from backend.db import (
     DUCKDB_PATH,
     build_discovery_export,
-    load_deep_excavation_json,
-    load_discovery_registry_json,
-    load_statistical_tests_json,
     query_archetypes,
     query_discoveries,
     query_discovery_by_id,
+    query_discovery_counts,
     query_ensembles,
+    query_experiments_autopsy,
+    query_fdr_meta,
     query_models,
     query_olap_cube,
     query_operating_points,
     query_overview_kpis,
     query_spatial_ecosystem,
     query_statistical_tests,
+    query_total_runtime_sec,
+    query_track12_summary,
+    query_track_group,
 )
+from backend.recourse_solver import solve_counterfactual_recourse
 from backend.schemas import (
+    CounterfactualRecourseRequest,
+    CounterfactualRecourseResponse,
+    ExperimentsAutopsyResponse,
     ThresholdSimulationRequest,
     ThresholdSimulationResponse,
     TransactionScoreResponse,
     TransactionSimulationInput,
 )
 from backend.surrogate_scorer import get_surrogate_engine
+
 
 class SlidingWindowRateLimiter:
     """Bounded, thread-safe in-memory per-IP 60-second sliding-window request limiter with deterministic LRU eviction."""
@@ -62,7 +70,6 @@ class SlidingWindowRateLimiter:
         now = time.monotonic()
         cutoff = now - 60.0
         with self._lock:
-            # Deterministically prune expired dormant buckets from head (oldest activity first)
             while self._buckets:
                 _, oldest_q = next(iter(self._buckets.items()))
                 if not oldest_q or oldest_q[-1] < cutoff:
@@ -96,7 +103,7 @@ _RATE_LIMITER = SlidingWindowRateLimiter()
 
 
 def reset_rate_limiter() -> None:
-    """Clear in-memory rate-limit counters (used cleanly between isolated tests)."""
+    """Clear in-memory rate-limit counters cleanly between isolated tests."""
     _RATE_LIMITER.reset()
 
 
@@ -163,10 +170,10 @@ def _extract_client_ip(request: Request) -> str:
 
 app = FastAPI(
     title="NEXUS // Fraud Intelligence Research Platform API",
-    version="2.0.0",
+    version="2.1.0",
     description=(
-        "Aggregate-only applied ML research API backed by DuckDB/Parquet OLAP cubes, "
-        "SQLite metadata, Export API, and an isolated pickle-free surrogate simulator."
+        "Unified read-only DuckDB/Parquet OLAP analytical API, Experiment Autopsy Lab, "
+        "Export API, and pickle-free Surrogate & Constrained Counterfactual Recourse Engine."
     ),
 )
 
@@ -215,23 +222,25 @@ async def nexus_security_middleware(request: Request, call_next: Any) -> Respons
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if (
         expected_key and request.url.path.startswith("/api/") and request.url.path.rstrip("/") != "/api/health"
-    ) or request.url.path.startswith("/api/score") or request.url.path.startswith("/api/simulate-threshold"):
+    ) or request.url.path.startswith("/api/score") or request.url.path.startswith("/api/counterfactual") or request.url.path.startswith("/api/simulate-threshold"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
-    """Return service health, DuckDB/Parquet OLAP readiness, auth status, and privacy guardrails."""
+    """Return service health, unified DuckDB/Parquet OLAP readiness, auth status, and privacy guardrails."""
     auth_enabled = bool(os.environ.get("NEXUS_API_KEY", "").strip())
     rate_limit = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
     max_clients = int(os.environ.get("NEXUS_RATE_LIMIT_MAX_CLIENTS", "10000"))
     return {
         "status": "ok",
+        "version": "2.1.0",
         "platform": "NEXUS // FRAUD INTELLIGENCE",
         "privacy_mode": "aggregate_and_synthetic_simulation_only",
         "raw_data_exposed": False,
         "duckdb_ready": DUCKDB_PATH.exists(),
+        "duckdb_unified": DUCKDB_PATH.exists(),
         "surrogate_ready": True,
         "auth_enabled": auth_enabled,
         "rate_limit_per_min": rate_limit,
@@ -243,32 +252,19 @@ def health() -> Dict[str, Any]:
 @app.get("/api/overview")
 def overview() -> Dict[str, Any]:
     """Executive KPIs, 45-model library with 3D MDS coords, ensemble strategies, and epistemic counts."""
-    exc = load_deep_excavation_json()
-    kpis = query_overview_kpis()
-    models = query_models()
-    ensembles = query_ensembles()
-    reg = load_discovery_registry_json()
     return {
-        "kpis": kpis,
-        "models": models,
-        "ensembles": ensembles,
-        "discovery_counts": {
-            "total": reg["total_records"],
-            "confirmed": reg["confirmed_count"],
-            "rejected_or_nuanced": reg["rejected_or_nuanced_count"],
-            "epistemic": reg.get("epistemic_counts", {}),
-        },
-        "total_runtime_sec": exc.get("total_runtime_sec"),
+        "kpis": query_overview_kpis(),
+        "models": query_models(),
+        "ensembles": query_ensembles(),
+        "discovery_counts": query_discovery_counts(),
+        "total_runtime_sec": query_total_runtime_sec(),
     }
 
 
 @app.get("/api/spatial")
 def spatial_ecosystem() -> Dict[str, Any]:
     """Return pre-computed 3D coordinates for Model Diversity MDS, Feature Copula Network & Archetype Terrain."""
-    if DUCKDB_PATH.exists():
-        return query_spatial_ecosystem()
-    exc = load_deep_excavation_json()
-    return exc.get("nexus_spatial", {})
+    return query_spatial_ecosystem()
 
 
 @app.get("/api/research/cube")
@@ -289,39 +285,44 @@ def research_olap_cube(
     )
 
 
+@app.get("/api/experiments", response_model=ExperimentsAutopsyResponse)
+def experiments_autopsy(
+    eval_scope: Optional[Literal["5fold_oof", "fold0_probe", "cross_domain_transfer"]] = Query(default=None),
+    decision: Optional[Literal["Adopted", "Rejected", "Failed alternative", "Superseded", "Baseline"]] = Query(default=None),
+    track_stage: Optional[str] = Query(default=None, max_length=80),
+    search: Optional[str] = Query(default=None, max_length=80),
+    limit: int = Query(default=100, ge=1, le=200),
+) -> Dict[str, Any]:
+    """Query unified DuckDB/Parquet Experiment Autopsy Ledger (Hypothesis -> Delta -> Evidence -> Decision)."""
+    return query_experiments_autopsy(
+        eval_scope=eval_scope,
+        decision=decision,
+        track_stage=track_stage,
+        search=search,
+        limit=limit,
+    )
+
+
 @app.get("/api/eda")
 def eda_and_distributions() -> Dict[str, Any]:
-    """Tracks 1–4 & 6: Forensics, Distributions, Orig-vs-Synth Drift, Dependence Graph, Haldane GLMs."""
-    exc = load_deep_excavation_json()
-    return {
-        "track1_dataset_forensics": exc["track1_dataset_forensics"],
-        "track2_distribution_science": exc["track2_distribution_science"],
-        "track3_orig_vs_synth": exc["track3_orig_vs_synth"],
-        "track4_feature_relationships": exc["track4_feature_relationships"],
-        "track6_feature_interactions": exc["track6_feature_interactions"],
-    }
+    """Tracks 1–4 & 6 queried via DuckDB over unified Parquet track slices."""
+    return query_track_group("eda")
 
 
 @app.get("/api/archetypes")
 def archetypes() -> Dict[str, Any]:
     """Track 5: Unsupervised archetypes, HDBSCAN/GMM/IsoForest stats, binned t-SNE grid & 3D centers."""
-    exc = load_deep_excavation_json()
+    tracks = query_track_group("archetypes")
     return {
         "archetypes_table": query_archetypes(),
-        "track5_fraud_archetypes": exc["track5_fraud_archetypes"],
+        "track5_fraud_archetypes": tracks["track5_fraud_archetypes"],
     }
 
 
 @app.get("/api/forensics-xai")
 def forensics_and_xai() -> Dict[str, Any]:
-    """Tracks 7, 8, 9, 11: Error forensics, collision ceiling, TreeSHAP/ALE, disagreement, calibration."""
-    exc = load_deep_excavation_json()
-    return {
-        "track7_error_forensics": exc["track7_error_forensics"],
-        "track8_xai": exc["track8_xai"],
-        "track9_model_disagreement": exc["track9_model_disagreement"],
-        "track11_calibration_science": exc["track11_calibration_science"],
-    }
+    """Tracks 7, 8, 9, 11 queried via DuckDB over unified Parquet track slices."""
+    return query_track_group("forensics_xai")
 
 
 @app.get("/api/discoveries")
@@ -334,7 +335,7 @@ def discoveries(
     return {
         "discoveries": query_discoveries(track_filter=track, status_filter=status, epistemic_filter=epistemic),
         "statistical_tests": query_statistical_tests(),
-        "fdr_meta": load_statistical_tests_json(),
+        "fdr_meta": query_fdr_meta(),
     }
 
 
@@ -377,14 +378,9 @@ def export_research_report(
 @app.get("/api/thresholds")
 def thresholds() -> Dict[str, Any]:
     """Track 12: Operational precision-recall and dollar-capture curve across alert capacities."""
-    exc = load_deep_excavation_json()
     return {
         "operating_points": query_operating_points(),
-        "summary": {
-            "total_fraud_dollars": exc["track12_operational_intelligence"]["total_fraud_dollars"],
-            "mean_fraud_ticket": exc["track12_operational_intelligence"]["mean_fraud_ticket"],
-            "mean_legit_ticket": exc["track12_operational_intelligence"]["mean_legit_ticket"],
-        },
+        "summary": query_track12_summary(),
     }
 
 
@@ -447,3 +443,10 @@ def score_transaction(payload: TransactionSimulationInput) -> TransactionScoreRe
     """Score a single synthetic transaction via isolated LightGBM + Spline-GAM surrogate & return TreeSHAP."""
     engine = get_surrogate_engine()
     return engine.score(payload)
+
+
+@app.post("/api/counterfactual", response_model=CounterfactualRecourseResponse)
+def counterfactual_recourse(req: CounterfactualRecourseRequest) -> CounterfactualRecourseResponse:
+    """Compute minimal policy-constrained counterfactual recourse paths re-scored via SurrogateEngine."""
+    engine = get_surrogate_engine()
+    return solve_counterfactual_recourse(engine, req)

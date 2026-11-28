@@ -1,79 +1,91 @@
-"""Read-only DuckDB + Parquet OLAP & SQLite analytical query layer (zero raw competition CSV reads)."""
+"""Unified read-only DuckDB + Parquet analytical query layer (zero raw competition CSV reads, zero monolithic JSON caching)."""
 
 from __future__ import annotations
 
 import csv
 import io
 import json
-import sqlite3
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import duckdb
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-REP_DIR = ROOT_DIR / "reports"
 PARQUET_DIR = ROOT_DIR / "artifacts" / "parquet"
-DB_PATH = Path(__file__).resolve().parent / "data" / "workbench.db"
 DUCKDB_PATH = Path(__file__).resolve().parent / "data" / "workbench.duckdb"
-
-
-def _get_conn() -> sqlite3.Connection:
-    if not DB_PATH.exists():
-        raise FileNotFoundError(f"Missing SQLite workbench DB at {DB_PATH}. Run src/deep_excavation.py first.")
-    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
-    return conn
 
 
 def _get_duckdb() -> duckdb.DuckDBPyConnection:
     if not DUCKDB_PATH.exists():
-        raise FileNotFoundError(f"Missing DuckDB OLAP store at {DUCKDB_PATH}. Run src/research/nexus_olap.py first.")
+        raise FileNotFoundError(
+            f"Missing DuckDB OLAP store at {DUCKDB_PATH}. Run python src/research/build_nexus_v21_olap.py first."
+        )
     return duckdb.connect(str(DUCKDB_PATH), read_only=True)
 
 
-@lru_cache(maxsize=1)
-def load_deep_excavation_json() -> Dict[str, Any]:
-    return json.loads((REP_DIR / "deep_excavation.json").read_text(encoding="utf-8"))
+def _query_dicts(sql: str, params: Optional[List[Any]] = None) -> List[Dict[str, Any]]:
+    with _get_duckdb() as dcon:
+        cur = dcon.execute(sql, params or [])
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
-@lru_cache(maxsize=1)
-def load_statistical_tests_json() -> Dict[str, Any]:
-    return json.loads((REP_DIR / "statistical_tests.json").read_text(encoding="utf-8"))
-
-
-@lru_cache(maxsize=1)
-def load_discovery_registry_json() -> Dict[str, Any]:
-    return json.loads((REP_DIR / "discovery_registry.json").read_text(encoding="utf-8"))
+def _query_scalar(scope: str, key: str) -> Any:
+    rows = _query_dicts(
+        "SELECT value_json FROM analytical_scalars WHERE scope = ? AND key = ? LIMIT 1",
+        [scope, key],
+    )
+    return json.loads(rows[0]["value_json"]) if rows else {}
 
 
 def query_models() -> List[Dict[str, Any]]:
-    if DUCKDB_PATH.exists():
-        with _get_duckdb() as dcon:
-            cur = dcon.execute(
-                "SELECT model, family, oof_auc, oof_logloss, slot1_weight, in_slot1, coord_x, coord_y, coord_z "
-                "FROM models_registry ORDER BY oof_auc DESC"
-            )
-            cols = [c[0] for c in cur.description]
-            return [dict(zip(cols, row)) for row in cur.fetchall()]
-    with _get_conn() as conn:
-        rows = conn.execute("SELECT model, family, oof_auc, oof_logloss FROM models ORDER BY oof_auc DESC").fetchall()
-        return [dict(r) for r in rows]
+    return _query_dicts(
+        "SELECT model, family, oof_auc, oof_logloss, slot1_weight, in_slot1, coord_x, coord_y, coord_z "
+        "FROM models_registry ORDER BY oof_auc DESC"
+    )
 
 
 def query_ensembles() -> List[Dict[str, Any]]:
-    with _get_conn() as conn:
-        rows = conn.execute(
-            "SELECT strategy, nested_oof_auc, nested_logloss, delta_vs_best_single, weights_json "
-            "FROM ensembles ORDER BY nested_oof_auc DESC"
-        ).fetchall()
-        out = []
-        for r in rows:
-            d = dict(r)
-            d["weights"] = json.loads(d.pop("weights_json"))
-            out.append(d)
-        return out
+    rows = _query_dicts(
+        "SELECT strategy, nested_oof_auc, nested_logloss, delta_vs_best_single, weights_json "
+        "FROM ensembles_registry ORDER BY nested_oof_auc DESC"
+    )
+    for d in rows:
+        d["weights"] = json.loads(d.pop("weights_json"))
+    return rows
+
+
+def query_overview_kpis() -> Dict[str, Any]:
+    data = _query_scalar("overview", "overview_kpis")
+    return data if isinstance(data, dict) else {}
+
+
+def query_total_runtime_sec() -> Optional[float]:
+    val = _query_scalar("overview", "total_runtime_sec")
+    return float(val) if isinstance(val, (int, float)) else None
+
+
+def query_discovery_counts() -> Dict[str, Any]:
+    data = _query_scalar("overview", "discovery_counts")
+    return data if isinstance(data, dict) else {}
+
+
+def query_fdr_meta() -> Dict[str, Any]:
+    data = _query_scalar("discoveries", "fdr_meta")
+    return data if isinstance(data, dict) else {"n_hypotheses_tested": 15, "fdr_method": "Benjamini-Hochberg"}
+
+
+def query_track12_summary() -> Dict[str, Any]:
+    data = _query_scalar("thresholds", "track12_summary")
+    return data if isinstance(data, dict) else {}
+
+
+def query_track_group(endpoint_group: str) -> Dict[str, Any]:
+    rows = _query_dicts(
+        "SELECT track_key, payload_json FROM track_sections WHERE endpoint_group = ?",
+        [endpoint_group],
+    )
+    return {str(r["track_key"]): json.loads(r["payload_json"]) for r in rows}
 
 
 def query_discoveries(
@@ -81,85 +93,48 @@ def query_discoveries(
     status_filter: Optional[str] = None,
     epistemic_filter: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    with _get_conn() as conn:
-        sql = "SELECT * FROM discoveries WHERE 1=1"
-        params: list[Any] = []
-        if track_filter:
-            sql += " AND LOWER(track) LIKE ?"
-            params.append(f"%{track_filter.lower()}%")
-        if status_filter:
-            sql += " AND (LOWER(validation_result) LIKE ? OR LOWER(epistemic_status) LIKE ?)"
-            params.extend([f"%{status_filter.lower()}%", f"%{status_filter.lower()}%"])
-        if epistemic_filter:
-            sql += " AND LOWER(epistemic_status) = ?"
-            params.append(epistemic_filter.lower())
-        rows = conn.execute(sql, params).fetchall()
-        return [dict(r) for r in rows]
+    sql = "SELECT * FROM discoveries WHERE 1=1"
+    params: List[Any] = []
+    if track_filter:
+        sql += " AND LOWER(track) LIKE ?"
+        params.append(f"%{track_filter.lower()}%")
+    if status_filter:
+        sql += " AND (LOWER(validation_result) LIKE ? OR LOWER(epistemic_status) LIKE ?)"
+        params.extend([f"%{status_filter.lower()}%", f"%{status_filter.lower()}%"])
+    if epistemic_filter:
+        sql += " AND LOWER(epistemic_status) = ?"
+        params.append(epistemic_filter.lower())
+    return _query_dicts(sql, params)
 
 
 def query_discovery_by_id(discovery_id: str) -> Optional[Dict[str, Any]]:
-    with _get_conn() as conn:
-        row = conn.execute("SELECT * FROM discoveries WHERE UPPER(id) = ?", (discovery_id.upper(),)).fetchone()
-        return dict(row) if row else None
+    rows = _query_dicts("SELECT * FROM discoveries WHERE UPPER(id) = ? LIMIT 1", [discovery_id.upper()])
+    return rows[0] if rows else None
 
 
 def query_statistical_tests() -> List[Dict[str, Any]]:
-    with _get_conn() as conn:
-        rows = conn.execute("SELECT * FROM statistical_tests ORDER BY id").fetchall()
-        return [dict(r) for r in rows]
+    return _query_dicts("SELECT * FROM statistical_tests ORDER BY id")
 
 
 def query_archetypes() -> List[Dict[str, Any]]:
-    with _get_conn() as conn:
-        rows = conn.execute("SELECT * FROM fraud_archetypes ORDER BY cluster_id").fetchall()
-        out = []
-        for r in rows:
-            d = dict(r)
-            d["means"] = json.loads(d.pop("means_json"))
-            d["synthetic_centroid"] = json.loads(d.pop("synthetic_centroid_json"))
-            out.append(d)
-        return out
+    rows = _query_dicts("SELECT * FROM fraud_archetypes ORDER BY cluster_id")
+    for d in rows:
+        d["means"] = json.loads(d.pop("means_json"))
+        d["synthetic_centroid"] = json.loads(d.pop("synthetic_centroid_json"))
+    return rows
 
 
 def query_operating_points() -> List[Dict[str, Any]]:
-    with _get_conn() as conn:
-        rows = conn.execute("SELECT * FROM operating_points ORDER BY alert_rate_pct ASC").fetchall()
-        return [dict(r) for r in rows]
-
-
-def query_overview_kpis() -> Dict[str, Any]:
-    with _get_conn() as conn:
-        row = conn.execute("SELECT value_json FROM metadata WHERE key = ?", ("overview_kpis",)).fetchone()
-        return json.loads(row["value_json"]) if row else {}
+    return _query_dicts("SELECT * FROM operating_points ORDER BY alert_rate_pct ASC")
 
 
 def query_spatial_ecosystem() -> Dict[str, Any]:
     """Return computed 3D coordinates for Model Diversity MDS, Feature Copula Graph & Archetype Landscape."""
-    with _get_duckdb() as dcon:
-        m_cur = dcon.execute(
-            "SELECT model, family, oof_auc, oof_logloss, slot1_weight, in_slot1, coord_x, coord_y, coord_z "
-            "FROM models_registry ORDER BY oof_auc DESC"
-        )
-        m_cols = [c[0] for c in m_cur.description]
-        models_3d = [dict(zip(m_cols, r)) for r in m_cur.fetchall()]
-
-        f_cur = dcon.execute("SELECT * FROM feature_copula_3d ORDER BY mi_bits DESC")
-        f_cols = [c[0] for c in f_cur.description]
-        feature_nodes = [dict(zip(f_cols, r)) for r in f_cur.fetchall()]
-
-        e_cur = dcon.execute("SELECT * FROM copula_edges ORDER BY strength DESC")
-        e_cols = [c[0] for c in e_cur.description]
-        feature_edges = [dict(zip(e_cols, r)) for r in e_cur.fetchall()]
-
-        a_cur = dcon.execute("SELECT * FROM archetype_manifold_3d")
-        a_cols = [c[0] for c in a_cur.description]
-        archetype_3d = [dict(zip(a_cols, r)) for r in a_cur.fetchall()]
-
     return {
-        "models_3d": models_3d,
-        "feature_nodes_3d": feature_nodes,
-        "feature_edges_3d": feature_edges,
-        "archetype_manifold_3d": archetype_3d,
+        "models_3d": query_models(),
+        "feature_nodes_3d": _query_dicts("SELECT * FROM feature_copula_3d ORDER BY mi_bits DESC"),
+        "feature_edges_3d": _query_dicts("SELECT * FROM copula_edges ORDER BY strength DESC"),
+        "archetype_manifold_3d": _query_dicts("SELECT * FROM archetype_manifold_3d"),
     }
 
 
@@ -172,7 +147,7 @@ def query_olap_cube(
 ) -> Dict[str, Any]:
     """Run parameterized DuckDB OLAP aggregation over pre-computed Parquet cubes (zero raw rows)."""
     where_clauses = ["1=1"]
-    params: list[Any] = []
+    params: List[Any] = []
     if merchant_category:
         where_clauses.append("merchant_category = ?")
         params.append(merchant_category)
@@ -242,8 +217,102 @@ def query_olap_cube(
     }
 
 
+def query_experiments_autopsy(
+    eval_scope: Optional[str] = None,
+    decision: Optional[str] = None,
+    track_stage: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 100,
+) -> Dict[str, Any]:
+    """Query unified DuckDB/Parquet Experiment Autopsy Ledger with full scope/decision separation."""
+    with _get_duckdb() as dcon:
+        total_experiments = int(dcon.execute("SELECT COUNT(*) FROM experiments_autopsy").fetchone()[0])
+        scope_counts = {
+            str(r[0]): int(r[1])
+            for r in dcon.execute(
+                "SELECT eval_scope, COUNT(*) FROM experiments_autopsy GROUP BY eval_scope ORDER BY eval_scope"
+            ).fetchall()
+        }
+        decision_counts = {
+            str(r[0]): int(r[1])
+            for r in dcon.execute(
+                "SELECT decision, COUNT(*) FROM experiments_autopsy GROUP BY decision ORDER BY decision"
+            ).fetchall()
+        }
+        track_stages = [
+            str(r[0])
+            for r in dcon.execute("SELECT DISTINCT track_stage FROM experiments_autopsy ORDER BY track_stage").fetchall()
+        ]
+        source_files = [
+            str(r[0])
+            for r in dcon.execute("SELECT DISTINCT source_file FROM experiments_autopsy ORDER BY source_file").fetchall()
+        ]
+
+        where_clauses = ["1=1"]
+        params: List[Any] = []
+        if eval_scope:
+            where_clauses.append("eval_scope = ?")
+            params.append(eval_scope)
+        if decision:
+            where_clauses.append("LOWER(decision) = ?")
+            params.append(decision.lower())
+        if track_stage:
+            where_clauses.append("track_stage = ?")
+            params.append(track_stage)
+        if search:
+            q = f"%{search.strip().lower()}%"
+            where_clauses.append(
+                "(LOWER(experiment_name) LIKE ? OR LOWER(hypothesis) LIKE ? OR LOWER(decision_cause) LIKE ? OR LOWER(source_file) LIKE ?)"
+            )
+            params.extend([q, q, q, q])
+
+        where_sql = " AND ".join(where_clauses)
+        cur = dcon.execute(
+            f"""
+            SELECT
+                experiment_id, source_file, track_stage, experiment_name, hypothesis, change_summary,
+                eval_scope, baseline_ref, baseline_auc, candidate_auc, metric_delta,
+                candidate_logloss, n_cols, runtime_sec, linked_test_id, linked_discovery_id,
+                decision, decision_cause, top_signals_json
+            FROM experiments_autopsy
+            WHERE {where_sql}
+            ORDER BY CAST(REPLACE(experiment_id, 'EXP-', '') AS INTEGER) ASC
+            LIMIT ?
+            """,
+            [*params, int(limit)],
+        )
+        cols = [c[0] for c in cur.description]
+        exp_rows: List[Dict[str, Any]] = []
+        for raw_row in cur.fetchall():
+            item = dict(zip(cols, raw_row))
+            item["top_signals"] = json.loads(item.pop("top_signals_json"))
+            exp_rows.append(item)
+
+        err_cur = dcon.execute("SELECT * FROM error_subgroups_audit ORDER BY rank ASC")
+        e_cols = [c[0] for c in err_cur.description]
+        error_subgroups = [dict(zip(e_cols, r)) for r in err_cur.fetchall()]
+
+        res_row = dcon.execute(
+            "SELECT value_json FROM analytical_scalars WHERE scope = 'experiments' AND key = 'residual_audit_summary' LIMIT 1"
+        ).fetchone()
+        residual_summary = json.loads(res_row[0]) if res_row else {}
+
+    return {
+        "engine": "DuckDB Read-Only OLAP over Parquet (experiments_autopsy)",
+        "total_experiments": total_experiments,
+        "filtered_count": len(exp_rows),
+        "scope_counts": scope_counts,
+        "decision_counts": decision_counts,
+        "track_stages": track_stages,
+        "source_files": source_files,
+        "residual_summary": residual_summary,
+        "experiments": exp_rows,
+        "error_subgroups": error_subgroups,
+    }
+
+
 def build_discovery_export(discovery_ids: Optional[List[str]], fmt: str) -> tuple[str, str]:
-    """Build verified research brief export in Markdown, JSON, or CSV format."""
+    """Build verified research brief export in Markdown, JSON, or CSV format strictly from DuckDB."""
     all_disc = query_discoveries()
     if discovery_ids:
         wanted = {d.strip().upper() for d in discovery_ids if d.strip()}
@@ -281,7 +350,6 @@ def build_discovery_export(discovery_ids: Optional[List[str]], fmt: str) -> tupl
             ])
         return buf.getvalue(), "text/csv"
 
-    # Default: publication-ready Markdown brief
     lines = [
         "# NEXUS // Fraud Intelligence Discovery Brief",
         "",

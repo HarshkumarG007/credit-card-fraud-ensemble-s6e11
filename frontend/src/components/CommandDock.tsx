@@ -6,6 +6,7 @@ import {
   Compass,
   Cpu,
   FlaskConical,
+  GitCompare,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -45,10 +46,11 @@ export const ENV_NAV: Array<{
   { id: "entry", code: "00", label: "Intelligence Core", sub: "3D Signal Core", icon: Sparkles },
   { id: "command", code: "01", label: "Command Center", sub: "Models & Diversity", icon: Activity },
   { id: "discoveries", code: "02", label: "Discovery Engine", sub: "Investigate & Export", icon: FlaskConical },
+  { id: "autopsy", code: "07", label: "Autopsy Lab", sub: "Experiments & Causes", icon: GitCompare },
   { id: "dataset", code: "03", label: "Data & DuckDB Lab", sub: "Shift & 3D Copula", icon: Compass },
   { id: "archetypes", code: "04", label: "Archetype & Failures", sub: "3D Terrain & XAI", icon: BrainCircuit },
   { id: "ensemble", code: "05", label: "Ensemble & ROI", sub: "Calibration & Queue", icon: Cpu },
-  { id: "sandbox", code: "06", label: "Live Simulation", sub: "Surrogate TreeSHAP", icon: SlidersHorizontal },
+  { id: "sandbox", code: "06", label: "Live Simulation", sub: "Surrogate & Recourse", icon: SlidersHorizontal },
 ];
 
 export function CommandDock({
@@ -154,7 +156,7 @@ export function CommandDock({
             <div className="hidden items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 xl:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               <span>
-                {health?.duckdb_ready ? "DuckDB+Parquet" : "SQLite"} · Raw Blocked
+                {health?.duckdb_unified ? "Unified DuckDB" : health?.duckdb_ready ? "DuckDB+Parquet" : "SQLite"} · Raw Blocked
               </span>
             </div>
           </div>

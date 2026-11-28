@@ -2,9 +2,9 @@ name: ML & NEXUS Verification CI
 
 on:
   push:
-    branches: [ main, master, nexus-workbench ]
+    branches: [ main, master, nexus-workbench, nexus-v2.1 ]
   pull_request:
-    branches: [ main, master, nexus-workbench ]
+    branches: [ main, master, nexus-workbench, nexus-v2.1 ]
 
 jobs:
   verify:
@@ -51,7 +51,7 @@ jobs:
 
       - name: Syntax check Workbench & Research modules
         run: |
-          python -m py_compile backend/main.py backend/db.py backend/schemas.py backend/surrogate_scorer.py tests/test_workbench.py
+          python -m py_compile backend/main.py backend/db.py backend/schemas.py backend/surrogate_scorer.py backend/recourse_solver.py src/research/experiment_autopsy.py src/research/build_nexus_v21_olap.py tests/test_workbench.py
 
       - name: Run CI-safe Workbench schema, security & registry tests
         run: |

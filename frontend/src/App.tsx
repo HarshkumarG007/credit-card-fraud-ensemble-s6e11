@@ -9,11 +9,13 @@ import { CommandCenterView } from "./views/CommandCenterView";
 import { DatasetForensicsView } from "./views/DatasetForensicsView";
 import { DiscoveryEngineView } from "./views/DiscoveryEngineView";
 import { EnsembleRoiView } from "./views/EnsembleRoiView";
+import { ExperimentAutopsyView } from "./views/ExperimentAutopsyView";
 import { SimulationSandboxView } from "./views/SimulationSandboxView";
 import type {
   ArchetypesResponse,
   DiscoveriesResponse,
   EdaResponse,
+  ExperimentsAutopsyResponse,
   ForensicsXaiResponse,
   HealthResponse,
   MotionMode,
@@ -30,6 +32,7 @@ interface NexusDataState {
   overview: OverviewResponse;
   spatial: SpatialResponse;
   discoveries: DiscoveriesResponse;
+  experiments: ExperimentsAutopsyResponse;
   eda: EdaResponse;
   archetypes: ArchetypesResponse;
   forensics: ForensicsXaiResponse;
@@ -90,14 +93,15 @@ export function App() {
       api.overview(),
       api.spatial(),
       api.discoveries(),
+      api.experiments(),
       api.eda(),
       api.archetypes(),
       api.forensicsXai(),
       api.thresholds(),
     ])
-      .then(([health, overview, spatial, discoveries, eda, archetypes, forensics, thresholds]) => {
+      .then(([health, overview, spatial, discoveries, experiments, eda, archetypes, forensics, thresholds]) => {
         if (active) {
-          setState({ health, overview, spatial, discoveries, eda, archetypes, forensics, thresholds });
+          setState({ health, overview, spatial, discoveries, experiments, eda, archetypes, forensics, thresholds });
         }
       })
       .catch((err) => {
@@ -223,6 +227,14 @@ export function App() {
                   onToggleBookmark={handleToggleBookmark}
                   focusedId={focusedDiscoveryId}
                   onFocusDiscovery={setFocusedDiscoveryId}
+                />
+              )}
+
+              {activeEnv === "autopsy" && (
+                <ExperimentAutopsyView
+                  data={state.experiments}
+                  theme={theme}
+                  onJumpDiscovery={handleJumpDiscovery}
                 />
               )}
 

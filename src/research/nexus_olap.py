@@ -516,10 +516,14 @@ def run_phase02_nexus_upgrade() -> None:
     imb_diag = json.loads((REP_DIR / "final_imbalanced_diagnostics.json").read_text(encoding="utf-8"))
     build_sqlite_workbench_db(deep, stats_tests, reg_v2, ens_res, imb_diag)
 
+    # Materialize unified v2.1 analytical Parquet cubes + DuckDB tables (experiments, tracks, ensembles, scalars)
+    from research.build_nexus_v21_olap import build_v21_unified_parquet_and_duckdb
+    v21_counts = build_v21_unified_parquet_and_duckdb(REP_DIR, PARQUET_DIR, DUCKDB_PATH)
+
     free_mem(X_raw, slot1_oof)
     print(
-        f"[Phase 02 NEXUS Complete] {len(parquet_tables)} Parquet/DuckDB cubes built in {time.time() - t0:.2f}s | "
-        f"OLAP cells={len(olap_df)} | Discoveries={reg_v2['epistemic_counts']}",
+        f"[Phase 02 / v2.1 NEXUS Complete] {len(v21_counts)} Parquet/DuckDB cubes built in {time.time() - t0:.2f}s | "
+        f"OLAP cells={len(olap_df)} | Experiments={v21_counts.get('experiments_autopsy', 0)} | Discoveries={reg_v2['epistemic_counts']}",
         flush=True,
     )
 

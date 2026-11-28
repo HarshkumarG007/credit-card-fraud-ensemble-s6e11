@@ -108,8 +108,10 @@ class SurrogateEngine:
         z = float(fold_cfg["intercept"]) + float(np.dot(x_full, coef))
         return float(expit(np.clip(z, -20.0, 20.0)))
 
-    def score(self, payload: TransactionSimulationInput) -> TransactionScoreResponse:
-        df_lgb = self._to_lgb_df(payload)
+    def _predict_probs(self, payload: TransactionSimulationInput, df_lgb: pd.DataFrame | None = None) -> tuple[float, float, float, str]:
+        """Compute pure 5-fold LightGBM + Spline-GAM blended probability and tier without TreeSHAP overhead."""
+        if df_lgb is None:
+            df_lgb = self._to_lgb_df(payload)
         lgb_probs = [float(b.predict(df_lgb)[0]) for b in self.boosters]
         gam_probs = [self._eval_gam_fold_prob(payload, f) for f in range(5)]
 
@@ -119,6 +121,25 @@ class SurrogateEngine:
             logit(np.clip(p_gam, 1e-6, 1.0 - 1e-6))
         )
         p_blend = float(expit(z_blend))
+
+        if p_blend >= 0.37622:
+            tier = "Critical (Top 1% Alert Tier)"
+        elif p_blend >= 0.26817:
+            tier = "High (F1-Optimal Review Tier)"
+        elif p_blend >= 0.06137:
+            tier = "Elevated (Top 5% Watch Tier)"
+        else:
+            tier = "Low Risk (Standard Clear)"
+        return p_blend, p_lgb, p_gam, tier
+
+    def score_probability(self, payload: TransactionSimulationInput) -> tuple[float, str]:
+        """Fast verified surrogate blended probability & tier for search/counterfactual steps."""
+        p_blend, _, _, tier = self._predict_probs(payload)
+        return round(p_blend, 6), tier
+
+    def score(self, payload: TransactionSimulationInput) -> TransactionScoreResponse:
+        df_lgb = self._to_lgb_df(payload)
+        p_blend, p_lgb, p_gam, tier = self._predict_probs(payload, df_lgb=df_lgb)
 
         # Exact TreeSHAP local explanation from Fold-0 LightGBM surrogate
         sv = self.explainer.shap_values(df_lgb)
@@ -137,14 +158,6 @@ class SurrogateEngine:
         contribs.sort(key=lambda item: abs(item.shap_logit), reverse=True)
 
         active_flags = sum(1 for c in BIN_FLAGS if bool(raw[c]))
-        if p_blend >= 0.37622:
-            tier = "Critical (Top 1% Alert Tier)"
-        elif p_blend >= 0.26817:
-            tier = "High (F1-Optimal Review Tier)"
-        elif p_blend >= 0.06137:
-            tier = "Elevated (Top 5% Watch Tier)"
-        else:
-            tier = "Low Risk (Standard Clear)"
 
         val_m = self.meta["validation"]
         return TransactionScoreResponse(

@@ -1,9 +1,9 @@
-"""Strict Pydantic v2 input/output schemas for NEXUS Fraud Intelligence API."""
+"""Strict Pydantic v2 input/output schemas for NEXUS Fraud Intelligence API (v2.1)."""
 
 from __future__ import annotations
 
-from typing import Dict, List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any, Dict, List, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MerchantCategoryLiteral = Literal[
     "Crypto Exchange",
@@ -33,6 +33,35 @@ DeviceTypeLiteral = Literal[
     "Windows PC",
     "iPhone",
 ]
+
+TRANSACTION_FEATURE_NAMES = frozenset(
+    {
+        "amount_usd",
+        "hours_since_last_txn",
+        "txn_count_last_24h",
+        "distance_from_home_km",
+        "card_age_months",
+        "customer_age",
+        "account_balance_usd",
+        "cvv_retry_count",
+        "velocity_score",
+        "time_of_day_hour",
+        "day_of_week",
+        "merchant_risk_score",
+        "prior_disputes",
+        "merchant_category",
+        "card_type",
+        "auth_method",
+        "channel",
+        "device_type",
+        "is_foreign_transaction",
+        "is_new_merchant",
+        "used_vpn",
+        "ip_country_mismatch",
+        "billing_shipping_mismatch",
+        "is_ai_generated_scam_attempt",
+    }
+)
 
 
 class TransactionSimulationInput(BaseModel):
@@ -87,6 +116,63 @@ class TransactionScoreResponse(BaseModel):
     slot1_benchmark_oof_auc: float
 
 
+class CounterfactualRecourseRequest(BaseModel):
+    """Strict Pydantic v2 request for constrained counterfactual recourse search over synthetic inputs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    transaction: TransactionSimulationInput
+    target_probability: float = Field(default=0.26817, ge=0.01, le=0.95)
+    locked_features: List[str] = Field(default_factory=list, max_length=24)
+    max_changes: int = Field(default=3, ge=1, le=5)
+    allow_amount_reduction: bool = True
+
+    @field_validator("locked_features")
+    @classmethod
+    def _validate_locked_features(cls, value: List[str]) -> List[str]:
+        cleaned: List[str] = []
+        for item in value:
+            key = item.strip()
+            if key not in TRANSACTION_FEATURE_NAMES:
+                raise ValueError(f"Unknown feature name in locked_features: '{item}'")
+            if key not in cleaned:
+                cleaned.append(key)
+        return cleaned
+
+
+class CounterfactualChange(BaseModel):
+    feature: str
+    from_value: str
+    to_value: str
+    step_blended_probability: float
+    policy_category: str
+    action_rationale: str
+
+
+class CounterfactualCandidate(BaseModel):
+    rank: int
+    n_changes: int
+    normalized_cost: float
+    resulting_probability: float
+    probability_drop: float
+    resulting_tier: str
+    crosses_target: bool
+    changes: List[CounterfactualChange]
+    remediated_transaction: TransactionSimulationInput
+
+
+class CounterfactualRecourseResponse(BaseModel):
+    is_surrogate_simulation: bool = True
+    simulation_notice: str
+    security_policy_enforced: str
+    immutable_features: List[str]
+    target_probability: float
+    already_below_threshold: bool
+    achieved: bool
+    baseline: TransactionScoreResponse
+    candidates: List[CounterfactualCandidate]
+
+
 class ThresholdSimulationRequest(BaseModel):
     """Unified ROI simulation contract (eliminates silent extra-field loss)."""
 
@@ -117,3 +203,51 @@ class ThresholdSimulationResponse(BaseModel):
     review_ops_cost_usd: float
     net_financial_benefit_usd: float
     roi_multiple: float
+
+
+class ExperimentAutopsyRecord(BaseModel):
+    experiment_id: str
+    source_file: str
+    track_stage: str
+    experiment_name: str
+    hypothesis: str
+    change_summary: str
+    eval_scope: str
+    baseline_ref: str
+    baseline_auc: float
+    candidate_auc: float
+    metric_delta: float
+    candidate_logloss: Optional[float] = None
+    n_cols: Optional[int] = None
+    runtime_sec: Optional[float] = None
+    linked_test_id: str
+    linked_discovery_id: str
+    decision: str
+    decision_cause: str
+    top_signals: Any
+
+
+class ErrorSubgroupAuditRecord(BaseModel):
+    rank: int
+    feature: str
+    bucket: str
+    n: int
+    fraud_rate: float
+    mean_pred: float
+    mean_ll: float
+    loss_sum: float
+    loss_ratio_vs_global: float
+    loss_share_pct: float
+
+
+class ExperimentsAutopsyResponse(BaseModel):
+    engine: str
+    total_experiments: int
+    filtered_count: int
+    scope_counts: Dict[str, int]
+    decision_counts: Dict[str, int]
+    track_stages: List[str]
+    source_files: List[str]
+    residual_summary: Dict[str, float]
+    experiments: List[ExperimentAutopsyRecord]
+    error_subgroups: List[ErrorSubgroupAuditRecord]

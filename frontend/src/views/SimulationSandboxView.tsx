@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Play, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Lock, Play, ShieldAlert, Sparkles } from "lucide-react";
 import { api } from "../api";
 import { PanelCard } from "../components/PanelCard";
 import { PlotlyChart } from "../components/PlotlyChart";
 import type {
   ArchetypesResponse,
+  CounterfactualRecourseResponse,
   OverviewResponse,
   ThemeMode,
   TransactionScoreResponse,
@@ -84,11 +85,19 @@ export function SimulationSandboxView({
   const [scoring, setScoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [targetProb, setTargetProb] = useState<number>(0.26817);
+  const [maxChanges, setMaxChanges] = useState<number>(3);
+  const [allowAmountReduction, setAllowAmountReduction] = useState<boolean>(true);
+  const [recourseResult, setRecourseResult] = useState<CounterfactualRecourseResponse | null>(null);
+  const [solvingRecourse, setSolvingRecourse] = useState(false);
+  const [recourseError, setRecourseError] = useState<string | null>(null);
+
   const catLevels = overview.kpis.surrogate.cat_levels;
 
   const runScore = async (payload: TransactionSimulationInput) => {
     setScoring(true);
     setError(null);
+    setRecourseResult(null);
     try {
       const res = await api.scoreTransaction(payload);
       setResult(res);
@@ -96,6 +105,24 @@ export function SimulationSandboxView({
       setError(e instanceof Error ? e.message : "Failed to score transaction");
     } finally {
       setScoring(false);
+    }
+  };
+
+  const runCounterfactual = async () => {
+    setSolvingRecourse(true);
+    setRecourseError(null);
+    try {
+      const res = await api.counterfactual({
+        transaction: form,
+        target_probability: targetProb,
+        max_changes: maxChanges,
+        allow_amount_reduction: allowAmountReduction,
+      });
+      setRecourseResult(res);
+    } catch (e) {
+      setRecourseError(e instanceof Error ? e.message : "Failed to solve counterfactual recourse");
+    } finally {
+      setSolvingRecourse(false);
     }
   };
 
@@ -349,6 +376,166 @@ export function SimulationSandboxView({
           )}
         </div>
       </div>
+
+      <PanelCard
+        title="Constrained Counterfactual Recourse Solver"
+        subtitle="Explore minimal policy-valid changes needed to lower surrogate risk below target threshold"
+        badge="Synthetic Simulation · Guardrails Enforced"
+        badgeTone="emerald"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-700/40 p-3 text-xs">
+            <label className="block text-[11px]">
+              <span className="nx-muted mb-1 block">Target Operating Threshold</span>
+              <select
+                aria-label="Counterfactual Target Threshold"
+                value={String(targetProb)}
+                onChange={(e) => setTargetProb(Number(e.target.value))}
+                className="mono-num nx-panel-alt nx-heading rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-cyan-400"
+              >
+                <option value="0.37622">Top 1% Alert Tier (&lt; 37.62%)</option>
+                <option value="0.26817">F1-Optimal Review (&lt; 26.82%)</option>
+                <option value="0.06137">Top 5% Watch Tier (&lt; 6.14%)</option>
+              </select>
+            </label>
+
+            <label className="block text-[11px]">
+              <span className="nx-muted mb-1 block">Max Edits</span>
+              <select
+                aria-label="Counterfactual Max Edits"
+                value={String(maxChanges)}
+                onChange={(e) => setMaxChanges(Number(e.target.value))}
+                className="mono-num nx-panel-alt nx-heading rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-cyan-400"
+              >
+                <option value="1">1 Change</option>
+                <option value="2">Up to 2 Changes</option>
+                <option value="3">Up to 3 Changes</option>
+                <option value="4">Up to 4 Changes</option>
+              </select>
+            </label>
+
+            <label className="nx-panel-alt mt-4 flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs">
+              <input
+                type="checkbox"
+                checked={allowAmountReduction}
+                onChange={(e) => setAllowAmountReduction(e.target.checked)}
+                className="accent-cyan-400"
+              />
+              <span className="nx-heading">Allow Ticket Reduction (amount_usd)</span>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => void runCounterfactual()}
+              disabled={solvingRecourse}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-300 disabled:opacity-60 sm:ml-auto"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {solvingRecourse ? "Solving Verified Recourse..." : "Solve Minimal Recourse"}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1 rounded-md border border-violet-500/35 bg-violet-500/10 px-2.5 py-1 text-violet-300">
+              <Lock className="h-3 w-3" />
+              Immutable: customer_age, card_age_months, prior_disputes, is_ai_generated_scam_attempt
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 text-cyan-300">
+              <ShieldAlert className="h-3 w-3" />
+              Security Policy: Monotonic authentication step-up only (never weakens verification)
+            </span>
+          </div>
+
+          {recourseError && <p className="text-xs text-rose-400">{recourseError}</p>}
+
+          {recourseResult && (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-300">
+                <strong>[Synthetic Simulation]</strong> {recourseResult.simulation_notice}
+              </div>
+
+              {recourseResult.already_below_threshold ? (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>
+                    Baseline score (
+                    <span className="mono-num font-bold">
+                      {(recourseResult.baseline.blended_probability * 100).toFixed(2)}%
+                    </span>
+                    ) is already below target threshold (
+                    <span className="mono-num">{(recourseResult.target_probability * 100).toFixed(2)}%</span>) — zero remediation needed.
+                  </span>
+                </div>
+              ) : recourseResult.candidates.length === 0 ? (
+                <p className="nx-muted text-xs">
+                  No valid policy-constrained counterfactual path within {maxChanges} changes reduces risk under immutable locks.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                  {recourseResult.candidates.map((cand) => (
+                    <div key={cand.rank} className="nx-panel-alt flex flex-col justify-between rounded-xl p-4 text-xs">
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="mono-num font-bold text-cyan-400">
+                            Path #{cand.rank} ({cand.n_changes} {cand.n_changes === 1 ? "edit" : "edits"})
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              cand.crosses_target
+                                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                                : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                            }`}
+                          >
+                            {cand.crosses_target ? "Crosses Target" : "Best Risk Reduction"}
+                          </span>
+                        </div>
+
+                        <div className="flex items-baseline gap-2">
+                          <span className="mono-num nx-muted">
+                            {(recourseResult.baseline.blended_probability * 100).toFixed(2)}%
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5 text-cyan-400" />
+                          <span className="mono-num text-base font-bold text-emerald-400">
+                            {(cand.resulting_probability * 100).toFixed(2)}%
+                          </span>
+                          <span className="mono-num text-[11px] text-emerald-400">
+                            (-{(cand.probability_drop * 100).toFixed(2)} pp)
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5 border-t border-slate-700/40 pt-2">
+                          {cand.changes.map((chg, cIdx) => (
+                            <div key={`${cand.rank}-${chg.feature}-${cIdx}`} className="rounded-lg border border-slate-700/35 p-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="mono-num nx-heading font-semibold">{chg.feature}</span>
+                                <span className="mono-num text-[11px] text-cyan-400">
+                                  &rarr; {(chg.step_blended_probability * 100).toFixed(2)}%
+                                </span>
+                              </div>
+                              <div className="mono-num nx-muted mt-0.5 text-[11px]">
+                                {chg.from_value} &rarr; <span className="text-emerald-300">{chg.to_value}</span>
+                              </div>
+                              <div className="nx-muted mt-0.5 text-[10px]">{chg.action_rationale}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => applyPreset(cand.remediated_transaction, `Recourse Path #${cand.rank} (${activeLabel})`)}
+                        className="mt-3 w-full rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/25"
+                      >
+                        Apply Path #{cand.rank} &amp; Re-Run TreeSHAP
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </PanelCard>
     </div>
   );
 }

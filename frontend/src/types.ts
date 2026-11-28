@@ -2,6 +2,7 @@ export type NexusEnvironment =
   | "entry"
   | "command"
   | "discoveries"
+  | "autopsy"
   | "dataset"
   | "archetypes"
   | "ensemble"
@@ -13,10 +14,12 @@ export type EpistemicStatus = "Validated" | "Exploratory" | "Rejected" | "Inconc
 
 export interface HealthResponse {
   status: string;
+  version?: string;
   platform?: string;
   privacy_mode: string;
   raw_data_exposed: boolean;
   duckdb_ready?: boolean;
+  duckdb_unified?: boolean;
   surrogate_ready: boolean;
 }
 
@@ -637,4 +640,93 @@ export interface TransactionScoreResponse {
   }>;
   surrogate_oof_auc: number;
   slot1_benchmark_oof_auc: number;
+}
+
+export interface ExperimentAutopsyRecord {
+  experiment_id: string;
+  source_file: string;
+  track_stage: string;
+  experiment_name: string;
+  hypothesis: string;
+  change_summary: string;
+  eval_scope: string;
+  baseline_ref: string;
+  baseline_auc: number;
+  candidate_auc: number;
+  metric_delta: number;
+  candidate_logloss: number | null;
+  n_cols: number | null;
+  runtime_sec: number | null;
+  linked_test_id: string;
+  linked_discovery_id: string;
+  decision: string;
+  decision_cause: string;
+  top_signals: Record<string, unknown> | unknown[];
+}
+
+export interface ErrorSubgroupAuditRecord {
+  rank: number;
+  feature: string;
+  bucket: string;
+  n: number;
+  fraud_rate: number;
+  mean_pred: number;
+  mean_ll: number;
+  loss_sum: number;
+  loss_ratio_vs_global: number;
+  loss_share_pct: number;
+}
+
+export interface ExperimentsAutopsyResponse {
+  engine: string;
+  total_experiments: number;
+  filtered_count: number;
+  scope_counts: Record<string, number>;
+  decision_counts: Record<string, number>;
+  track_stages: string[];
+  source_files: string[];
+  residual_summary: Record<string, number>;
+  experiments: ExperimentAutopsyRecord[];
+  error_subgroups: ErrorSubgroupAuditRecord[];
+}
+
+export interface CounterfactualRecourseRequest {
+  transaction: TransactionSimulationInput;
+  target_probability: number;
+  locked_features?: string[];
+  max_changes?: number;
+  allow_amount_reduction?: boolean;
+}
+
+export interface CounterfactualChange {
+  feature: string;
+  from_value: string;
+  to_value: string;
+  step_blended_probability: number;
+  policy_category: string;
+  action_rationale: string;
+}
+
+export interface CounterfactualCandidate {
+  rank: number;
+  n_changes: number;
+  normalized_cost: number;
+  resulting_probability: number;
+  probability_drop: number;
+  resulting_tier: string;
+  crosses_target: boolean;
+  changes: CounterfactualChange[];
+  remediated_transaction: TransactionSimulationInput;
+}
+
+export interface CounterfactualRecourseResponse {
+  is_surrogate_simulation: boolean;
+  simulation_notice: string;
+  security_policy_enforced: string;
+  immutable_features: string[];
+  target_probability: number;
+  already_below_threshold: boolean;
+  achieved: boolean;
+  baseline: TransactionScoreResponse;
+  candidates: CounterfactualCandidate[];
 }
