@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 import hmac
+import ipaddress
 import os
 import threading
 import time
-from typing import Any, Deque, Dict, Literal, Optional
+from typing import Any, Deque, Dict, List, Literal, Optional
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -81,6 +82,54 @@ def reset_rate_limiter() -> None:
     _RATE_LIMITER.reset()
 
 
+def _parse_cors_origins() -> List[str]:
+    raw = os.environ.get(
+        "NEXUS_CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
+    )
+    origins = [o.strip() for o in raw.split(",") if o.strip() and o.strip() != "*"]
+    return origins or ["http://127.0.0.1:4173"]
+
+
+def _extract_client_ip(request: Request) -> str:
+    """Resolve client IP honoring X-Forwarded-For strictly when direct peer is an explicitly trusted proxy."""
+    peer_host = request.client.host if request.client else "unknown"
+    trusted_raw = os.environ.get("NEXUS_TRUSTED_PROXIES", "").strip()
+    if not trusted_raw:
+        return peer_host
+
+    try:
+        peer_ip = ipaddress.ip_address(peer_host)
+    except ValueError:
+        return peer_host
+
+    trusted_nets = []
+    for entry in trusted_raw.split(","):
+        item = entry.strip()
+        if not item:
+            continue
+        try:
+            trusted_nets.append(ipaddress.ip_network(item, strict=False))
+        except ValueError:
+            continue
+
+    if not any(peer_ip in net for net in trusted_nets):
+        return peer_host
+
+    xff = request.headers.get("x-forwarded-for", "")
+    if not xff:
+        return peer_host
+    parts = [p.strip() for p in xff.split(",") if p.strip()]
+    for hop in reversed(parts):
+        try:
+            hop_ip = ipaddress.ip_address(hop)
+        except ValueError:
+            continue
+        if not any(hop_ip in net for net in trusted_nets):
+            return str(hop_ip)
+    return parts[-1] if parts else peer_host
+
+
 app = FastAPI(
     title="NEXUS // Fraud Intelligence Research Platform API",
     version="2.0.0",
@@ -92,12 +141,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-    ],
+    allow_origins=_parse_cors_origins(),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-NEXUS-API-Key"],
@@ -107,7 +151,7 @@ app.add_middleware(
 @app.middleware("http")
 async def nexus_security_middleware(request: Request, call_next: Any) -> Response:
     """Enforce sliding-window rate limiting, optional NEXUS_API_KEY auth, and defensive headers."""
-    client_host = request.client.host if request.client else "unknown"
+    client_host = _extract_client_ip(request)
     limit_per_min = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
     if not _RATE_LIMITER.allow(client_host, limit_per_min):
         return JSONResponse(
@@ -156,6 +200,7 @@ def health() -> Dict[str, Any]:
         "surrogate_ready": True,
         "auth_enabled": auth_enabled,
         "rate_limit_per_min": rate_limit,
+        "rate_limiter_scope": "single-process-in-memory",
     }
 
 

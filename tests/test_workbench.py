@@ -109,6 +109,10 @@ def test_ci_rate_limiter_enforces_limit(monkeypatch: pytest.MonkeyPatch, client:
         blocked = client.get("/api/health")
         assert blocked.status_code == 429
         assert blocked.headers.get("retry-after") == "60"
+
+        # Untrusted direct peer (TestClient host="testclient") cannot bypass rate limit via spoofed X-Forwarded-For
+        spoofed = client.get("/api/health", headers={"X-Forwarded-For": "203.0.113.99"})
+        assert spoofed.status_code == 429
     finally:
         reset_rate_limiter()
 

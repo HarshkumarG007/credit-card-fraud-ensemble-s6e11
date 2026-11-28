@@ -2,7 +2,7 @@
 
 - **Target Release Branch:** `nexus-workbench` (cleanly branched off baseline `main` `a379233`)
 - **Report Date:** `2026-11-29`
-- **Overall Posture:** **Verified Local Release Candidate / Restricted Local-First Deployment** (Two non-code external/environment actions gated prior to public cloud launch)
+- **Overall Posture:** **Verified Local & Containerized Release Candidate** (Docker Compose `ReadonlyRootfs=true` runtime, Nginx proxy, `NEXUS_API_KEY` auth, trusted proxy resolution, and full test/Playwright matrix passing; external TLS termination & shared multi-worker rate limiter required before public cloud exposure)
 
 ---
 
@@ -22,7 +22,7 @@
 2. **Thread Budget Enforced:** Updated [src/baseline.py](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/src/baseline.py) from `n_jobs: -1` to `n_jobs: 10` with explicit `OMP/MKL/NUMEXPR_NUM_THREADS=10` defaults.
 3. **Documentation & Discovery Ledger Synchronized:** Resolved stale server/UI denial in [docs/deployment.md](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/docs/deployment.md), updated [docs/PRD.md](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/docs/PRD.md), corrected discovery count (`9 -> 12`) with `DISC-10..12` epistemic summaries in [reports/deep_eda_report.md](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/deep_eda_report.md), and synced [README.md](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/README.md) & `docs/{testing,security,task,memory}.md`.
 4. **Expanded GitHub Actions CI (`.github/workflows/ci.yml`):** Extended triggers to `nexus-workbench` alongside `main`/`master` and added `workbench-verify` job executing FastAPI/DuckDB/Pydantic/security/epistemic tests via `@pytest.mark.requires_workbench_artifacts` isolation (`pyproject.toml`).
-5. **Defense-in-Depth API & Container Hardening:** Added `nexus_security_middleware` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store` on `/api/score` & `/api/simulate-threshold`), `SlidingWindowRateLimiter` (`NEXUS_RATE_LIMIT_PER_MIN`, `429`), and constant-time `NEXUS_API_KEY` header enforcement (`401`). Hardened [docker-compose.yml](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/docker-compose.yml) with `read_only: true`, `/tmp` tmpfs, `:ro` volume mounts, and `no-new-privileges:true`.
+5. **Defense-in-Depth API & Container Hardening:** Added `nexus_security_middleware` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store` on `/api/score` & `/api/simulate-threshold`), `SlidingWindowRateLimiter` (`NEXUS_RATE_LIMIT_PER_MIN`, `429`), trusted proxy CIDR extraction (`NEXUS_TRUSTED_PROXIES` preventing untrusted `X-Forwarded-For` spoofing), configurable `NEXUS_CORS_ORIGINS`, and constant-time `NEXUS_API_KEY` enforcement (`401`). Hardened [Dockerfile.backend](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/Dockerfile.backend) (`HOME=/tmp`, `NUMBA_CACHE_DIR=/tmp/numba_cache`, `MPLCONFIGDIR=/tmp/mpl`, `"duckdb>=2.0.0,<3"`), added [.dockerignore](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/.dockerignore) (`365.50 kB` frontend build context), and locked [docker-compose.yml](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/docker-compose.yml) with `read_only: true`, `/tmp` tmpfs, `:ro` volume mounts, and `no-new-privileges:true`.
 6. **Frontend Metric Provenance & Root Hygiene:** Replaced static metric strings across `CinematicEntryView`, `CommandCenterView`, `DatasetForensicsView`, `ArchetypeFailureView`, and `EnsembleRoiView` with live props from `/api/*`; removed `debug.log` and added automated `debug.log` cleanup in [tests/e2e_nexus_playwright.py](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/tests/e2e_nexus_playwright.py).
 
 ---
@@ -41,11 +41,12 @@
 | `npm --prefix frontend audit --omit=dev --audit-level=high` | Frontend production dependency CVE audit | **`found 0 vulnerabilities`** |
 | Privacy & Immutability Audit (`audit_stage_ab.py`) | Handle redaction scan, `oof/` & `submissions/` preservation, SQLite/DuckDB live probe | **Pass (`0` handle leaks, `92` OOF `.npy`, `6` CSVs, `raw_data_exposed: false`)** |
 | `docker compose config --quiet` | Docker Compose YAML & mount schema validation | **Pass (Exit `0`)** |
+| `docker compose up --build -d` (Live Phase 08 & 09 Probe) | Multi-stage backend + Nginx build (`29.9.2` Engine), `ReadonlyRootfs=true`, `:ro` enforcement (`OSError` on write), `/api/health`, `/api/research/cube`, `/api/score`, `NEXUS_API_KEY` (`401` missing/wrong vs `200` valid), restart recovery | **Pass** (`nexus-fraud-backend` healthy, proxied `127.0.0.1:4173` `200`) |
 
 ---
 
-## 4. Open Unresolved Items & Explicit Release Blockers
+## 4. Open Unresolved Items & Pre-Public Deployment Blockers
 
-1. **Docker Daemon Runtime Test Deferred (`Environment Blocker`):** `docker info` returned `open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.` Start Docker Desktop locally and run `docker compose up --build -d && curl http://127.0.0.1:4173/api/health` to confirm live containerized networking.
-2. **Pre-Public Cloud Deployment Auth & Competition Gate (`Release Blocker`):** Remain strictly bound to `127.0.0.1` until after **`2026-11-30 23:59 UTC`** (`security.md §6`), and before any public cloud deployment set a strong `NEXUS_API_KEY`, configure reverse-proxy TLS termination, and update CORS origins explicitly.
-3. **Post-Deadline Private LB Retrospective (`M6-6`):** Log final Private LB score/rank and verify `DISC-10` / `DISC-12` status after competition reveal.
+1. **Multi-Worker Rate Limiter Scope (Architecture Note):** `_RATE_LIMITER` in `backend/main.py` is explicitly `"single-process-in-memory"`. Before horizontal scaling (`uvicorn --workers > 1` or multiple replicas), replace or back it with shared Redis / API gateway rate limiting.
+2. **Pre-Public Cloud Deployment Auth & Competition Gate (`Release Blocker`):** Keep ports bound to `127.0.0.1` until after **`2026-11-30 23:59 UTC`** (`security.md §6`), set `NEXUS_API_KEY`, configure external TLS reverse-proxy termination, set explicit `NEXUS_CORS_ORIGINS`, and narrow `NEXUS_TRUSTED_PROXIES` strictly to the edge proxy IP/CIDR.
+3. **Post-Deadline Private LB Retrospective (`M6-6`):** Log final Private LB score/rank and re-evaluate `DISC-10` / `DISC-12` after competition close.

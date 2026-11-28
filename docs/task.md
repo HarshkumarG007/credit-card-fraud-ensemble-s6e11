@@ -1,7 +1,7 @@
 # Task — Breakdown and Roadmap (`playground-series-s6e11`)
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v5 · 2026-11-29 · **Phases 1–9 + Stage A + Stage B NEXUS Phases 00–07 Hardening Complete** (only post-deadline Private LB retrospective `M6-6` & live Docker Desktop daemon execution open)
+- **Status:** v6 · 2026-11-29 · **Phases 1–9 + Stage A + Stage B NEXUS Phases 00–09 Docker Runtime & Proxy Hardening Complete** (only post-deadline Private LB retrospective `M6-6` & optional `Phase 10` release tag after user approval open)
 - **Deadline:** `2026-11-30 23:59 UTC` (`2026-12-01 05:29 IST`)
 - **Related:** [memory.md](memory.md) · [rules.md](rules.md) · [methodology.md](methodology.md) · [testing.md](testing.md) · [PRD.md](PRD.md) · [decisions.md](decisions.md)
 

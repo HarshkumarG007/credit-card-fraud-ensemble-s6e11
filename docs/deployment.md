@@ -99,3 +99,20 @@ Legacy verified milestone submissions also retained in `submissions/`: `baseline
 - [x] Deterministic Slot 1 reconstruction verified (`src/evaluate_imbalanced.py`).
 - [x] Participant verifies the 2 Final Submission checkboxes on Kaggle UI (`submission.csv` + `submission_rank_blend.csv`) at least 1 hour before deadline (`2026-11-30 23:59 UTC`).
 - [ ] Post-deadline Private LB score & rank logged (`task.md M6-6`).
+
+## 7. Container Build, Runtime Verification & Rollback Procedure (`docker-compose.yml`)
+
+```bash
+# 1. Start local-first containerized NEXUS stack (bound strictly to 127.0.0.1)
+docker compose up --build -d
+docker compose ps
+
+# 2. Verify backend health & Nginx proxy
+curl http://127.0.0.1:4173/api/health
+
+# 3. Clean stop / rollback to baseline commit if needed
+docker compose down
+git checkout main   # only to inspect untouched a379233 Stage A+B baseline
+```
+
+- **Production / Multi-Worker Hardening Notice:** `SlidingWindowRateLimiter` in [backend/main.py](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/backend/main.py) operates `"single-process-in-memory"` (`rate_limiter_scope`). Before deploying beyond `127.0.0.1` or running multiple Uvicorn workers, set `NEXUS_API_KEY`, narrow `NEXUS_CORS_ORIGINS` & `NEXUS_TRUSTED_PROXIES`, place behind TLS termination, and back rate limiting with shared gateway/Redis storage.
