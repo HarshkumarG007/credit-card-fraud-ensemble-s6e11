@@ -1,35 +1,42 @@
-# Development Rules & AI Assistant Guidelines
+# Rules — Development Rules and AI Guidelines
 
-## 1. AI Assistant Responsibilities & Workflow Discipline
-1. **Inspect Before Modifying:** Always read relevant `docs/`, source scripts, and metric artifacts before editing code or making claims.
-2. **Follow Sequential Task Governance:** Execute only the currently approved phase/task in `docs/task.md`; never silently jump ahead without user approval.
-3. **Zero Unverified Claims:** Report only file paths, symbol names, code behavior, and metrics directly observed in read files or executed command outputs.
-4. **Keep Documentation Synchronized:** Update `docs/task.md`, `docs/memory.md`, and `docs/decisions.md` after every meaningful code change, experiment, or architectural decision.
+- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
+- **Status:** v2 · 2026-11-28 · enforces Kaggle compliance, strict zero-leakage validation, hardware concurrency bounds, and verified code standards across Phases 1–9
+- **Related:** [task.md](task.md) · [methodology.md](methodology.md) · [testing.md](testing.md) · [security.md](security.md) · [design.md](design.md) · [memory.md](memory.md)
 
-## 2. Machine Learning & Zero-Leakage Rules (Mandatory)
-- **Strict Fold Isolation:** Never fit target encoders, scalers, quantile transformers, ridge residual models, or feature selectors on combined train+val or test data.
-- **Inner-CV Target Encoding:** All target encodings on training folds MUST be computed out-of-fold (inner `StratifiedKFold`) with Bayesian smoothing (`smooth_m >= 20`).
-- **Nested Meta-Validation:** Ensemble weights and Level-2 stackers must be validated via nested 5-fold OOF CV before computing final test weights.
-- **Imbalanced Metric Discipline:** Never evaluate solely via accuracy. Report **ROC-AUC** (primary competition metric) alongside **PR-AUC**, **LogLoss**, **Precision**, **Recall**, **F1-score**, and **Confusion Matrix** at relevant operating thresholds.
+---
 
-## 3. Coding Standards & Naming Conventions
-- **Language & Style:** Python 3.13+, PEP 8 formatting, explicit type hints on all public functions, concise docstrings on modules/functions, and brief comments explaining *why* (not *what*).
-- **Naming Conventions:**
-  - Scripts: `snake_case.py` inside `src/` (e.g., `train_gbdt.py`, `evaluate.py`)
-  - Artifacts: `<model_name>_oof.npy`, `<model_name>_test.npy` in `oof/`; `<model_name>_metrics.json` in `reports/`; `<name>.csv` in `submissions/`
-  - Features: `<base>_<transform>` (e.g., `amount_z_mc`, `te_am_cvv`, `is_velocity_zero`)
-- **No Duplicate Logic:** Shared utilities (e.g., `validate_submission()`, `compute_metrics()`, CV split indices) must live in a single canonical module (`src/utils.py`), not copied across trainers.
-- **No Unnecessary Complexity:** Prefer compact, CV-proven features and standard scikit-learn/GBDT/PyTorch primitives over bespoke wrappers or speculative hyperparameters.
+## 1. Precedence and Authority
 
-## 4. Project Organization & Dependency Management
-- Treat `playground-series-s6e11/` strictly as **read-only**.
-- Do not introduce external package dependencies without user approval; reuse the verified stack (`numpy`, `pandas`, `scipy`, `scikit-learn`, `lightgbm`, `xgboost`, `catboost`, `torch`, `optuna`, `matplotlib`, `seaborn`, `nbformat`).
-- Route temporary tool directories (e.g., CatBoost `train_dir`) into `reports/catboost_info` or `allow_writing_files=False` so the project root stays clean.
+1. Kaggle's official competition rules (`security.md` & `PRD.md §10`) take absolute priority.
+2. Explicit user directives in the active conversation (e.g., hardware guardrails, read-only input lock, privacy redaction, `.npy`/`.csv` preservation).
+3. This document (`docs/rules.md`).
+4. Supporting project docs (`architecture.md`, `methodology.md`, etc.) — if docs conflict with verified working code, fix the docs.
 
-## 5. Error Handling, Logging & Testing Requirements
-- **Submission Validation Gate:** Every submission export must pass assertions on exact columns `["id", "is_fraud"]`, exact length `299,984`, exact `id` match to `sample_submission.csv`, zero `NaN`/`Inf`, and bounds `[0.0, 1.0]`.
-- **Logging Standards:** Run long-running Python scripts unbuffered (`python -u`) and log fold index, validation metrics, best iteration, and elapsed seconds per fold; persist structured JSON summaries in `reports/`.
-- **Testing & Modification Rules:**
-  - Preserve existing passing scripts (`src/baseline.py`, `src/eda*.py`) unless fixing verified bugs or refactoring duplicated helpers cleanly.
-  - Run verification checks after every code edit (schema tests, leakage tests, or smoke runs) before marking any task `[x]` in `docs/task.md`.
-- **Git & Version Control Hygiene:** Never commit raw competition CSVs (`playground-series-s6e11/*.csv`), large binary `.npy` prediction arrays, or transient cache artifacts (`__pycache__/`, `catboost_info/`). Keep code, `docs/`, lightweight `reports/*.json`, and `.ipynb` cleanly tracked.
+## 2. AI Assistant Responsibilities & Mandatory Guardrails
+
+- **Honesty & Verification:** Never claim a file exists, a test passes, or a metric holds unless directly observed in tool output or read files after the final edit. Report exact scope (`5/5` CI-safe vs `9/9` local).
+- **Read-Only Raw Data:** `playground-series-s6e11/` is **strictly read-only** — never write, alter, or delete files inside it.
+- **Artifact Preservation:** Preserve existing `oof/*.npy` (`92` `.npy` files) and `submissions/*.csv` (`6` CSVs) intact when performing hygiene, diagnostics, tests, or documentation updates.
+- **Zero-Leakage Discipline:** All target encodings, quantile bins, StandardScalers, rank-logit/Brent calibrators, and Level-2 meta-weights fit strictly inside training folds (`max |va1 - va2| = 0.00e+00`).
+- **Concurrency & Memory Guardrails:** Maximum `1` GPU worker (`gpu_ram_part=0.75`) + `10`-thread CPU worker (`OMP/MKL/NUMEXPR_NUM_THREADS=10`, `n_jobs=10`), `RAM < 11.5 GiB` via `float32`/`int8` casting and explicit `gc.collect()` between folds/models.
+- **Privacy Redaction (`ADR-016`):** Never expose the participant's personal Kaggle handle in code, screenshots, docs, or commit logs.
+- **Sandbox & Git Policy:** Run tests and scripts inside the standard sandbox; bypass sandbox **only** when explicitly needed for remote `git push`, never force-push or rewrite shared history, and never commit raw competition CSVs or `.npy` arrays.
+
+## 3. Coding Standards & Project Hygiene
+
+- **Runtime:** Python `3.13.5` (`.ipynb` compatible with Python `3.10+` on Kaggle). Type hints and concise docstrings on public functions; comments explain *why*, not *what*.
+- **No Duplicate Utilities:** `DATA_DIR`, `OOF_DIR`, `SUB_DIR`, `REP_DIR`, `SEED`, `N_SPLITS`, `load_raw_data()`, `load_original_data()`, `get_cv_splits()`, and `validate_submission()` reside cleanly in [src/utils.py](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/src/utils.py) (deduplicated from `src/baseline.py` in Phase 8).
+- **Safe Serialization:** Store prediction arrays strictly as `.npy` / `.npz` and experiment logs as `.json` / `.csv`.
+- **Clean Root Discipline:** Route CatBoost training metadata to `reports/catboost_info/` and ignore stray `catboost_info/` via `.gitignore`.
+- **CI Isolation Rules:** Keep GPU-heavy imports (`catboost`, `xgboost`, `torch`) either cleanly isolated from CI-safe modules or lazy-imported (`tune_view_d_fold0.py`, deferred inside `@pytest.mark.requires_kaggle_data` in `tests/test_pipeline.py`) so CI runs cleanly with lightweight dependencies only.
+
+## 4. Experiment & Documentation Sync Discipline
+
+- Single metric for model/blend promotion: nested/out-of-fold **ROC-AUC** (`ADR-0001`), backed by multi-fold improvements cleanly above noise floor ($\varepsilon = 0.000073$, $\delta_{\min} = 0.000073$).
+- Record failed ablations (`Group A+B`, `Blocks A–E`, `keep_orig_train_aug=True`, aggressive pruning `r <= 0.995`) alongside winners in [docs/memory.md](memory.md) and [docs/decisions.md](decisions.md).
+- Resolved status lines across all 12 `docs/*.md` files with zero open `TBD` tags as of project completion (`2026-11-28`).
+
+## 5. Dependency Governance
+
+Approved stack pinned via minimum bounds in `requirements.txt` (`numpy>=2.2.0`, `pandas>=2.2.0`, `scipy>=1.14.0`, `scikit-learn>=1.6.0`, `lightgbm>=4.6.0`, `xgboost>=3.0.0`, `catboost>=1.2.8`, `torch>=2.6.0`, `matplotlib>=3.10.0`, `seaborn>=0.13.0`, `nbformat>=5.10.0`, `pytest>=8.0.0`, `psutil>=6.0.0`) — all standard OSI-approved permissive open-source licenses permitting competition and commercial use (`rules §3.6(c)`).

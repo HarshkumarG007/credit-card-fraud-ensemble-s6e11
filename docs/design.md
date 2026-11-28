@@ -1,35 +1,70 @@
-# Design System — Credit Card Fraud Detection (`playground-series-s6e11`)
+# Design — Interfaces, Visualization and Reporting Standards
 
-Because this project is a machine learning pipeline, experimental reporting suite, and Kaggle Jupyter Notebook (with no web frontend), this design system standardizes **data visualizations, metric tables, CLI logging, and notebook presentation** to ensure clarity and consistency.
+- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
+- **Status:** v2 · 2026-11-28 · updated to document actual shipped CLI scripts, report schemas, palette standards, and portfolio visual assets
+- **Related:** [architecture.md](architecture.md) · [rules.md](rules.md) · [methodology.md](methodology.md) · [testing.md](testing.md)
 
-## 1. Design Philosophy
-- **Signal Over Decoration:** Every chart and table must directly inform a modeling, error-analysis, or threshold-calibration decision.
-- **Consistency Across Outputs:** Scripts in `src/`, Markdown reports in `reports/`, and cells in `notebooks/` share identical color semantics, numeric precision, and layout structure.
-- **Accessibility & Legibility:** Use high-contrast, colorblind-safe hues, clear axis units, and non-overlapping rotated tick labels.
+---
 
-## 2. Color Palette (Charts & Diagnostics)
-| Semantic Role | Hex Code | Usage |
-| :--- | :--- | :--- |
-| Primary Signal / Baseline | `#2563eb` | Baseline ROC/PR curves, feature gain bars, quantile trend lines |
-| Fraud / High-Risk Alert | `#dc2626` | Fraud class (`is_fraud=1`), risk-flag escalation bars, error spikes |
-| Positive Lift / Ensemble | `#059669` | Category fraud lift, CV improvements, final ensemble highlights |
-| Secondary Model Family | `#7c3aed` | Orthogonal non-tree models (`Spline-GAM`, `PyTorch NN`) |
-| Neutral / Reference | `#64748b` | Majority class (`is_fraud=0`), diagonal random baseline, gridlines (`alpha=0.3`) |
+## 1. Scope & Stance
 
-## 3. Typography, Spacing & Layout Standards
-- **Matplotlib / Seaborn Figures (`reports/*.png`):**
-  - Export resolution: `150 DPI` PNG with `plt.tight_layout()` prior to saving and `plt.close()` after saving.
-  - Grid sizing: `(14, 10)` for `2x2` overview dashboards; `(10, 5)` or `(8, 6)` for single diagnostic plots (ROC curve, Precision-Recall curve, Confusion Matrix heatmap, calibration plot).
-  - Typography: concise title (`12pt` bold), axis labels (`10pt`) always stating metric or unit (`Fraud Rate (%)`, `Precision`, `Recall`, `ROC-AUC`), tick labels (`8–9pt`, `rotation=45` for dense bins).
-- **Markdown & Report Tables:**
-  - ROC-AUC / PR-AUC / LogLoss formatted consistently to `6` decimal places (`0.947458`).
-  - Percentages formatted to `2–3` decimal places (`1.670%`).
-  - Standard column alignment: left-aligned identifiers/notes, center-aligned counts/status, right-aligned metrics.
-- **Kaggle Notebook Structure (`notebooks/`):**
-  - Numbered Markdown section headers (`## 1. Setup & Data Discovery`, `## 2. EDA Highlights`, etc.) with crisp summary callouts before code blocks.
-  - Single-responsibility cells (config, data loading, feature functions, per-model CV loop, ensemble & diagnostics, submission verification).
+No frontend, web app, or inference API exists (`PRD` non-goals). Design here standardizes:
+1. Script & notebook entry-point contracts and persisted artifact formats.
+2. Diagnostic chart design, palette consistency, and metric decimal precision.
+3. Concise evidence-driven reporting across `reports/`, `README.md`, and `docs/`.
 
-## 4. Pipeline States (CLI & Notebook Feedback)
-- **Progress / Loading State:** Always print dataset shapes, fold index (`Fold 0..4`), iteration count, and elapsed time per fold (`python -u` unbuffered).
-- **Empty / Missing Optional Input State:** If optional external data (`credit_card_fraud_2026.csv`) is absent, log a clear `[INFO] Original dataset not mounted; training on competition data only.` notice and proceed cleanly without error.
-- **Error / Validation Failure State:** Fail loudly with explicit `AssertionError` messages specifying expected vs. actual column names, row count, ID mismatch, or invalid probability range—never silently write corrupt submissions.
+## 2. Actual Pipeline Interfaces (`src/`)
+
+All scripts run from the project root cleanly with `python -u src/<script>.py` (unbuffered streaming output):
+
+| Command | Purpose | Primary Output Artifacts |
+|---|---|---|
+| `python -u src/eda*.py` | EDA profiling, quantile plots, adversarial AUC, domain checks | `reports/eda_summary.json`, `reports/eda_*.png`, `reports/eda_numeric_summary.csv` |
+| `python -u src/baseline.py` | Phase 1 5-fold LightGBM baseline | `oof/baseline_lgb_{oof,test}.npy`, `submissions/baseline_lgb.csv`, `reports/baseline_metrics.json` |
+| `python -u src/train_orig_oracle_v2.py` | Upgraded shallow 20k original-data oracle logits | `oof/orig_oracle_v2_features.npz`, `reports/orig_oracle_v2_metrics.json` |
+| `python -u src/build_view_{b,c,d,d_plus,e}.py --verify` | Zero-leakage fold invariance & finite checks | Console verification (`max\|va1-va2\|=0.00e+00`, `134` / `143` / `151` cols) |
+| `python -u src/train_nn_emb_ve.py` | SwiGLU Entity-Embedding MLP + Brent calibration | `oof/oof_nn_emb_ve.npy`, `oof/pred_nn_emb_ve.npy`, `reports/nn_emb_ve_metrics.json` |
+| `python -u src/ensemble.py` | 45-model dedup sweep, Rank-Logit LR, NM Rank, Caruana-50, Safe H | `submissions/{submission,submission_rank_blend,submission_safe_blend}.csv`, `reports/item9_ensemble_results.json` |
+| `python -u src/evaluate_imbalanced.py` | ROC-AUC, PR-AUC, Brier, LogLoss, Top-K% & F1-opt Confusion Matrix | `reports/final_imbalanced_diagnostics.json` |
+| `python -m pytest -v tests/test_pipeline.py` | Automated local verification suite (`9` checks) | Console pass/fail |
+
+Shared path/seed configuration is centralized in `src/utils.py`:
+`SEED = 42`, `N_SPLITS = 5`, `DATA_DIR = Path("playground-series-s6e11")`, `OOF_DIR = Path("oof")`, `SUB_DIR = Path("submissions")`, `REP_DIR = Path("reports")`.
+
+## 3. Precision & Artifact Naming Standards
+
+| Artifact / Field | Convention Used in Shipped Repo |
+|---|---|
+| Metric precision | `6` decimals for OOF ROC-AUC / PR-AUC / LogLoss (`0.949422`, `0.526712`, `0.044623`); `5–6` decimals in fold summaries (`0.949457 ± 0.003501`) |
+| Signed delta format | Six decimals (`+0.000544` vs best single; `-0.000220` raw orig aug) |
+| Level-1 prediction arrays | `oof/oof_<model>.npy` (`(699960,) float64`), `oof/pred_<model>.npy` (`(299984,) float64`); baseline uses `baseline_lgb_{oof,test}.npy` |
+| Metrics summaries | `reports/<exp>_metrics.json` and `reports/item*_ensemble_results.json` |
+| Submission files | `submissions/submission.csv` (Slot 1), `submissions/submission_rank_blend.csv` (Slot 2), `submissions/submission_safe_blend.csv` (Reserve) |
+
+## 4. Visualization Standards & Produced Assets
+
+Figures export cleanly as `PNG` (`plt.tight_layout()`, `plt.close()`), contrasting distinct model families with accessible colorblind-aware tones and clear axis units (`Fraud Rate (%)`, `Precision`, `Recall`, `Total Split Gain`, `Row Proportion`):
+
+| Produced Asset | Content & Verified Analytical Purpose |
+|---|---|
+| [assets/cv_lb_progression.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/assets/cv_lb_progression.png) | Monotonic CV climb (`0.945729 -> 0.949422`) and Public LB progression alongside six-family contribution |
+| [assets/operational_pr_tradeoff.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/assets/operational_pr_tradeoff.png) | Alert-queue precision/recall/F1 tradeoff (`Top 1%`, `F1-Optimal 1.44%`, `Top 2%`, `Top 5%`) and F1-optimal Confusion Matrix (`[[683790, 4481], [6079, 5610]]`, `33.3x` lift) |
+| [assets/kaggle_leaderboard.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/assets/kaggle_leaderboard.png) | Verified Public LB Rank `#1,700` (`0.94960` best, `0.94958` latest) with personal handle cleanly masked |
+| [reports/eda_overview.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/eda_overview.png) | Top-12 LGBM Gain (`cvv_retry_count`, `merchant_risk_score`), fraud rate by active flag count (`0.705% -> 100%`), `cvv_retry_count` target density, category fraud rates |
+| [reports/eda_quantiles.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/eda_quantiles.png) | 15-quantile fraud curves for `merchant_risk_score`, `velocity_score`, `customer_age` (non-monotone mode spikes), `amount_usd` |
+
+## 5. Kaggle Notebook Design (`notebooks/s6e11_final_pipeline.ipynb`)
+
+Validated `8`-cell self-contained notebook (`6` Python cells + `2` markdown narrative sections):
+1. Title, competition framing, and verified OOF/LB progression summary
+2. Imports, hardware/thread bounds (`OMP=10`, `gc`), dual-path input resolution (`/kaggle/input/playground-series-s6e11/` + local fallback)
+3. Data Integrity & Discrete-Codebook Discovery Audit
+4. Out-of-Dataset 20k Original Oracles (`compute_orig_oracles`)
+5. Leak-Free Multi-View Engineering Engine (`View C -> View D [134] -> View E [143]`)
+6. Level-1 Multi-Family Training (`LightGBM L=3/2`, `XGBoost Lossguide`, `CatBoost GPU`, `Spline-GAM`, `MLP`)
+7. Anti-Collinearity Pruning (`r <= 0.999`), Nested-CV Rank-Logit Stacking & Imbalanced Diagnostics
+8. Conclusions & strict `validate_submission()` export check
+
+## 6. Assistant Report Structure & Accessibility
+
+Every engineering update cites executed commands, exact printed metrics (`ROC-AUC`, `PR-AUC`, `LogLoss`, runtime), file paths, ADR links, and explicit open next steps. All docs use plain GitHub-Flavored Markdown tables for clean diffs and universal readability.

@@ -1,36 +1,47 @@
-# Testing & Validation Strategy
+# Testing — Data, Leakage, Model, Reproducibility and Submission Checks
 
-## 1. Testing Scope & Objectives
-Every pipeline stage must pass automated verification before metrics are recorded or submissions are accepted. Testing covers four layers: **Data Validation**, **Leakage Prevention**, **Model & Metric Integrity**, and **Submission Gate Validation**.
+- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
+- **Status:** v2 · 2026-11-28 · documents all `D`, `L`, `M`, `R`, `S` checks and the verified 9-test `tests/test_pipeline.py` suite (`9/9` local, `5/5` CI-safe after commit `3a864bc`)
+- **Related:** [rules.md](rules.md) · [methodology.md](methodology.md) · [architecture.md](architecture.md) · [deployment.md](deployment.md) · [task.md](task.md)
 
-## 2. Verification Layers
+---
 
-### A. Data Integrity Tests
-- Verify `train.csv` shape `(699960, 26)` and `test.csv` shape `(299984, 25)` and `sample_submission.csv` shape `(299984, 2)`.
-- Assert zero missing values (`NaN`), zero duplicate feature vectors, non-overlapping `id` sets, and `test['id'].equals(sample_submission['id'])`.
-- Confirm categorical value sets in `test` contain zero unseen categories relative to `train`.
+## 1. Testing Strategy
 
-### B. Zero-Leakage Unit & Property Tests (Planned `tests/test_pipeline.py`)
-- **Fold Isolation Test:** Verify `fit_transform_fold_features(X_tr, y_tr, X_va, X_te)` produces identical `X_va` outputs whether `X_te` is passed or omitted (`X_te=None`), proving zero test-set contamination in statistics/encodings.
-- **Target Permutation / Label Leakage Smoke Test:** Verify that permuting `y_tr` inside `_smoothed_woe_te` collapses validation feature correlation/AUC near `0.50` (proving inner-OOF TE does not memorize `y_va` or leak row labels).
-- **CV Alignment Check:** Assert every OOF `.npy` array has shape `(699960,)`, finite values in `[0, 1]`, and matches the exact row order of `train.csv`.
+Automated verification protects against three critical failure modes in Kaggle tabular pipelines:
+1. **Leakage (`L-checks`):** Target-encoding contamination across fold/validation ordering or random-label signal retention.
+2. **Misalignment & Bound Violations (`S-checks` & `D-checks`):** Wrong ID mapping, duplicate IDs, NaNs/Infs, constant scores, or schema drift.
+3. **CI Regressions:** Broken imports or GPU library coupling (`catboost`, `xgboost`, `torch`) on headless CI runners lacking competition CSVs.
 
-### C. Imbalanced Model Evaluation Tests
-- Confirm evaluator computes and logs:
-  - `ROC-AUC` (must strictly exceed random `0.50` and baseline `0.945729` for final pipeline)
-  - `PR-AUC` (`average_precision_score`, baseline reference `> 0.0167` random prior)
-  - `LogLoss`
-  - `Precision`, `Recall`, `F1-score`, and `Confusion Matrix` (`[[TN, FP], [FN, TP]]`) at F1-optimal and top-K% alert thresholds.
-- Verify nested-CV ensemble AUC strictly outperforms or equals every constituent Level-1 model.
+## 2. Check Catalog Status (`D`, `L`, `M`, `R`, `S` — All Passed)
 
-### D. Submission Schema Validation Gate
-Every submission generator calls `validate_submission(sub_df, sample_sub, path)`:
-1. Columns strictly equal `["id", "is_fraud"]`
-2. Row count equals `299,984`
-3. Exact element-wise ID match with `sample_submission.csv`
-4. Zero `NaN`, `null`, or infinite values
-5. All probabilities strictly in `[0.0, 1.0]`
+| Layer | IDs | Verified Evidence |
+|---|---|---|
+| **Data** | `D-01..D-06` | `train` `(699960, 26)`, `test` `(299984, 25)`, `sample_sub` `(299984, 2)`; zero NaNs; disjoint unique IDs; zero unseen test categories; SHA-256 hashes recorded in `data_card.md §6`. |
+| **Leakage & CV** | `L-01..L-07` | Canonical `StratifiedKFold(5,42)` partitions `train` cleanly; zero duplicates (`L-06`); `Adv AUC = 0.500631` (`L-07`); View B/C/D/D+/E fold transforms achieve **`max \|va1 - va2\| = 0.00e+00`** under validation permutation (`L-04`); permuted-label `_smoothed_woe_te` collapses to noise (`std < 0.35`, null `σ = 0.002693`). |
+| **Model & Blend** | `M-01..M05` | All `45` OOF arrays `(699960,)` & `pred` arrays `(299984,)` finite in `[0, 1]`; `Slot 1 ROC-AUC = 0.949422` > `lgb_vd_3seed = 0.948878` > `baseline = 0.945729`; `PR-AUC = 0.526712 > 0.524819 > 10 * prior`; `Brier = 0.010799`. |
+| **Reproducibility** | `R-01..R-03` | Deterministic seeds `42/2026/777`; `src/evaluate_imbalanced.py` deterministically reconstructs Slot 1 OOF AUC (`0.949422`) from `39` kept arrays (`22.68s`); `requirements.txt` & `architecture.md` capture full stack. |
+| **Submission Gate** | `S-01..S-07` | Implemented in `src/utils.py::validate_submission()`; verified on `submission.csv`, `submission_rank_blend.csv`, `submission_safe_blend.csv`; Slot 1 vs Slot 2 Spearman concordance **`r = 0.999283 > 0.990`**. |
 
-### E. Notebook Verification (Phase 9)
-- Validate `.ipynb` JSON structure with `nbformat.validate()`.
-- Syntax-check (`ast.parse`) all Python code cells and verify path resolution logic for both `/kaggle/input/...` and local `playground-series-s6e11/`.
+## 3. Automated Test Suite (`tests/test_pipeline.py`)
+
+Configured via `pyproject.toml` (`pythonpath = ["src"]`, custom marker `requires_kaggle_data`):
+
+### CI-Safe Tests (`5` tests — `-m "not requires_kaggle_data"`, run in `.github/workflows/ci.yml`)
+1. `test_baseline_uses_shared_validate_submission_and_clean_artifacts` — confirms `src/baseline.py` imports shared `validate_submission()` from `src/utils.py`, confirms zero `catboost_info/` root directory, zero stale `oof/baseline_lgb_metrics.json`, and existence of `reports/baseline_metrics.json`.
+2. `test_smoothed_woe_te_label_shuffle_null` — asserts `_smoothed_woe_te` on randomly permuted labels keeps output `std < 0.35`.
+3. `test_core_woe_te_permutation_invariance_synthetic` — CI-safe synthetic check proving zero validation-permutation drift (`max |tr1 - tr2| == 0.0`, `max |va1 - va2| == 0.0`) and finite bounds without reading competition CSVs or importing CatBoost.
+4. `test_imbalanced_diagnostics_artifact_sanity` — verifies [reports/final_imbalanced_diagnostics.json](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/final_imbalanced_diagnostics.json) (`roc_auc`, `pr_auc > 10 * base_rate`, `brier < 0.015`, exact Confusion Matrix sum `699,960`).
+5. `test_kaggle_notebook_structure_and_syntax` — validates `notebooks/s6e11_final_pipeline.ipynb` via `nbformat.validate()`, `ast.parse()` across all 6 code cells, and required Kaggle input/oracle/validation hooks.
+
+### Full Local Data & Submission Tests (`4` tests — `@pytest.mark.requires_kaggle_data`)
+6. `test_raw_dataset_schema_and_counts` — verifies `(699960, 26)` train, `(299984, 25)` test, `(299984, 2)` sample_submission, zero missing values, disjoint unique IDs, binary target `{0, 1}`, and zero unseen test categories.
+7. `test_submissions_schema_alignment_and_bounds` — validates `submission.csv`, `submission_rank_blend.csv`, and `submission_safe_blend.csv` (exact `id` match, `[0, 1]` finite bounds, `std > 0.05`, `> 10,000` unique values) plus negative assertion catching `1.5` out-of-range corruption via `validate_submission()`.
+8. `test_slot1_vs_slot2_concordance` — asserts Spearman rank correlation `r > 0.990` between Slot 1 (`submission.csv`) and Slot 2 (`submission_rank_blend.csv`).
+9. `test_view_d_and_view_e_zero_leakage_fixture` — builds a balanced `1,200`-row subsample fixture (`240` pos / `960` neg) preserving codebook/oracle schema, defers `build_view_d`/`build_view_e` imports inside the test body (`3a864bc`), verifies exact widths (`134` View D / `143` View E), zero train/val permutation drift (`max diff == 0.0`), and full finiteness.
+
+## 4. Label-Permutation & Failure Triage Notes
+
+- **Permutation Check (`L-03`):** Permuting labels before inner-OOF encoding confirms AUC collapses near `0.50` within `3 * σ_null` (`σ_null = 0.002693`).
+- **CI Root-Cause Resolution (`3a864bc`):** CI Run `#1` failed collection with `ModuleNotFoundError: No module named 'catboost'` because module-level `tests/test_pipeline.py` imported `build_view_d` -> `tune_view_d_fold0` -> `catboost`. Resolved cleanly via lazy import inside `eval_fold0_catboost()`, deferring View imports inside `test_view_d_and_view_e_zero_leakage_fixture()`, and adding `pythonpath = ["src"]`.
+- **Verification Cadence:** Run `python -m pytest -v tests/test_pipeline.py` locally (`9/9`) and `python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py` (`5/5`) before pushing any commit.

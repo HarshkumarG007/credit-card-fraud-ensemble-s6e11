@@ -1,110 +1,114 @@
-# System Architecture — Credit Card Fraud Detection (`playground-series-s6e11`)
+# Architecture — System Architecture
 
-## 1. High-Level Architecture & Data Flow
+- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
+- **Status:** v2 · 2026-11-28 · maps the target batch architecture cleanly to the actual shipped workspace layout
+- **Related:** [PRD.md](PRD.md) · [methodology.md](methodology.md) · [rules.md](rules.md) · [testing.md](testing.md) · [deployment.md](deployment.md)
+- **One-line summary:** Offline, hardware-bounded multi-view batch ML pipeline (`playground-series-s6e11/*.csv` → `oof/*.npy` → nested-CV ensemble → `submissions/*.csv` + Kaggle `.ipynb`). No web servers, APIs, or UI.
 
-```text
-[playground-series-s6e11/train.csv (699,960x26), test.csv (299,984x25), sample_submission.csv]
-                                         │
-                                         ▼
-           ┌──────────────────────────────────────────────────────────┐
-           │ Phase 4-6: Data Profiling & EDA (src/eda*.py)            │
-           │ - Integrity, missingness, duplicates, PSI/KS, Adv. AUC   │
-           │ - Quantile risk curves, LR vs GBDT residual diagnostics  │
-           └─────────────────────────────┬────────────────────────────┘
-                                         │
-                                         ▼
-           ┌──────────────────────────────────────────────────────────┐
-           │ Shared Validation Backbone                               │
-           │ - StratifiedKFold(n_splits=5, shuffle=True, seed=42)     │
-           │ - Deterministic row-aligned fold assignments             │
-           └─────────────────────────────┬────────────────────────────┘
-                                         │
-                 ┌───────────────────────┴───────────────────────┐
-                 ▼                                               ▼
-┌────────────────────────────────────┐        ┌────────────────────────────────────┐
-│ Baseline Pipeline (src/baseline.py)│        │ Feature Engineering (src/features.py)│
-│ - Raw 24 features -> LightGBM      │        │ - add_row_features() (Groups A, B) │
-│ - OOF: 0.945729                    │        │ - fit_transform_fold_features()    │
-└────────────────┬───────────────────┘        │   (Groups C, D, E1 freq, E2 WOE TE)│
-                 │                            └──────────────────┬─────────────────┘
-                 │                                               │
-                 │                                               ▼
-                 │                            ┌────────────────────────────────────┐
-                 │                            │ Level-1 Diverse Model Zoo (Planned) │
-                 │                            │ - LightGBM (shallow leaves 3-5)    │
-                 │                            │ - XGBoost CUDA (hist + cat)        │
-                 │                            │ - CatBoost GPU (oblivious trees)   │
-                 │                            │ - Spline-GAM Logistic Regression   │
-                 │                            │ - PyTorch Tabular ResNet/MLP       │
-                 │                            └──────────────────┬─────────────────┘
-                 │                                               │ (oof/*.npy)
-                 │                                               ▼
-                 │                            ┌────────────────────────────────────┐
-                 │                            │ Level-2 Ensemble & Evaluation      │
-                 │                            │ - Logit / Rank / Nested Meta-Opt   │
-                 │                            │ - ROC-AUC, PR-AUC, F1, CM, LogLoss │
-                 │                            └──────────────────┬─────────────────┘
-                 ▼                                               ▼
-        [submissions/baseline_lgb.csv]                 [submissions/submission.csv]
-                                                                 │
-                                                                 ▼
-                                              ┌────────────────────────────────────┐
-                                              │ Kaggle-Ready Notebook (.ipynb)     │
-                                              │ - /kaggle/input/ auto-detection    │
-                                              │ - Optional orig dataset train hook │
-                                              └────────────────────────────────────┘
+---
+
+## 1. Scope
+
+Documents the shipped workspace stages, module responsibilities, data/artifact contracts, technology stack (with exact observed versions), and architectural trade-offs without modifying the on-disk folder structure.
+
+## 2. High-level architecture
+
+```
+playground-series-s6e11/ (READ-ONLY)
+  ├── train.csv (699,960 × 26), test.csv (299,984 × 25), sample_submission.csv
+  └── External/credit_card_fraud_2026.csv (20,000 × 26, optional CC0 oracle)
+      │
+      ▼
+[1 Data Access & Validation] ── src/utils.py::load_raw_data(), load_original_data()
+      │                         Immediate float32 / int8 / int32 downcasting + gc.collect()
+      ▼
+[2 Locked CV Splits] ────────── src/utils.py::get_cv_splits()
+      │                         StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+      ▼
+[3 Out-of-Dataset Oracles] ──── src/train_orig_oracle.py (v1) & src/train_orig_oracle_v2.py (v2)
+      │                         20k orig 5-fold CV logits + priors → oof/orig_oracle*.npz
+      ▼
+[4 Multi-View Feature Engine] ─ src/build_view_b.py -> c.py (125) -> d.py (134) -> d_plus.py (151) -> e.py (143)
+      │                         Deterministic static transforms + inner-5-fold bincount WOE TEs (0.00e+00 invariance)
+      ▼
+[5 Level-1 Trainers (45 Models Across 6 Families)]
+      │  LightGBM (CPU 10T) · XGBoost CUDA Lossguide · CatBoost GPU · Spline-GAM LR · TabM (Kaggle T4 + Brent) · PyTorch EntityGatedResMLP
+      │            ├── oof/oof_<model>.npy      float64, shape (699960,)   [+ baseline_lgb_oof.npy]
+      │            ├── oof/pred_<model>.npy     float64, shape (299984,)   [+ baseline_lgb_test.npy]
+      │            └── reports/<model>_metrics.json
+      ▼
+[6 Nested-CV Ensembler] ─────── src/ensemble.py (reads saved OOF/test .npy arrays only)
+      │                         Greedy collinearity dedup (r <= 0.999 -> 39/45) + Rank-Logit LR (C=0.10) + NM Rank + Cross-Family H
+      ▼
+[7 Imbalanced Audit & Submitter] src/evaluate_imbalanced.py -> reports/final_imbalanced_diagnostics.json
+      │                         submissions/{submission,submission_rank_blend,submission_safe_blend}.csv
+      ▼
+[8 Submission Gate & Tests] ──── src/utils.py::validate_submission() & tests/test_pipeline.py
 ```
 
-## 2. Technology Stack & Observed Environment
-- **Hardware:** Windows host, 24 logical CPU cores, NVIDIA GeForce RTX 4060 Laptop GPU (8 GB VRAM).
-- **Python Runtime:** Python `3.13.5`
-- **Data Processing:** `numpy 2.2.4`, `pandas 2.3.3`, `scipy 1.15.2`, `polars 1.43.0`
-- **Model Training:**
-  - `lightgbm 4.6.0` (CPU multi-threaded)
-  - `xgboost 3.0.5` (`tree_method="hist"`, `device="cuda"`, `enable_categorical=True`)
-  - `catboost 1.2.8` (`task_type="GPU"`)
-  - `scikit-learn 1.6.1` (`StratifiedKFold`, `LogisticRegression`, `SplineTransformer`, `QuantileTransformer`, metrics)
-  - `torch 2.8.0+cpu` (CPU neural architectures with entity embeddings)
-  - `optuna 4.5.0` (hyperparameter & ensemble search)
-- **Reporting & Notebooks:** `matplotlib 3.10.6`, `seaborn 0.13.2`, `nbformat 5.10.4`, `jupyter`
+## 3. Components (Actual Module Mapping)
 
-## 3. Folder Structure
-```text
-Credit Card Fraud Detection/
-├── docs/                           # Governance, architecture, methodology, tasks, memory
-├── playground-series-s6e11/        # Read-only competition CSVs (train, test, sample_submission)
-├── src/                            # Modular Python scripts
-│   ├── eda.py                      # Core profiling, adversarial validation, initial plots
-│   ├── eda_deep.py                 # Quantiles, category interactions, linear R^2 & LR probe
-│   ├── eda_micro.py                # Per-age spikes, shallow DT rules, LGBM vs LR diff check
-│   ├── eda_signal_hunt.py          # Multi-model & shallow depth Fold-0 diagnostic
-│   ├── baseline.py                 # 5-fold Stratified LightGBM baseline
-│   ├── features.py                 # Row-level & fold-fit feature/TE transformations
-│   ├── fe_ablation.py              # 5-fold ablation benchmark across feature groups
-│   └── tune_and_prune.py           # Fold-0 shallow depth & selective FE + Spline-GAM probe
-├── oof/                            # Out-of-fold & test prediction arrays (.npy)
-├── submissions/                    # Schema-validated Kaggle submission CSVs
-├── reports/                        # Plots (.png), feature summaries (.csv), metrics (.json)
-├── catboost_info/                  # Auto-generated CatBoost logs (should be routed/cleaned)
-└── notebooks/                      # (Planned) Self-contained Kaggle-ready .ipynb
-```
+| Component | Target Doc Role | Actual Location(s) | Input → Output |
+|---|---|---|---|
+| Data access & splits | `src/data.py`, `src/cv.py` | `src/utils.py` | Read-only CSVs → downcast DataFrames + 5-fold splits |
+| Submission gate | `scripts/validate_submission.py` | `src/utils.py::validate_submission()` | DataFrame + `sample_submission.csv` → pass or `AssertionError` |
+| EDA & Error forensics | Exploratory scripts | `src/eda*.py`, `src/probe_error_and_exact_te.py`, `src/probe_*` | CSVs & OOFs → `reports/*.json`, `.csv`, `.png` |
+| Baseline trainer | Initial trainer | `src/baseline.py` | Raw `24` features → `baseline_lgb_{oof,test}.npy`, `submissions/baseline_lgb.csv` |
+| Original-data oracles | Out-of-dataset priors | `src/train_orig_oracle.py`, `src/train_orig_oracle_v2.py` | `credit_card_fraud_2026.csv` → `oof/orig_oracle*.npz` |
+| Feature views (B → E) | `src/features.py` | `src/features.py`, `src/build_view_{b,c,d,d_plus,e}.py` | DataFrames + fold idx → `(X_tr, X_va, X_te)` (`96`..`151` cols) |
+| Level-1 trainers | `src/train.py`, `src/models.py` | `src/train_*.py`, `src/run_item*_*.py`, `src/calibrate_tabm.py` | Feature views → `oof/oof_*.npy`, `oof/pred_*.npy`, `reports/*_metrics.json` |
+| Ensembler & Submitter | `src/ensemble.py`, `src/submit.py` | `src/ensemble.py` | Saved `oof/*.npy` → 3 validated CSVs + `reports/item9_ensemble_results.json` |
+| Imbalanced diagnostics | Evaluation reporter | `src/evaluate_imbalanced.py` | OOF arrays → `reports/final_imbalanced_diagnostics.json` |
+| Kaggle packaging | Deployment notebook | `notebooks/s6e11_final_pipeline.ipynb` | Self-contained 8-cell `.ipynb` |
+| Automated tests & CI | Verification suite | `tests/test_pipeline.py`, `.github/workflows/ci.yml`, `pyproject.toml` | `pytest` (`9` tests locally, `5` CI-safe) |
 
-## 4. Pipeline Subsystems & Component Interactions
-1. **Preprocessing & Feature Architecture (`src/features.py`):**
-   - *Stateless Stage (`add_row_features`):* Casts booleans to `int8`, builds cutoff flags, ratios, cyclic transforms, and risk-flag interactions.
-   - *Stateful Fold-Fit Stage (`fit_transform_fold_features`):* Accepts `(X_tr, y_tr, X_va, X_te)`. Computes group z-scores/ratios, Ridge residuals, and frequency maps strictly on `X_tr`. Computes **inner 5-fold `pd.factorize` + `np.bincount` smoothed centered log-odds (WOE) target encodings** inside `X_tr` to prevent leakage into tree splits.
-2. **Training & Evaluation Architecture:**
-   - All trainers share `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)` on `train.csv` so all `oof/<model>_oof.npy` vectors (`699,960`) align identically.
-   - *(Gap identified in audit)*: Currently `validate_submission()` lives inside `src/baseline.py`, and evaluation only computes `ROC-AUC` and `LogLoss`. Shared `src/utils.py` (validation + comprehensive imbalanced metrics: ROC-AUC, PR-AUC, F1/Precision/Recall, Confusion Matrix) will centralize evaluation before multi-model training.
-3. **Prediction & Ensembling Workflow:**
-   - Each model averages 5 fold models over `test.csv` (`299,984`) into `oof/<model>_test.npy`.
-   - Level-2 ensembler loads OOF vectors, fits blend weights in log-odds/rank space via nested 5-fold CV (preventing meta-overfitting), evaluates all imbalanced metrics, and writes `submissions/submission.csv`.
-4. **Integration Points:**
-   - Local execution reads `playground-series-s6e11/`.
-   - Kaggle Notebook (`Phase 11/14`) will auto-detect `/kaggle/input/playground-series-s6e11/` and optionally mount `/kaggle/input/datasets/uditjain13/credit-card-fraud-detection-2026/credit_card_fraud_2026.csv` strictly inside training folds.
+**Dependency invariant:** Neither `src/` nor `tests/` executes `notebooks/`; `ensemble.py` and `evaluate_imbalanced.py` consume only persisted `oof/*.npy` arrays and `reports/item9_ensemble_results.json` without retraining any Level-1 model. Note also: `build_view_d.py` imports `EXACT_CODEBOOK_9` / `multismooth_woe_te` from `tune_view_d_fold0.py`, which lazy-imports `CatBoostClassifier` inside `eval_fold0_catboost()` (`3a864bc`) so CI collection stays free of heavy GPU packages.
 
-## 5. Scalability Considerations & Architectural Trade-Offs
-- **Vectorized TE vs. Pandas Groupby:** Replacing string `.groupby()` with `pd.factorize` + `np.bincount` cut inner-5-fold TE overhead across 700k rows from ~50s to <1s per fold.
-- **Shallow Trees vs. Deep Trees:** Ablations proved `num_leaves=3..5` with higher `min_child_samples` beats `num_leaves=31` by `> +0.0016` AUC on raw features, trading more boosting iterations (`~2000–5000`) for substantially lower variance.
-- **Selective Features vs. High-Dimensional Feature Bloat:** Collinear ratios diluted `colsample_bytree` in shallow trees (`-0.00037` AUC), favoring compact high-signal encodings + orthogonal non-tree models (`Spline-GAM` + `PyTorch Tabular NN`) over brute-force feature generation.
-- **GPU vs. CPU Allocation:** XGBoost and CatBoost run on RTX 4060 GPU; LightGBM, LogisticRegression, and PyTorch run on 24 CPU cores (`torch 2.8.0+cpu`), avoiding single-process GPU memory bottlenecks (`8 GB VRAM`).
+## 4. Technology stack (Verified Environment)
+
+| Layer | Choice | Observed Local Version | License (Standard OSI) |
+|---|---|---|---|
+| Runtime | Python | `3.13.5` | PSF |
+| Numerical arrays | `numpy`, `pandas`, `scipy` | `2.2.4`, `2.3.3`, `1.15.2` | BSD-3-Clause |
+| Classical ML & metrics | `scikit-learn` | `1.6.1` | BSD-3-Clause |
+| Gradient boosting | `lightgbm`, `xgboost`, `catboost` | `4.6.0`, `3.0.5`, `1.2.8` | MIT, Apache-2.0, Apache-2.0 |
+| Deep learning | `torch` | `2.8.0+cpu` | BSD-3-Clause |
+| Visualization | `matplotlib`, `seaborn` | `3.10.6`, `0.13.2` | PSF-based, BSD-3-Clause |
+| Notebook & testing | `nbformat`, `pytest`, `psutil` | `5.10.4`, `9.1.1`, `7.0.0` | BSD-3-Clause, MIT, BSD-3-Clause |
+
+Note: `polars` / `optuna` are not required by `requirements.txt` (`requirements.txt` pins minimum bounds for the `13` packages above); GitHub Actions CI installs only `numpy`, `pandas`, `scipy`, `scikit-learn`, `lightgbm`, `nbformat`, and `pytest`.
+
+## 5. Data flow and contracts
+
+| Artifact Group | Actual Path | Format & Precision | Verified Contract |
+|---|---|---|---|
+| Raw competition CSVs | `playground-series-s6e11/{train,test,sample_submission}.csv` | CSV (strictly read-only, gitignored) | Exact row counts `699,960` / `299,984`; SHA-256 recorded in [data_card.md](data_card.md) |
+| External original CSV | `playground-series-s6e11/External/credit_card_fraud_2026.csv` | CSV (`20,000 × 26`, read-only) | Exact 24-feature alignment; oracle-only usage (`keep_orig_train_aug = False`) |
+| Oracle logit caches | `oof/orig_oracle_features.npz`, `oof/orig_oracle_v2_features.npz` | Compressed NPZ | Out-of-fold on orig + fold-averaged logits on comp (`tr`/`te`) |
+| Level-1 OOF arrays | `oof/oof_<model>.npy` (`45` models) + `oof/baseline_lgb_oof.npy` | `float64`, shape `(699960,)` | Row `i` matches `train.csv` index `i`; produced strictly out-of-fold |
+| Level-1 test arrays | `oof/pred_<model>.npy` (`45` models) + `oof/baseline_lgb_test.npy` | `float64`, shape `(299984,)` | Row `j` matches `test.csv` index `j`; 5-fold arithmetic or logit mean |
+| Experiment metrics | `reports/*_metrics.json`, `reports/item9_ensemble_results.json` | UTF-8 JSON | Overall AUC, LogLoss, fold AUCs, weights, dedup cutoffs |
+| Submission CSVs | `submissions/{submission,submission_rank_blend,submission_safe_blend}.csv` + legacy anchors | CSV `id,is_fraud` (`299,984` rows) | Verified via `validate_submission()`; `id` matches `sample_submission.csv` |
+| Imbalanced diagnostics | `reports/final_imbalanced_diagnostics.json` | JSON | Slot 1 & `lgb_vd_3seed` ROC-AUC, PR-AUC, Brier, LogLoss, Top-K%/F1-opt CM |
+
+## 6. Preprocessing & Multi-View Feature Architecture
+
+1. **Downcasting & Memory Hygiene (`utils.load_raw_data`):** Booleans → `int8`, floats → `float32`, non-ID ints → `int32`; raw DataFrames freed via `gc.collect()` immediately.
+2. **Label-Free Combined Transforms:** Finite discrete-codebook frequency counts (`train + test` combined, zero labels), ratio/difference domain checks, and `q32`/`q64` fold-fit quantile bins. Note: quantiles fit on `X_tr` only inside fold transforms (`build_view_*_fold`).
+3. **Strict Inner-OOF Target Encoding (`features._smoothed_woe_te` & `tune_view_d_fold0.multismooth_woe_te`):** Fit strictly via inner 5-fold Stratified CV inside `X_tr` using vectorized `pd.factorize` / `np.unique` + `np.bincount` smoothed centered log-odds (`prior = y_in_tr.mean()`).
+   - **View B (`96` cols):** Oracle v1 meta-logits + priors + domain + 18 2-way inner-OOF TEs (`smooth_m=20`).
+   - **View C (`125` cols):** Pruned top `74/96` View B cols + feature-only group z-scores/pct-ranks/diffs + `cvv_auth_interaction`.
+   - **View D (`134` cols):** View C + `9` exact discrete-numeric codebook inner-OOF log-odds TEs (`EXACT_CODEBOOK_9`, `smooth_m=10.0`).
+   - **View D+ (`151` cols):** View D + `9` codebook `log1p(count)` + `8` discrete/bin TEs (`smooth_m=10.0`).
+   - **View E (`143` cols):** View D (`134`) + `3` upgraded v2 oracle logits (`orig_stump_logit`, `orig_gam_logit`, `orig_v2_blend_logit`) + `6` exact 2-way codebook TEs (`EXACT_2WAY_PAIRS_6`, `smooth_m=15.0`).
+
+## 7. Scalability, Concurrency & Architectural Trade-Offs
+
+- **Concurrency Gate (`RAM < 11.5 GiB`):** Maximum `1` GPU worker (`RTX 4060`, `gpu_ram_part=0.75`) + `10`-thread CPU worker (`OMP/MKL/NUMEXPR_NUM_THREADS=10`, `n_jobs=10`), serializing GPU runs and CPU neural training (`torch 2.8.0+cpu`, `nn_emb_ve` `645.9s`).
+- **Why Oracle Meta-Features Beat Row Appending:** Appending `20,000` original rows directly into outer training folds degraded 5-fold CV by `-0.000220` (`0.947842` vs `0.948062`) due to synthetic calibration drift; out-of-dataset 5-fold oracles transferred cleanly via View B–E.
+- **Why Rank-Logit LR + `r <= 0.999` Pruning:** Rank-logit preserves heavy tail discrimination; deduplicating near-clones at Spearman `r <= 0.999` (`39/45` models kept, dropping `6` clones `> 0.999`) with L2 `C=0.10` achieved **`0.949422`**, outperforming aggressive pruning (`r <= 0.997` → `0.949360`, `r <= 0.995` → `0.949365`) and unpruned `F1` (`0.949379`).
+- **Why CI Decoupling Instead of Heavy Cloud Dependencies:** Deferring `build_view_d`/`build_view_e` imports inside `@pytest.mark.requires_kaggle_data` tests and lazy-importing `CatBoostClassifier` in `tune_view_d_fold0.py` keeps GitHub Actions fast (`< 5s`) without `catboost`/`xgboost`/`torch`.
+
+## 8. Maintenance
+
+Matches the actual repository at commit `3a864bc` (+ synced `docs/`). Code behavior wins if any discrepancy arises.

@@ -1,17 +1,42 @@
-# Security, Privacy & Competition Compliance
+# Security — Data, Dependency and Competition-Rule Safeguards
 
-## 1. Data Privacy & Classification
-- All competition files in `playground-series-s6e11/` contain synthetic tabular transaction records with **no real cardholder PII** (no names, card numbers, SSNs, emails, or real merchant IDs).
-- **Zero External Exposure:** Raw competition data and model artifacts remain strictly local inside `Credit Card Fraud Detection/` and are never transmitted to unauthorized third-party services.
+- **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
+- **Status:** v2 · 2026-11-28 · verifies Kaggle competition rule compliance, secret hygiene, privacy redaction, and `.gitignore` coverage
+- **Related:** [rules.md](rules.md) · [decisions.md](decisions.md) · [data_card.md](data_card.md) · [deployment.md](deployment.md) · [testing.md](testing.md)
 
-## 2. Kaggle Competition Rules Compliance (`playground-series-s6e11`)
-- **Section 2.4 (Data Security & Attribution):** Competition data is licensed under CC BY 4.0 for competition/educational/research use and must not be redistributed outside authorized Kaggle channels.
-- **Section 2.6 (External Data & Tools):** Optional use of `uditjain13/credit-card-fraud-detection-2026` (`credit_card_fraud_2026.csv`) is compliant because the dataset is publicly available on Kaggle at zero cost under CC0 Public Domain.
-- **Section 3.4 (Entry Integrity):** Strictly automated ML inference only—zero manual inspection, hand-labeling, or heuristic probing of `test.csv` records.
-- **Section 2.2 (Submission Limits):** Respect the 10 submissions/day cap and 2 final submission selection limit on Kaggle.
+---
 
-## 3. Operational & Code Security Hygiene
-- **Read-Only Input Protection:** Never modify or overwrite files inside `playground-series-s6e11/`.
-- **No Hardcoded Credentials:** Never store Kaggle API keys, tokens, or user paths in source scripts, notebooks, or documentation.
-- **Safe Serialization:** Persist intermediate predictions strictly as typed NumPy arrays (`.npy`) and JSON metrics (`.json`)—avoid `pickle` deserialization of untrusted artifacts.
-- **Sandbox & Dependency Discipline:** Execute all local training inside the standard workspace sandbox without elevating network privileges or adding unvetted external packages.
+## 1. Scope & Threat Model
+
+Offline batch ML pipeline processing synthetic financial tabular records. Key safeguards focus on:
+1. **Competition Rule Compliance (`rules §2.4, §2.6, §3.4–3.6`):** No raw CSV publication outside Kaggle, CC0 public external dataset compliance, no test-set manual labeling/probing, OSI-compatible codebase.
+2. **Privacy & Handle Redaction (`ADR-016`):** Ensure personal Kaggle handles and machine usernames never appear in committed files, notebooks, docs, or `assets/` images.
+3. **Credential Hygiene:** Never read, store, commit, or print Kaggle API keys (`kaggle.json`), tokens, or `.env` secrets.
+4. **Artifact & Serialization Integrity:** Strict schema/bound gates on submissions; `.npy`/`.json` storage only (zero untrusted pickle deserialization).
+
+## 2. Competition Data Protection & AI Exposure (`ADR-0007`)
+
+- **Synthetic Data, Strict Boundaries:** Even though `train.csv` and `test.csv` are synthetic (zero PII), they remain governed by Kaggle Rules §2.4 (CC BY 4.0 + no unauthorized external redistribution).
+- **Read-Only Local Vault:** Competition files live exclusively inside `playground-series-s6e11/` (gitignored, never edited, never pushed to GitHub).
+- **Minimal AI Exposure Enforced:** Throughout development, only column names, aggregate statistics (`eda_summary.json`, `eda_numeric_summary.csv`), synthetic unit fixtures, and OOF metrics were inspected — zero raw CSV rows pasted or committed.
+
+## 3. Repository Exclusion Hygiene (Verified [`.gitignore`](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/.gitignore))
+
+Tracked GitHub repository (`HarshkumarG007/credit-card-fraud-ensemble-s6e11`) excludes all sensitive and bulky runtime artifacts:
+- Raw/external CSVs: `playground-series-s6e11/`, `external/`
+- Predictions & submissions: `oof/`, `submissions/`
+- Caches & temporary tool dirs: `__pycache__/`, `*.py[cod]`, `.pytest_cache/`, `catboost_info/`, `reports/catboost_info/`, `*.tmp`, `*.log`, `.DS_Store`, `Thumbs.db`
+
+## 4. Dependency & Serialization Security
+
+- All 13 runtime/test dependencies in `requirements.txt` are installed from PyPI using OSI-approved licenses (`BSD-3-Clause`, `MIT`, `Apache-2.0`, `PSF`).
+- External `credit_card_fraud_2026.csv` (`20,000` rows, CC0 Public Domain) is validated purely read-only by schema in `src/utils.py::load_original_data()` and never appended into outer training folds (`ADR-0006` / `ADR-009`).
+- Intermediate model outputs serialize solely via `.npy`, `.npz`, `.json`, and `.csv`; zero untrusted `.pkl` or `.joblib` binaries loaded.
+
+## 5. Pre-Submission & Public Repo Security Checklist — Verified
+
+- [x] Zero raw competition CSVs (`playground-series-s6e11/`), `.npy` arrays, or submissions tracked in git (`git status` / `.gitignore` verified).
+- [x] Zero Kaggle API keys, tokens, `.env` secrets, or personal absolute paths in tracked source scripts or `notebooks/s6e11_final_pipeline.ipynb`.
+- [x] Personal Kaggle handle redacted in [assets/kaggle_leaderboard.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/assets/kaggle_leaderboard.png) and scrubbed from all docs (`Select-String` verified clean).
+- [x] `playground-series-s6e11/` intact and strictly unmodified (SHA-256 verified in `data_card.md §6`).
+- [x] All dependencies OSI-approved and competition-compliant; GitHub Actions CI executes without GPU/cloud secret exposure.
