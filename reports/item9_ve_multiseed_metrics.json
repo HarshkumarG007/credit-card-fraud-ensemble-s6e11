@@ -1,0 +1,30 @@
+{
+  "lgb_ve_3seed": {
+    "skipped_view_e": true,
+    "ve_auc": 0.9487627658233899,
+    "best_vd_name": "lgb_L3_vd",
+    "best_vd_auc": 0.9488229353675789,
+    "preserved_bag": "lgb_vd_3seed",
+    "preserved_bag_auc": 0.9488777868337217
+  },
+  "xgb_ve_3seed": {
+    "skipped_view_e": true,
+    "ve_auc": 0.9485394120767134,
+    "best_vd_name": "xgb_lg4_vd",
+    "best_vd_auc": 0.948700731626921,
+    "preserved_bag": "xgb_vd_3seed",
+    "preserved_bag_auc": 0.9487529286530568
+  },
+  "cat_ve_3seed": {
+    "skipped_view_e": false,
+    "base_config": "cat_ve",
+    "seed_aucs": {
+      "42": 0.9474229813088373,
+      "2026": 0.9473025223974555,
+      "777": 0.9474436602236948
+    },
+    "bag_3seed_oof_auc": 0.9475454811888183,
+    "bag_3seed_oof_logloss": 0.045199952860025414,
+    "delta_vs_seed42": 0.00012249987998103062
+  }
+}

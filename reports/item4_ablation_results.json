@@ -1,0 +1,229 @@
+[
+  {
+    "name": "raw_e2_tight_prior_L5_b255",
+    "variant": "raw_e2",
+    "n_cols": 38,
+    "oof_auc": 0.947431,
+    "delta_vs_anchor": -7.8e-05,
+    "oof_logloss": 0.045487,
+    "mean_fold_auc": 0.947571,
+    "best_iters": [
+      1568,
+      1314,
+      1245,
+      493,
+      1861
+    ],
+    "max_bin": 255,
+    "num_leaves": 5,
+    "colsample_bytree": 0.7,
+    "time_s": 92.9
+  },
+  {
+    "name": "raw_L4_b512_cs05",
+    "variant": "raw",
+    "n_cols": 24,
+    "oof_auc": 0.947893,
+    "delta_vs_anchor": 0.000384,
+    "oof_logloss": 0.045188,
+    "mean_fold_auc": 0.947942,
+    "best_iters": [
+      4298,
+      4179,
+      3651,
+      2523,
+      4144
+    ],
+    "max_bin": 512,
+    "num_leaves": 4,
+    "colsample_bytree": 0.5,
+    "time_s": 191.0
+  },
+  {
+    "name": "raw_e2_L4_b512_cs05",
+    "variant": "raw_e2",
+    "n_cols": 38,
+    "oof_auc": 0.947808,
+    "delta_vs_anchor": 0.000299,
+    "oof_logloss": 0.045324,
+    "mean_fold_auc": 0.947897,
+    "best_iters": [
+      2025,
+      3262,
+      2909,
+      1554,
+      4101
+    ],
+    "max_bin": 512,
+    "num_leaves": 4,
+    "colsample_bytree": 0.5,
+    "time_s": 180.7
+  },
+  {
+    "name": "sel_rich_te_L4_b512_cs05",
+    "variant": "sel_rich_te",
+    "n_cols": 57,
+    "oof_auc": 0.947745,
+    "delta_vs_anchor": 0.000236,
+    "oof_logloss": 0.045221,
+    "mean_fold_auc": 0.947833,
+    "best_iters": [
+      1561,
+      1538,
+      1516,
+      1290,
+      1955
+    ],
+    "max_bin": 512,
+    "num_leaves": 4,
+    "colsample_bytree": 0.5,
+    "time_s": 137.1
+  },
+  {
+    "name": "targeted_2way_L4_b512_cs05",
+    "variant": "targeted_2way",
+    "n_cols": 56,
+    "oof_auc": 0.947486,
+    "delta_vs_anchor": -2.3e-05,
+    "oof_logloss": 0.045277,
+    "mean_fold_auc": 0.947557,
+    "best_iters": [
+      1911,
+      2273,
+      2986,
+      2744,
+      3554
+    ],
+    "max_bin": 512,
+    "num_leaves": 4,
+    "colsample_bytree": 0.5,
+    "time_s": 198.6
+  },
+  {
+    "name": "raw_L2_b1024_cs05",
+    "variant": "raw",
+    "n_cols": 24,
+    "oof_auc": 0.947163,
+    "delta_vs_anchor": -0.000346,
+    "oof_logloss": 0.045391,
+    "mean_fold_auc": 0.9472,
+    "best_iters": [
+      8265,
+      8074,
+      9451,
+      5169,
+      9995
+    ],
+    "max_bin": 1024,
+    "num_leaves": 2,
+    "colsample_bytree": 0.5,
+    "time_s": 423.6
+  },
+  {
+    "name": "raw_L3_b512_cs05",
+    "variant": "raw",
+    "n_cols": 24,
+    "oof_auc": 0.947864,
+    "delta_vs_anchor": 0.000355,
+    "oof_logloss": 0.045186,
+    "mean_fold_auc": 0.947917,
+    "best_iters": [
+      5421,
+      4886,
+      4671,
+      2717,
+      5504
+    ],
+    "max_bin": 512,
+    "num_leaves": 3,
+    "colsample_bytree": 0.5,
+    "time_s": 255.4
+  },
+  {
+    "name": "raw_L3_b1024_cs045",
+    "variant": "raw",
+    "n_cols": 24,
+    "oof_auc": 0.948018,
+    "delta_vs_anchor": 0.000509,
+    "oof_logloss": 0.045136,
+    "mean_fold_auc": 0.948049,
+    "best_iters": [
+      5579,
+      4999,
+      5212,
+      3782,
+      4709
+    ],
+    "max_bin": 1024,
+    "num_leaves": 3,
+    "colsample_bytree": 0.45,
+    "time_s": 266.3
+  },
+  {
+    "name": "raw_L4_b1024_cs045",
+    "variant": "raw",
+    "n_cols": 24,
+    "oof_auc": 0.948062,
+    "delta_vs_anchor": 0.000553,
+    "oof_logloss": 0.045125,
+    "mean_fold_auc": 0.948096,
+    "best_iters": [
+      4015,
+      4352,
+      3506,
+      2887,
+      4073
+    ],
+    "max_bin": 1024,
+    "num_leaves": 4,
+    "colsample_bytree": 0.45,
+    "time_s": 225.1
+  },
+  {
+    "name": "raw_L5_b1024_cs045",
+    "variant": "raw",
+    "n_cols": 24,
+    "oof_auc": 0.947894,
+    "delta_vs_anchor": 0.000385,
+    "oof_logloss": 0.045167,
+    "mean_fold_auc": 0.947925,
+    "best_iters": [
+      3505,
+      2858,
+      3647,
+      2390,
+      2947
+    ],
+    "max_bin": 1024,
+    "num_leaves": 5,
+    "colsample_bytree": 0.45,
+    "time_s": 191.8
+  },
+  {
+    "name": "raw_L3_b1024_cs06",
+    "variant": "raw",
+    "n_cols": 24,
+    "oof_auc": 0.9479811158681813,
+    "delta_vs_anchor": 0.000472,
+    "oof_logloss": 0.045134982128391746,
+    "mean_fold_auc": 0.9480318574100728,
+    "fold_aucs": [
+      0.9464120261087564,
+      0.9498200867194541,
+      0.9524326548495406,
+      0.9477015045583038,
+      0.9437930148143093
+    ],
+    "best_iters": [
+      5233,
+      6116,
+      4306,
+      3666,
+      6257
+    ],
+    "max_bin": 1024,
+    "num_leaves": 3,
+    "colsample_bytree": 0.6,
+    "time_s": 263.8
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "train_shape": [
+    699960,
+    26
+  ],
+  "test_shape": [
+    299984,
+    25
+  ],
+  "fraud_rate": 0.016699525687182123,
+  "fraud_count": 11689,
+  "train_dups": 0,
+  "test_dups": 0,
+  "test_in_train_dups": 0,
+  "adversarial_auc": 0.5006311252509614,
+  "probe_fold0_auc": 0.9434510444965084,
+  "probe_best_iter": 387,
+  "domain_checks": {
+    "amount_gt_balance": 0.010672038402194411,
+    "amount_gt_balance_fraud_rate": 0.024765729585006693,
+    "amount_le_balance_fraud_rate": 0.016612514260133722,
+    "card_age_yrs_gt_cust_age": 0.0,
+    "card_age_yrs_gt_cust_age_minus18": 0.06014915138007886,
+    "hours_gt_24_and_txncnt_gt_0": 0.022739870849762842,
+    "zero_balance_frac": 0.0,
+    "zero_distance_frac": 1.7143836790673752e-05
+  }
+}

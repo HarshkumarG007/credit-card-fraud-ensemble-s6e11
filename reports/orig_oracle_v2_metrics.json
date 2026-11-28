@@ -1,0 +1,43 @@
+{
+  "orig_rows": 20000,
+  "v1_comp_blend_auc_ref": 0.933442,
+  "orig_lgb_stump": {
+    "orig_auc": 0.9429009018497756,
+    "orig_logloss": 0.05055583611122362,
+    "comp_transfer_auc": 0.933789174960816,
+    "delta_vs_v1": 0.000347,
+    "best_iters": [
+      1524,
+      1237,
+      2278,
+      1983,
+      1907
+    ]
+  },
+  "orig_cat_d2": {
+    "orig_auc": 0.9411805921580224,
+    "orig_logloss": 0.05048351421040426,
+    "comp_transfer_auc": 0.932100247218238,
+    "delta_vs_v1": -0.001342,
+    "best_iters": [
+      935,
+      1660,
+      2164,
+      967,
+      1378
+    ]
+  },
+  "orig_spline_gam": {
+    "orig_auc": 0.9351302512693398,
+    "orig_logloss": 0.05228915270520057,
+    "comp_transfer_auc": 0.9233475888058311,
+    "delta_vs_v1": -0.010094,
+    "dim": 295
+  },
+  "orig_v2_blend": {
+    "orig_auc": 0.9432806422849602,
+    "comp_transfer_auc": 0.9329118253304111,
+    "delta_vs_v1": -0.00053
+  },
+  "runtime_sec": 256.2
+}

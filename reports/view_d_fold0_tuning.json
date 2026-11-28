@@ -1,0 +1,296 @@
+{
+  "lgb_vc_fold0_ref": 0.946768,
+  "cat_vc_fold0_ref": 0.94495,
+  "overlap_stats": {
+    "amount_usd": {
+      "orig_nunique": 12782,
+      "train_overlap_pct": 97.36,
+      "test_overlap_pct": 97.35
+    },
+    "account_balance_usd": {
+      "orig_nunique": 19629,
+      "train_overlap_pct": 84.83,
+      "test_overlap_pct": 84.88
+    },
+    "merchant_risk_score": {
+      "orig_nunique": 940,
+      "train_overlap_pct": 99.99,
+      "test_overlap_pct": 99.99
+    },
+    "velocity_score": {
+      "orig_nunique": 634,
+      "train_overlap_pct": 99.97,
+      "test_overlap_pct": 99.97
+    },
+    "distance_from_home_km": {
+      "orig_nunique": 6121,
+      "train_overlap_pct": 99.54,
+      "test_overlap_pct": 99.55
+    },
+    "hours_since_last_txn": {
+      "orig_nunique": 3296,
+      "train_overlap_pct": 99.56,
+      "test_overlap_pct": 99.56
+    },
+    "card_age_months": {
+      "orig_nunique": 52,
+      "train_overlap_pct": 100.0,
+      "test_overlap_pct": 100.0
+    },
+    "customer_age": {
+      "orig_nunique": 64,
+      "train_overlap_pct": 100.0,
+      "test_overlap_pct": 100.0
+    },
+    "txn_count_last_24h": {
+      "orig_nunique": 13,
+      "train_overlap_pct": 100.0,
+      "test_overlap_pct": 100.0
+    }
+  },
+  "high_overlap_cols_gt50": [
+    "amount_usd",
+    "account_balance_usd",
+    "merchant_risk_score",
+    "velocity_score",
+    "distance_from_home_km",
+    "hours_since_last_txn",
+    "card_age_months",
+    "customer_age",
+    "txn_count_last_24h"
+  ],
+  "lgb_results": [
+    {
+      "block": "VD_m5_only",
+      "added_cols": 9,
+      "fold0_auc": 0.9475689434434877,
+      "fold0_logloss": 0.04547347402670869,
+      "best_iter": 3516,
+      "time_s": 57.6,
+      "top_added_gain_pct": [
+        [
+          "vd_te_customer_age_m5",
+          1.166
+        ],
+        [
+          "vd_te_merchant_risk_score_m5",
+          0.746
+        ],
+        [
+          "vd_te_hours_since_last_txn_m5",
+          0.534
+        ],
+        [
+          "vd_te_velocity_score_m5",
+          0.351
+        ],
+        [
+          "vd_te_account_balance_usd_m5",
+          0.299
+        ]
+      ],
+      "delta_vs_vc": 0.0008009434434876894
+    },
+    {
+      "block": "VD_m10_only",
+      "added_cols": 9,
+      "fold0_auc": 0.9475968296958655,
+      "fold0_logloss": 0.04545538772098428,
+      "best_iter": 3748,
+      "time_s": 62.6,
+      "top_added_gain_pct": [
+        [
+          "vd_te_customer_age_m10",
+          1.168
+        ],
+        [
+          "vd_te_merchant_risk_score_m10",
+          0.754
+        ],
+        [
+          "vd_te_hours_since_last_txn_m10",
+          0.54
+        ],
+        [
+          "vd_te_velocity_score_m10",
+          0.342
+        ],
+        [
+          "vd_te_account_balance_usd_m10",
+          0.314
+        ]
+      ],
+      "delta_vs_vc": 0.0008288296958653962
+    },
+    {
+      "block": "VD_m20_only",
+      "added_cols": 9,
+      "fold0_auc": 0.9475176502709898,
+      "fold0_logloss": 0.04547303814857524,
+      "best_iter": 3758,
+      "time_s": 62.0,
+      "top_added_gain_pct": [
+        [
+          "vd_te_customer_age_m20",
+          1.198
+        ],
+        [
+          "vd_te_merchant_risk_score_m20",
+          0.736
+        ],
+        [
+          "vd_te_hours_since_last_txn_m20",
+          0.565
+        ],
+        [
+          "vd_te_velocity_score_m20",
+          0.346
+        ],
+        [
+          "vd_te_account_balance_usd_m20",
+          0.309
+        ]
+      ],
+      "delta_vs_vc": 0.0007496502709897213
+    },
+    {
+      "block": "VD_m50_only",
+      "added_cols": 9,
+      "fold0_auc": 0.9475878337294867,
+      "fold0_logloss": 0.04546646714500949,
+      "best_iter": 3491,
+      "time_s": 57.4,
+      "top_added_gain_pct": [
+        [
+          "vd_te_customer_age_m50",
+          1.152
+        ],
+        [
+          "vd_te_merchant_risk_score_m50",
+          0.711
+        ],
+        [
+          "vd_te_hours_since_last_txn_m50",
+          0.591
+        ],
+        [
+          "vd_te_velocity_score_m50",
+          0.358
+        ],
+        [
+          "vd_te_account_balance_usd_m50",
+          0.295
+        ]
+      ],
+      "delta_vs_vc": 0.0008198337294866853
+    },
+    {
+      "block": "VD_multiscale_m5_m50",
+      "added_cols": 18,
+      "fold0_auc": 0.9475485051301021,
+      "fold0_logloss": 0.045483908970396565,
+      "best_iter": 4206,
+      "time_s": 69.4,
+      "top_added_gain_pct": [
+        [
+          "vd_te_customer_age_m5",
+          1.042
+        ],
+        [
+          "vd_te_hours_since_last_txn_m50",
+          0.485
+        ],
+        [
+          "vd_te_merchant_risk_score_m5",
+          0.442
+        ],
+        [
+          "vd_te_customer_age_m50",
+          0.434
+        ],
+        [
+          "vd_te_merchant_risk_score_m50",
+          0.422
+        ]
+      ],
+      "delta_vs_vc": 0.0007805051301020827
+    },
+    {
+      "block": "VD_m10_only+orig_ex_gt50",
+      "added_cols": 18,
+      "fold0_auc": 0.9473741624313119,
+      "fold0_logloss": 0.045534513963000366,
+      "best_iter": 3242,
+      "time_s": 54.9,
+      "top_added_gain_pct": [
+        [
+          "vd_te_customer_age_m10",
+          1.179
+        ],
+        [
+          "vd_te_merchant_risk_score_m10",
+          0.689
+        ],
+        [
+          "vd_te_hours_since_last_txn_m10",
+          0.515
+        ],
+        [
+          "vd_te_velocity_score_m10",
+          0.304
+        ],
+        [
+          "vd_te_account_balance_usd_m10",
+          0.295
+        ]
+      ],
+      "delta_vs_vc": 0.0006061624313118408
+    }
+  ],
+  "cat_results": [
+    {
+      "model": "Cat_VD_TE_d4",
+      "depth": 4,
+      "float_str_cats": false,
+      "n_cats": 6,
+      "fold0_auc": 0.946025544596734,
+      "delta_vs_cat_vc": 0.0010755445967340904,
+      "fold0_logloss": 0.04605049370818866,
+      "best_iter": 6374,
+      "time_s": 160.0
+    },
+    {
+      "model": "Cat_VD_TE_FloatStr_d4",
+      "depth": 4,
+      "float_str_cats": true,
+      "n_cats": 12,
+      "fold0_auc": 0.9438081880919175,
+      "delta_vs_cat_vc": -0.0011418119080824907,
+      "fold0_logloss": 0.04653136556204159,
+      "best_iter": 1422,
+      "time_s": 59.8
+    },
+    {
+      "model": "Cat_VD_TE_FloatStr_d5",
+      "depth": 5,
+      "float_str_cats": true,
+      "n_cats": 12,
+      "fold0_auc": 0.9434990395624665,
+      "delta_vs_cat_vc": -0.001450960437533455,
+      "fold0_logloss": 0.046584154506492274,
+      "best_iter": 945,
+      "time_s": 54.3
+    }
+  ],
+  "selected_view_d_spec": {
+    "winning_lgb_label": "VD_m10_only",
+    "smooth_ms": [
+      10.0
+    ],
+    "use_orig_exact": false,
+    "orig_exact_cols": [],
+    "cat_depth": 4,
+    "cat_use_float_str": false
+  },
+  "total_time_s": 666.1
+}

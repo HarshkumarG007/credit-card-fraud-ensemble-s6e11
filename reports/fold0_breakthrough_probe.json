@@ -1,0 +1,167 @@
+[
+  {
+    "block": "Base_ViewC_lgb_vc",
+    "added_cols": 0,
+    "fold0_auc": 0.9467679853699601,
+    "fold0_logloss": 0.04580407263307319,
+    "best_iter": 4561,
+    "time_s": 69.9,
+    "top_added_gain_pct": [],
+    "delta_vs_base": 0.0
+  },
+  {
+    "block": "Block_A_ID_RowOrder",
+    "added_cols": 21,
+    "fold0_auc": 0.9466577459257153,
+    "fold0_logloss": 0.045830810479502194,
+    "best_iter": 3478,
+    "time_s": 61.1,
+    "top_added_gain_pct": [
+      [
+        "hours_since_last_txn_id_lead1_diff",
+        0.073
+      ],
+      [
+        "amount_usd_id_lead1_diff",
+        0.071
+      ],
+      [
+        "id_raw",
+        0.065
+      ],
+      [
+        "amount_usd_id_lag1_diff",
+        0.058
+      ],
+      [
+        "merchant_risk_score_id_lag1_diff",
+        0.058
+      ]
+    ],
+    "delta_vs_base": -0.00011023944424481957
+  },
+  {
+    "block": "Block_B_Orig_kNN_Exact",
+    "added_cols": 14,
+    "fold0_auc": 0.9464282710708483,
+    "fold0_logloss": 0.045884232209477384,
+    "best_iter": 3020,
+    "time_s": 53.2,
+    "top_added_gain_pct": [
+      [
+        "orig_knn_log_ratio_25",
+        9.028
+      ],
+      [
+        "orig_knn_log_ratio_5",
+        2.511
+      ],
+      [
+        "orig_prof_cnt_cvv_flags",
+        0.726
+      ],
+      [
+        "orig_knn_neg_d25",
+        0.123
+      ],
+      [
+        "orig_knn_pos_d25",
+        0.112
+      ]
+    ],
+    "delta_vs_base": -0.00033971429911183737
+  },
+  {
+    "block": "Block_C_PseudoFingerprints",
+    "added_cols": 36,
+    "fold0_auc": 0.9466156445543854,
+    "fold0_logloss": 0.04588361483332461,
+    "best_iter": 3779,
+    "time_s": 66.3,
+    "top_added_gain_pct": [
+      [
+        "vc_blkC_fp_age_ct_cm_dev_hours_since_last_txn_pct",
+        0.13
+      ],
+      [
+        "vc_blkC_fp_age_ct_cm_logcnt",
+        0.097
+      ],
+      [
+        "vc_blkC_fp_age_ct_cm_dev_velocity_score_pct",
+        0.087
+      ],
+      [
+        "vc_blkC_fp_mc_ch_am_merchant_risk_score_pct",
+        0.086
+      ],
+      [
+        "vc_blkC_fp_age_ct_cm_hours_since_last_txn_z",
+        0.075
+      ]
+    ],
+    "delta_vs_base": -0.00015234081557469192
+  },
+  {
+    "block": "Block_D_3Way_4Way_TE",
+    "added_cols": 15,
+    "fold0_auc": 0.946404525325456,
+    "fold0_logloss": 0.045911032477916995,
+    "best_iter": 3707,
+    "time_s": 62.6,
+    "top_added_gain_pct": [
+      [
+        "te_ho_mrs_vel_am_cvv",
+        4.295
+      ],
+      [
+        "te_ho_mrs_am_cvv",
+        3.974
+      ],
+      [
+        "te_ho_am_cvv_new",
+        1.96
+      ],
+      [
+        "te_ho_mrs_vel_cvv",
+        1.075
+      ],
+      [
+        "te_ho_for_ip_vpn_bill",
+        0.983
+      ]
+    ],
+    "delta_vs_base": -0.00036346004450404923
+  },
+  {
+    "block": "Block_E_Kinematic_Ratios",
+    "added_cols": 7,
+    "fold0_auc": 0.9465604564455113,
+    "fold0_logloss": 0.045827513607103874,
+    "best_iter": 4048,
+    "time_s": 65.0,
+    "top_added_gain_pct": [
+      [
+        "total_red_flags",
+        2.984
+      ],
+      [
+        "merchant_cvv_risk",
+        0.304
+      ],
+      [
+        "velocity_cvv_risk",
+        0.125
+      ],
+      [
+        "impossible_travel_speed",
+        0.081
+      ],
+      [
+        "amount_per_txn_24h",
+        0.081
+      ]
+    ],
+    "delta_vs_base": -0.00020752892444875215
+  }
+]

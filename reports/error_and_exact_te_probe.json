@@ -1,0 +1,263 @@
+{
+  "residual_audit": {
+    "overall_mean_ll": 0.04494357073969098,
+    "pos_mean_ll": 1.9533453827130123,
+    "neg_mean_ll": 0.012532923218356869,
+    "pos_loss_share_pct": 72.57977249624032,
+    "top_20_error_subgroups": [
+      {
+        "bucket": "72.9",
+        "n": 132,
+        "fraud_rate": 0.19696969696969696,
+        "mean_pred": 0.1579455540480144,
+        "mean_ll": 0.38529840173315305,
+        "loss_sum": 50.8593890287762,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 8.572937027295092,
+        "loss_share_pct": 0.16167033653393792
+      },
+      {
+        "bucket": "2",
+        "n": 1905,
+        "fraud_rate": 0.41732283464566927,
+        "mean_pred": 0.410883579763877,
+        "mean_ll": 0.3121169879640321,
+        "loss_sum": 594.5828620714811,
+        "feature": "cvv_retry_count",
+        "loss_ratio_vs_global": 6.944641532195671,
+        "loss_share_pct": 1.8900425908384413
+      },
+      {
+        "bucket": "77.2",
+        "n": 106,
+        "fraud_rate": 0.3018867924528302,
+        "mean_pred": 0.2675619001054413,
+        "mean_ll": 0.31109752492679665,
+        "loss_sum": 32.976337642240445,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 6.92195835370191,
+        "loss_share_pct": 0.10482421645414057
+      },
+      {
+        "bucket": "65.5",
+        "n": 173,
+        "fraud_rate": 0.15606936416184972,
+        "mean_pred": 0.1202607033341662,
+        "mean_ll": 0.2890727384965378,
+        "loss_sum": 50.00958375990104,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 6.431904135317162,
+        "loss_share_pct": 0.15896900043000586
+      },
+      {
+        "bucket": "3.56",
+        "n": 160,
+        "fraud_rate": 0.09375,
+        "mean_pred": 0.042951573051211334,
+        "mean_ll": 0.277519614576588,
+        "loss_sum": 44.40313833225409,
+        "feature": "hours_since_last_txn_exact_ge100",
+        "loss_ratio_vs_global": 6.174845701156147,
+        "loss_share_pct": 0.1411473958776192
+      },
+      {
+        "bucket": "71.5",
+        "n": 137,
+        "fraud_rate": 0.1897810218978102,
+        "mean_pred": 0.16645560459614475,
+        "mean_ll": 0.2771251467828818,
+        "loss_sum": 37.96614510925481,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 6.166068744024927,
+        "loss_share_pct": 0.12068567031422012
+      },
+      {
+        "bucket": "72.0",
+        "n": 102,
+        "fraud_rate": 0.18627450980392157,
+        "mean_pred": 0.16901311898398988,
+        "mean_ll": 0.2694359658110489,
+        "loss_sum": 27.482468512726985,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.994983517700389,
+        "loss_share_pct": 0.08736046614169948
+      },
+      {
+        "bucket": "63.9",
+        "n": 156,
+        "fraud_rate": 0.11538461538461539,
+        "mean_pred": 0.10352635102816894,
+        "mean_ll": 0.2552085559665536,
+        "loss_sum": 39.81253473078236,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.678421891413525,
+        "loss_share_pct": 0.12655491957547715
+      },
+      {
+        "bucket": "62.7",
+        "n": 109,
+        "fraud_rate": 0.14678899082568808,
+        "mean_pred": 0.12185390604288729,
+        "mean_ll": 0.2482138671427006,
+        "loss_sum": 27.055311518554365,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.522789201159215,
+        "loss_share_pct": 0.08600263199702189
+      },
+      {
+        "bucket": "77.3",
+        "n": 119,
+        "fraud_rate": 0.2689075630252101,
+        "mean_pred": 0.258025301954124,
+        "mean_ll": 0.24500332103147665,
+        "loss_sum": 29.155395202745723,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.451354153645542,
+        "loss_share_pct": 0.09267831651577511
+      },
+      {
+        "bucket": "70.5",
+        "n": 179,
+        "fraud_rate": 0.13966480446927373,
+        "mean_pred": 0.14552942005632444,
+        "mean_ll": 0.2421784569229772,
+        "loss_sum": 43.34994378921292,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.388500578328601,
+        "loss_share_pct": 0.13779953190479735
+      },
+      {
+        "bucket": "66.9",
+        "n": 102,
+        "fraud_rate": 0.14705882352941177,
+        "mean_pred": 0.12163893863935774,
+        "mean_ll": 0.2412584437455737,
+        "loss_sum": 24.60836126204852,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.368030171499287,
+        "loss_share_pct": 0.07822433817545679
+      },
+      {
+        "bucket": "66.4",
+        "n": 180,
+        "fraud_rate": 0.17222222222222222,
+        "mean_pred": 0.12580034024008663,
+        "mean_ll": 0.23967333929782195,
+        "loss_sum": 43.14120107360795,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.332761401758393,
+        "loss_share_pct": 0.1371359866730257
+      },
+      {
+        "bucket": "65.9",
+        "n": 144,
+        "fraud_rate": 0.14583333333333334,
+        "mean_pred": 0.1428500696818651,
+        "mean_ll": 0.23558902509157134,
+        "loss_sum": 33.92481961318627,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.2418849062100845,
+        "loss_share_pct": 0.10783922316907425
+      },
+      {
+        "bucket": "62.1",
+        "n": 244,
+        "fraud_rate": 0.1680327868852459,
+        "mean_pred": 0.11917392485142198,
+        "mean_ll": 0.23370057758175128,
+        "loss_sum": 57.02294092994731,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.199866715871854,
+        "loss_share_pct": 0.18126285483066637
+      },
+      {
+        "bucket": "648.66",
+        "n": 100,
+        "fraud_rate": 0.08,
+        "mean_pred": 0.04006985051362654,
+        "mean_ll": 0.23160338414218218,
+        "loss_sum": 23.160338414218216,
+        "feature": "amount_usd_exact_ge100",
+        "loss_ratio_vs_global": 5.153203902814212,
+        "loss_share_pct": 0.07362140554909155
+      },
+      {
+        "bucket": "62.4",
+        "n": 124,
+        "fraud_rate": 0.16129032258064516,
+        "mean_pred": 0.1369740782140621,
+        "mean_ll": 0.230496055319975,
+        "loss_sum": 28.5815108596769,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.128565699752405,
+        "loss_share_pct": 0.09085406977102953
+      },
+      {
+        "bucket": "47.0",
+        "n": 113,
+        "fraud_rate": 0.13274336283185842,
+        "mean_pred": 0.10958944567120564,
+        "mean_ll": 0.22785298941652565,
+        "loss_sum": 25.747387804067397,
+        "feature": "velocity_score_exact_ge100",
+        "loss_ratio_vs_global": 5.069757156951974,
+        "loss_share_pct": 0.08184504239321862
+      },
+      {
+        "bucket": "63.5",
+        "n": 233,
+        "fraud_rate": 0.09012875536480687,
+        "mean_pred": 0.08468997820297261,
+        "mean_ll": 0.2278232969816999,
+        "loss_sum": 53.082828196736074,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.069096496609748,
+        "loss_share_pct": 0.16873813985228742
+      },
+      {
+        "bucket": "100.0",
+        "n": 216,
+        "fraud_rate": 0.125,
+        "mean_pred": 0.11110429703984247,
+        "mean_ll": 0.22643191812704838,
+        "loss_sum": 48.90929431544245,
+        "feature": "merchant_risk_score_exact_ge100",
+        "loss_ratio_vs_global": 5.038138145242646,
+        "loss_share_pct": 0.15547143256363385
+      }
+    ]
+  },
+  "exact_num_te_probe": {
+    "block": "Exact_Num_As_Cat_TE_Freq",
+    "added_cols": 30,
+    "fold0_auc": 0.9475432704350845,
+    "fold0_logloss": 0.04550013661322333,
+    "best_iter": 3935,
+    "time_s": 67.1,
+    "top_added_gain_pct": [
+      [
+        "ex_te_customer_age_raw",
+        1.089
+      ],
+      [
+        "ex_te_merchant_risk_score_raw",
+        0.508
+      ],
+      [
+        "ex_te_hours_since_last_txn_raw",
+        0.399
+      ],
+      [
+        "ex_te_velocity_score_raw",
+        0.265
+      ],
+      [
+        "ex_te_hours_since_last_txn_r2",
+        0.258
+      ]
+    ],
+    "base_fold0_ref": 0.946768,
+    "delta_vs_base": 0.0007752704350844075,
+    "prep_plus_fit_time_s": 91.5
+  }
+}

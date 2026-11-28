@@ -1,0 +1,21 @@
+# Raw competition & external datasets (kept local & read-only)
+playground-series-s6e11/
+external/
+
+# Large out-of-fold / test prediction arrays & generated submission CSVs
+oof/
+submissions/
+
+# Python / Pytest / Tooling caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+catboost_info/
+reports/catboost_info/
+*.tmp
+*.log
+
+# OS / IDE metadata
+.DS_Store
+Thumbs.db

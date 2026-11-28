@@ -1,0 +1,29 @@
+{
+  "orig_rows": 20000,
+  "orig_fraud_rate": 0.01695,
+  "oracle_lgb_orig_auc": 0.9393369530953797,
+  "oracle_lgb_comp_train_auc": 0.9320883623672289,
+  "oracle_cat_orig_auc": 0.9306192769808129,
+  "oracle_cat_comp_train_auc": 0.9316594990548799,
+  "oracle_blend_orig_auc": 0.9377633783485536,
+  "oracle_blend_comp_train_auc": 0.9334420319317371,
+  "aug_ablation_oof_auc": 0.947842405327862,
+  "aug_ablation_logloss": 0.045160366145254795,
+  "aug_ablation_delta_vs_item4": -0.00022,
+  "keep_orig_train_aug": false,
+  "aug_fold_aucs": [
+    0.9463067229446118,
+    0.9494668747268711,
+    0.952462138897164,
+    0.9480094231625211,
+    0.9432603040392257
+  ],
+  "aug_best_iters": [
+    3949,
+    4541,
+    3575,
+    3409,
+    4893
+  ],
+  "runtime_sec": 407.3
+}
