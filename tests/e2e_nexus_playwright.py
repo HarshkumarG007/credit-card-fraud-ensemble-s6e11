@@ -135,10 +135,14 @@ def run_desktop_journey(page: Page) -> None:
     page.get_by_role("button", name="2D: WebGL Safe").click()
     expect(page.get_by_role("button", name="3D: Full")).to_be_visible()
 
-    # Enter Command Center (Env 01)
+    # Enter Command Center (Env 01) + test accessible 3D Camera Preset Toolbar & hotkey
     page.get_by_role("button", name=re.compile(r"ENTER INTELLIGENCE CENTER", re.I)).click()
     expect(page.locator('nav[aria-label="NEXUS Environments"]')).to_be_visible()
     expect(page.get_by_text("0.949422").first).to_be_visible()
+    mds_top_btn = page.get_by_role("button", name=re.compile(r"Top Manifold"))
+    expect(mds_top_btn).to_be_visible()
+    mds_top_btn.click()
+    expect(mds_top_btn).to_have_attribute("aria-pressed", "true")
     page.wait_for_timeout(700)
     page.screenshot(path=str(ASSETS_DIR / "nexus_command_center.png"), full_page=False)
 
@@ -185,10 +189,13 @@ def run_desktop_journey(page: Page) -> None:
     expect(page.locator("table tbody tr").filter(has_text="aug_orig_20k_append").first).to_be_visible()
     expect(page.get_by_text("-0.000220").first).to_be_visible()
 
-    # Env 03 Data & DuckDB Lab -> Distribution-Shift Stress Simulator + OLAP filter by Gift Cards
+    # Env 03 Data & DuckDB Lab -> Distribution-Shift Stress Simulator + Codebook Inspector + OLAP filter by Gift Cards
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Data & DuckDB Lab")).click()
     expect(page.get_by_text("DuckDB + Parquet Multi-Dimensional Segment OLAP Explorer")).to_be_visible()
     expect(page.get_by_text("Distribution-Shift Stress Simulator (ROC-AUC · PR-AUC · ECE-15 Degradation)")).to_be_visible()
+    expect(page.get_by_text("Codebook Point-Mass Inspector (Finite Value Pools & Safe Harbors)")).to_be_visible()
+    page.get_by_role("button", name="velocity_score", exact=True).nth(1).click()
+    expect(page.get_by_text("Exact Zero Safe-Harbor").first).to_be_visible()
     page.get_by_role("button", name=re.compile(r"Velocity & 24h Burst Amplification")).click()
     expect(page.get_by_text("2.50x Velocity").first).to_be_visible()
     with page.expect_response(lambda r: "/api/research/cube" in r.url and "Gift" in r.url and r.status == 200):
@@ -241,8 +248,11 @@ def run_desktop_journey(page: Page) -> None:
     expect(prob_loc).to_have_text(expected_pct)
     assert score_json["blended_probability"] < 0.05, f"Expected Safe Harbor < 5%, got {score_json['blended_probability']}"
 
-    # Env 05 Ensemble & ROI -> update review cost slider -> confirm live recalculation via /api/simulate-threshold
+    # Env 05 Ensemble & ROI -> Six-Family Rescue Matrix + update review cost slider -> confirm live recalculation
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Ensemble & ROI")).click()
+    expect(page.get_by_text("Six-Family Directional Rescue, Conflict & Solo Complementarity Matrix")).to_be_visible()
+    expect(page.get_by_text("Solo TPs: 113").first).to_be_visible()
+    page.get_by_role("button", name="FP Cleared by Challenger").click()
     expect(page.get_by_text("Net Financial Benefit")).to_be_visible()
     benefit_loc = page.locator("text=Net Financial Benefit").locator("..").locator(".text-lg")
     before_benefit = benefit_loc.inner_text()

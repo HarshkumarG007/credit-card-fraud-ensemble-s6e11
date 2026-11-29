@@ -118,6 +118,7 @@ export function ArchetypeFailureView({
               points={spatial.archetype_manifold_3d}
               archetypeCenters={t5.manifold_archetype_centers}
               highlightCluster={highlightCluster}
+              motionMode={motionMode}
               height={375}
             />
           </WebGLGuard>

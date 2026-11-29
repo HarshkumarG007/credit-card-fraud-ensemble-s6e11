@@ -132,6 +132,7 @@ export function CommandCenterView({
             <LazyModelDiversity3D
               models={spatial.models_3d}
               onSelectModel={setSelectedModel}
+              motionMode={motionMode}
               height={350}
             />
           </WebGLGuard>

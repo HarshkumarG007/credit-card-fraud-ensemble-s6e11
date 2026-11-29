@@ -1,8 +1,22 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState, type ComponentRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { FeatureNode3D, ModelRegistryEntry, MotionMode } from "../../types";
+import {
+  CameraPresetToolbar,
+  ThreeCameraRig,
+  useCameraPresetKeyHandler,
+  type CameraCommandState,
+  type CameraPresetSpec,
+} from "./CameraPresetControls";
+
+const CORE_PRESETS: CameraPresetSpec[] = [
+  { id: "orbit", label: "Core Orbit", hotkey: "1", description: "Default oblique six-family constellation", position: [0, 1.8, 6.8], target: [0, 0, 0] },
+  { id: "top", label: "Top Lattice", hotkey: "2", description: "Overhead view of outer feature shells", position: [0.01, 7.6, 0.01], target: [0, 0, 0] },
+  { id: "equator", label: "Equatorial", hotkey: "3", description: "Level equatorial family orbit", position: [6.8, 0.15, 0.2], target: [0, 0, 0] },
+  { id: "close", label: "Core Zoom", hotkey: "4", description: "Inspect central Fresnel geodesic core", position: [2.8, 1.2, 3.6], target: [0, 0, 0] },
+];
 
 interface IntelligenceCoreCanvasProps {
   features: FeatureNode3D[];
@@ -144,8 +158,22 @@ function CoreScene({ features, models, animate }: { features: FeatureNode3D[]; m
           </group>
         ))}
       </group>
+    </>
+  );
+}
 
-      <OrbitControls enablePan={false} minDistance={4.2} maxDistance={10.5} autoRotate={false} />
+function CoreOrbitControlsWrapper({
+  command,
+  motionMode,
+}: {
+  command: CameraCommandState | null;
+  motionMode: MotionMode;
+}) {
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
+  return (
+    <>
+      <ThreeCameraRig controlsRef={controlsRef} command={command} motionMode={motionMode} />
+      <OrbitControls ref={controlsRef} enablePan={false} minDistance={4.2} maxDistance={10.5} autoRotate={false} />
     </>
   );
 }
@@ -156,13 +184,68 @@ export default function IntelligenceCoreCanvas({
   motionMode,
   height = 420,
 }: IntelligenceCoreCanvasProps) {
+  const [activePresetId, setActivePresetId] = useState<string>("orbit");
+  const [announcement, setAnnouncement] = useState<string>("Core Orbit view active.");
+  const [camCmd, setCamCmd] = useState<CameraCommandState | null>(null);
+  const cmdVersion = useRef(0);
+
+  const triggerPreset = (preset: CameraPresetSpec) => {
+    cmdVersion.current += 1;
+    setActivePresetId(preset.id);
+    setAnnouncement(`Intelligence Core camera switched to ${preset.label}.`);
+    setCamCmd({ version: cmdVersion.current, position: preset.position, target: preset.target });
+  };
+
+  const triggerZoom = (factor: number) => {
+    cmdVersion.current += 1;
+    setAnnouncement(factor < 1 ? "Zoomed in Intelligence Core." : "Zoomed out Intelligence Core.");
+    setCamCmd({ version: cmdVersion.current, position: [0, 1.8, 6.8], target: [0, 0, 0], zoomFactor: factor });
+  };
+
+  const triggerOrbit = (azimuthDelta: number, polarDelta: number) => {
+    cmdVersion.current += 1;
+    setCamCmd({
+      version: cmdVersion.current,
+      position: [0, 1.8, 6.8],
+      target: [0, 0, 0],
+      azimuthDelta,
+      polarDelta,
+    });
+  };
+
+  const handleKeyDown = useCameraPresetKeyHandler({
+    presets: CORE_PRESETS,
+    activePresetId,
+    onSelectPreset: triggerPreset,
+    onZoom: triggerZoom,
+    onOrbit: triggerOrbit,
+  });
+
   return (
-    <div style={{ height }} className="relative w-full overflow-hidden rounded-2xl">
+    <div
+      style={{ height }}
+      tabIndex={0}
+      role="region"
+      aria-label="Interactive 3D Intelligence Core Constellation. Use keys 1 to 4 for camera presets, Arrow keys to orbit, plus and minus to zoom, R to reset."
+      onKeyDown={handleKeyDown}
+      className="relative w-full overflow-hidden rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400"
+    >
       <Canvas camera={{ position: [0, 1.8, 6.8], fov: 46 }} dpr={[1, 1.5]}>
         <CoreScene features={features} models={models} animate={motionMode === "full"} />
+        <CoreOrbitControlsWrapper command={camCmd} motionMode={motionMode} />
       </Canvas>
+      <div className="absolute left-2.5 right-2.5 top-2.5 z-10">
+        <CameraPresetToolbar
+          sceneName="Intelligence Core 3D"
+          presets={CORE_PRESETS}
+          activePresetId={activePresetId}
+          announcement={announcement}
+          onSelectPreset={triggerPreset}
+          onZoom={triggerZoom}
+        />
+      </div>
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-300 ring-1 ring-white/10">
-        Drag to Orbit · Scroll to Zoom · Inner: 6 Model Families · Outer: 24 Feature Signals
+        Drag/Arrows Orbit · Keys [1–4] Presets · [+/-] Zoom · Inner: 6 Families · Outer: 24 Signals
       </div>
     </div>
   );

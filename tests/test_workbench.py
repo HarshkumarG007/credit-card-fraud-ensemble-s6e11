@@ -34,12 +34,15 @@ from backend.recourse_solver import (  # noqa: E402
 )
 from backend.schemas import (  # noqa: E402
     BatchSweepRequest,
+    CodebookInspectorResponse,
     CounterfactualRecourseRequest,
+    FamilyRescueMatrixResponse,
     ThresholdSimulationRequest,
     TransactionScoreResponse,
     TransactionSimulationInput,
 )
 from backend.surrogate_scorer import SurrogateEngine  # noqa: E402
+from src.research.compute_family_and_codebook import _bh_fdr  # noqa: E402
 from src.research.experiment_autopsy import build_experiments_autopsy_rows  # noqa: E402
 
 REP_DIR = ROOT_DIR / "reports"
@@ -862,7 +865,14 @@ def test_multiworker_uvicorn_concurrent_serving() -> None:
             with urllib.request.urlopen(f"{base_url}{ep}", timeout=5.0) as r:
                 return r.status, json.loads(r.read().decode("utf-8")) if ep != "/api/metrics" else r.read().decode("utf-8")
 
-        endpoints = ["/api/health", "/api/research/cube", "/api/experiments", "/api/research/robustness-ale"] * 5
+        endpoints = [
+            "/api/health",
+            "/api/research/cube",
+            "/api/experiments",
+            "/api/research/robustness-ale",
+            "/api/research/codebook",
+            "/api/research/family-rescue",
+        ] * 4
         with ThreadPoolExecutor(max_workers=6) as pool:
             results = list(pool.map(_hit, endpoints))
 
@@ -875,3 +885,64 @@ def test_multiworker_uvicorn_concurrent_serving() -> None:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
+
+
+def test_ci_milestone5_codebook_and_family_contracts() -> None:
+    """Validate BH-FDR monotonicity & Pydantic contracts for Milestone 5 endpoints."""
+    q_vals = _bh_fdr([0.001, 0.25, 0.01, 0.04, 1e-12])
+    assert len(q_vals) == 5
+    assert all(0.0 <= q <= 1.0 for q in q_vals)
+    assert q_vals[4] <= q_vals[0] <= q_vals[2] <= q_vals[3] <= q_vals[1]
+
+    cb = CodebookInspectorResponse(
+        engine="DuckDB",
+        version="2.1-milestone5",
+        privacy_notice="Aggregate stats >= 50 rows",
+        base_rate_pct=1.67,
+        n_train=699960,
+        n_orig=20000,
+        min_privacy_support=50,
+        fdr_method="Benjamini-Hochberg",
+        feature_summaries=[],
+        point_masses=[],
+    )
+    fr = FamilyRescueMatrixResponse(
+        engine="DuckDB",
+        version="2.1-milestone5",
+        privacy_notice="Aggregate metrics only",
+        total_positives=11689,
+        regimes=[],
+        coverage_summary=[],
+        matrix_cells=[],
+    )
+    assert cb.min_privacy_support == 50 and fr.total_positives == 11689
+
+
+@pytest.mark.requires_workbench_artifacts
+def test_milestone5_codebook_and_family_rescue_endpoints(client: TestClient) -> None:
+    """Verify real 700k Codebook Point-Mass & Six-Family Rescue/Conflict DuckDB endpoints."""
+    cb_resp = client.get("/api/research/codebook")
+    assert cb_resp.status_code == 200, cb_resp.text
+    cb = cb_resp.json()
+    assert cb["min_privacy_support"] == 50
+    assert len(cb["feature_summaries"]) == 9
+    assert len(cb["point_masses"]) >= 100
+    assert all(pm["train_count"] >= 50 for pm in cb["point_masses"])
+
+    vel_resp = client.get("/api/research/codebook?feature=velocity_score")
+    assert vel_resp.status_code == 200
+    vel_masses = vel_resp.json()["point_masses"]
+    assert len(vel_masses) >= 10
+    assert abs(vel_masses[0]["exact_value"]) < 1e-6 and vel_masses[0]["train_share_pct"] > 6.5
+
+    fr_resp = client.get("/api/research/family-rescue")
+    assert fr_resp.status_code == 200, fr_resp.text
+    fr = fr_resp.json()
+    assert len(fr["regimes"]) == 2
+    assert len(fr["matrix_cells"]) == 98
+    assert len(fr["coverage_summary"]) == 12
+
+    cov_144 = [c for c in fr["coverage_summary"] if c["regime"] == "top_1_44_pct"]
+    assert len(cov_144) == 6
+    nn_row = next(c for c in cov_144 if c["family"] == "Neural-Emb")
+    assert nn_row["unique_solo_rescues"] > 50 and nn_row["rescued_vs_lgb"] > 100

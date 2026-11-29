@@ -1,15 +1,30 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
-import type { ArchetypeManifoldPoint3D } from "../../types";
+import type { ArchetypeManifoldPoint3D, MotionMode } from "../../types";
+import {
+  CameraPresetToolbar,
+  ThreeCameraRig,
+  useCameraPresetKeyHandler,
+  type CameraCommandState,
+  type CameraPresetSpec,
+} from "./CameraPresetControls";
 
 interface ArchetypeLandscape3DCanvasProps {
   points: ArchetypeManifoldPoint3D[];
   archetypeCenters: Array<{ cluster_id: number; label: string; x_mean: number; y_mean: number; count: number }>;
   highlightCluster: string | null;
+  motionMode?: MotionMode;
   height?: number;
 }
+
+const ARCHETYPE_PRESETS: CameraPresetSpec[] = [
+  { id: "iso", label: "Isometric Terrain", hotkey: "1", description: "Default 3D density peak perspective", position: [7.2, 6.2, 7.6], target: [0, 1.0, 0] },
+  { id: "top", label: "Top Heat Grid", hotkey: "2", description: "Overhead 24x24 manifold map", position: [0.01, 13.5, 0.01], target: [0, 0, 0] },
+  { id: "basin", label: "Stealth Basin", hotkey: "3", description: "Low angle into low-flag stealth clusters", position: [-6.5, 3.6, 6.8], target: [-0.8, 0.8, 0.6] },
+  { id: "peaks", label: "High-Flag Peaks", hotkey: "4", description: "Horizon elevation profile", position: [8.8, 2.5, -2.8], target: [0.4, 1.4, 0] },
+];
 
 function TerrainColumns({
   points,
@@ -66,11 +81,58 @@ export default function ArchetypeLandscape3DCanvas({
   points,
   archetypeCenters,
   highlightCluster,
+  motionMode = "full",
   height = 380,
 }: ArchetypeLandscape3DCanvasProps) {
+  const [activePresetId, setActivePresetId] = useState<string>("iso");
+  const [announcement, setAnnouncement] = useState<string>("Isometric 3D Archetype Terrain active.");
+  const [camCmd, setCamCmd] = useState<CameraCommandState | null>(null);
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const cmdVersion = useRef(0);
+
+  const triggerPreset = (preset: CameraPresetSpec) => {
+    cmdVersion.current += 1;
+    setActivePresetId(preset.id);
+    setAnnouncement(`Archetype camera switched to ${preset.label}.`);
+    setCamCmd({ version: cmdVersion.current, position: preset.position, target: preset.target });
+  };
+
+  const triggerZoom = (factor: number) => {
+    cmdVersion.current += 1;
+    setAnnouncement(factor < 1 ? "Zoomed in Archetype 3D Terrain." : "Zoomed out Archetype 3D Terrain.");
+    setCamCmd({ version: cmdVersion.current, position: [7.2, 6.2, 7.6], target: [0, 1.0, 0], zoomFactor: factor });
+  };
+
+  const triggerOrbit = (azimuthDelta: number, polarDelta: number) => {
+    cmdVersion.current += 1;
+    setCamCmd({
+      version: cmdVersion.current,
+      position: [7.2, 6.2, 7.6],
+      target: [0, 1.0, 0],
+      azimuthDelta,
+      polarDelta,
+    });
+  };
+
+  const handleKeyDown = useCameraPresetKeyHandler({
+    presets: ARCHETYPE_PRESETS,
+    activePresetId,
+    onSelectPreset: triggerPreset,
+    onZoom: triggerZoom,
+    onOrbit: triggerOrbit,
+  });
+
   return (
-    <div style={{ height }} className="relative w-full overflow-hidden rounded-2xl bg-[#040710]/70">
+    <div
+      style={{ height }}
+      tabIndex={0}
+      role="region"
+      aria-label="Interactive 3D Fraud Archetype Terrain. Use keys 1 to 4 for camera presets, Arrow keys to orbit, plus and minus to zoom, R to reset."
+      onKeyDown={handleKeyDown}
+      className="relative w-full overflow-hidden rounded-2xl bg-[#040710]/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400"
+    >
       <Canvas camera={{ position: [7.2, 6.2, 7.6], fov: 46 }} dpr={[1, 1.5]}>
+        <ThreeCameraRig controlsRef={controlsRef} command={camCmd} motionMode={motionMode} />
         <ambientLight intensity={0.6} />
         <directionalLight position={[6, 12, 6]} intensity={1.1} color="#ffffff" />
         <pointLight position={[-6, 4, -6]} intensity={0.9} color="#8b5cf6" />
@@ -92,10 +154,22 @@ export default function ArchetypeLandscape3DCanvas({
           );
         })}
 
-        <OrbitControls enablePan={true} minDistance={4} maxDistance={17} maxPolarAngle={Math.PI * 0.48} />
+        <OrbitControls ref={controlsRef} enablePan={true} minDistance={4} maxDistance={17} maxPolarAngle={Math.PI * 0.48} />
       </Canvas>
+
+      <div className="absolute left-2.5 right-2.5 top-2.5 z-10">
+        <CameraPresetToolbar
+          sceneName="Archetype Terrain 3D"
+          presets={ARCHETYPE_PRESETS}
+          activePresetId={activePresetId}
+          announcement={announcement}
+          onSelectPreset={triggerPreset}
+          onZoom={triggerZoom}
+        />
+      </div>
+
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-slate-950/80 px-2.5 py-1 text-[10px] text-slate-300 ring-1 ring-white/10">
-        Height = Fraud Density Peak · Color: Coral (&gt;=72%) · Amber (&gt;=50%) · Violet · Cyan (Low Risk) · Zero Raw Rows
+        Height = Fraud Density Peak · Keys [1–4] Presets · Arrows Orbit · [+/-] Zoom · Zero Raw Rows
       </div>
     </div>
   );

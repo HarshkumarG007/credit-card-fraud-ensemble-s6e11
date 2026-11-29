@@ -13,10 +13,12 @@ import { ExperimentAutopsyView } from "./views/ExperimentAutopsyView";
 import { SimulationSandboxView } from "./views/SimulationSandboxView";
 import type {
   ArchetypesResponse,
+  CodebookInspectorResponse,
   CounterfactualValidationResponse,
   DiscoveriesResponse,
   EdaResponse,
   ExperimentsAutopsyResponse,
+  FamilyRescueMatrixResponse,
   ForensicsXaiResponse,
   HealthResponse,
   MotionMode,
@@ -37,6 +39,8 @@ interface NexusDataState {
   experiments: ExperimentsAutopsyResponse;
   cfValidation: CounterfactualValidationResponse;
   robustnessAle: RobustnessAleResponse;
+  codebook: CodebookInspectorResponse;
+  familyRescue: FamilyRescueMatrixResponse;
   eda: EdaResponse;
   archetypes: ArchetypesResponse;
   forensics: ForensicsXaiResponse;
@@ -100,14 +104,16 @@ export function App() {
       api.experiments(),
       api.counterfactualValidation(),
       api.robustnessAle(),
+      api.codebookInspector(),
+      api.familyRescueMatrix(),
       api.eda(),
       api.archetypes(),
       api.forensicsXai(),
       api.thresholds(),
     ])
-      .then(([health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, eda, archetypes, forensics, thresholds]) => {
+      .then(([health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, codebook, familyRescue, eda, archetypes, forensics, thresholds]) => {
         if (active) {
-          setState({ health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, eda, archetypes, forensics, thresholds });
+          setState({ health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, codebook, familyRescue, eda, archetypes, forensics, thresholds });
         }
       })
       .catch((err) => {
@@ -250,6 +256,7 @@ export function App() {
                   spatial={state.spatial}
                   overview={state.overview}
                   robustnessAle={state.robustnessAle}
+                  codebook={state.codebook}
                   motionMode={motionMode}
                   theme={theme}
                 />
@@ -272,6 +279,7 @@ export function App() {
                 <EnsembleRoiView
                   forensics={state.forensics}
                   thresholds={state.thresholds}
+                  familyRescue={state.familyRescue}
                   theme={theme}
                 />
               )}

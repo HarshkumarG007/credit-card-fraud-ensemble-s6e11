@@ -2,9 +2,9 @@ name: ML & NEXUS Verification CI
 
 on:
   push:
-    branches: [ main, master, nexus-workbench, nexus-v2.1 ]
+    branches: [main, master, nexus-workbench, nexus-v2.1]
   pull_request:
-    branches: [ main, master, nexus-workbench, nexus-v2.1 ]
+    branches: [main, master, nexus-workbench, nexus-v2.1]
 
 jobs:
   verify:
@@ -51,7 +51,7 @@ jobs:
 
       - name: Syntax check Workbench & Research modules
         run: |
-          python -m py_compile backend/main.py backend/db.py backend/schemas.py backend/surrogate_scorer.py backend/recourse_solver.py backend/rate_limit.py backend/telemetry.py src/research/experiment_autopsy.py src/research/build_nexus_v21_olap.py src/research/validate_counterfactuals.py src/research/compute_robustness_ale.py tests/test_workbench.py
+          python -m py_compile backend/main.py backend/db.py backend/schemas.py backend/surrogate_scorer.py backend/recourse_solver.py backend/rate_limit.py backend/telemetry.py src/research/experiment_autopsy.py src/research/build_nexus_v21_olap.py src/research/validate_counterfactuals.py src/research/compute_robustness_ale.py src/research/compute_family_and_codebook.py tests/test_workbench.py
 
       - name: Run CI-safe Workbench schema, security & registry tests
         run: |
@@ -81,3 +81,43 @@ jobs:
 
       - name: Run React Vitest workbench smoke tests
         run: npm test
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    needs: [workbench-verify, frontend-verify]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose config --quiet
+          docker compose --profile scaled config --quiet
+
+      - name: Build Backend and Frontend production Docker images
+        run: |
+          docker build -f Dockerfile.backend -t nexus-backend:ci-smoke .
+          docker build -f Dockerfile.frontend -t nexus-frontend:ci-smoke .
+
+      - name: Smoke test Nginx + FastAPI container bridge health
+        run: |
+          docker network create nexus-ci-net
+          docker run -d --name backend --network nexus-ci-net --read-only --tmpfs /tmp:rw,noexec,nosuid --security-opt no-new-privileges:true -e NEXUS_WORKERS=2 nexus-backend:ci-smoke
+          docker run -d --name frontend-smoke --network nexus-ci-net -p 127.0.0.1:4173:80 nexus-frontend:ci-smoke
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4173/api/health | grep -q '"status":"ok"'; then
+              echo "DOCKER_SMOKE_HEALTH_PASS"
+              curl -sf http://127.0.0.1:4173/ | head -n 5
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs backend || true
+          docker logs frontend-smoke || true
+          exit 1
+
+      - name: Tear down Docker smoke containers
+        if: always()
+        run: |
+          docker rm -f frontend-smoke backend >/dev/null 2>&1 || true
+          docker network rm nexus-ci-net >/dev/null 2>&1 || true

@@ -7,6 +7,7 @@ import { PanelCard, StatTile } from "../components/PanelCard";
 import { PlotlyChart } from "../components/PlotlyChart";
 import { WebGLGuard } from "../components/WebGLGuard";
 import type {
+  CodebookInspectorResponse,
   EdaResponse,
   MotionMode,
   OlapCubeResponse,
@@ -23,6 +24,7 @@ interface DatasetForensicsViewProps {
   spatial: SpatialResponse;
   overview: OverviewResponse;
   robustnessAle: RobustnessAleResponse;
+  codebook: CodebookInspectorResponse;
   motionMode: MotionMode;
   theme: ThemeMode;
 }
@@ -34,6 +36,7 @@ export function DatasetForensicsView({
   spatial,
   overview,
   robustnessAle,
+  codebook,
   motionMode,
   theme,
 }: DatasetForensicsViewProps) {
@@ -59,6 +62,18 @@ export function DatasetForensicsView({
   );
   const [selectedScenario, setSelectedScenario] = useState<string>(stressScenarios[0]?.id ?? "mrs_inflation");
   const [stressFamily, setStressFamily] = useState<string>("Surrogate_Blend");
+  const [codebookFeature, setCodebookFeature] = useState<string>(
+    codebook.feature_summaries[0]?.feature ?? "velocity_score",
+  );
+
+  const activeCodebookSummary = useMemo(
+    () => codebook.feature_summaries.find((f) => f.feature === codebookFeature) ?? codebook.feature_summaries[0],
+    [codebook.feature_summaries, codebookFeature],
+  );
+  const activePointMasses = useMemo(
+    () => codebook.point_masses.filter((p) => p.feature === (activeCodebookSummary?.feature ?? codebookFeature)),
+    [codebook.point_masses, activeCodebookSummary, codebookFeature],
+  );
 
   useEffect(() => {
     let active = true;
@@ -146,6 +161,7 @@ export function DatasetForensicsView({
               edges={spatial.feature_edges_3d}
               selectedFeature={selectedNode}
               onSelectFeature={setSelectedNode}
+              motionMode={motionMode}
               height={380}
             />
           </WebGLGuard>
@@ -557,6 +573,156 @@ export function DatasetForensicsView({
             </div>
           );
         })()}
+      </PanelCard>
+      <PanelCard
+        title="Codebook Point-Mass Inspector (Finite Value Pools & Safe Harbors)"
+        subtitle={`${codebook.privacy_notice} · ${codebook.fdr_method} FDR across ${codebook.point_masses.length} top canonical spikes`}
+        badge="GET /api/research/codebook"
+        badgeTone="violet"
+      >
+        <div className="mb-4 flex flex-wrap gap-1.5">
+          {codebook.feature_summaries.map((fs) => (
+            <button
+              key={fs.feature}
+              type="button"
+              onClick={() => setCodebookFeature(fs.feature)}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                (activeCodebookSummary?.feature ?? codebookFeature) === fs.feature
+                  ? "bg-violet-500/20 text-violet-300 ring-1 ring-violet-500/40"
+                  : "nx-panel-alt nx-muted"
+              }`}
+            >
+              {fs.feature}
+            </button>
+          ))}
+        </div>
+
+        {activeCodebookSummary && (
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+            <div className="nx-panel-alt rounded-xl p-3">
+              <div className="nx-muted text-[10px] uppercase">Pool Collision</div>
+              <div className="mono-num mt-0.5 text-base font-bold text-cyan-400">
+                {activeCodebookSummary.codebook_collision_pct.toFixed(2)}%
+              </div>
+              <div className="mono-num nx-muted text-[10px]">
+                {activeCodebookSummary.train_unique.toLocaleString()} unique values
+              </div>
+            </div>
+            <div className="nx-panel-alt rounded-xl p-3">
+              <div className="nx-muted text-[10px] uppercase">Top-20 Mass Coverage</div>
+              <div className="mono-num mt-0.5 text-base font-bold text-violet-400">
+                {activeCodebookSummary.top20_cumulative_share_pct.toFixed(2)}%
+              </div>
+              <div className="mono-num nx-muted text-[10px]">
+                Mode {activeCodebookSummary.top1_value} ({activeCodebookSummary.top1_share_pct.toFixed(2)}%)
+              </div>
+            </div>
+            <div className="nx-panel-alt rounded-xl p-3">
+              <div className="nx-muted text-[10px] uppercase">Integer / Zero Gate</div>
+              <div className="mono-num mt-0.5 text-base font-bold text-amber-400">
+                {activeCodebookSummary.exact_integer_share_pct.toFixed(2)}%
+              </div>
+              <div className="mono-num nx-muted text-[10px]">
+                Exact zero: {activeCodebookSummary.zero_value_share_pct.toFixed(2)}%
+              </div>
+            </div>
+            <div className="nx-panel-alt rounded-xl p-3">
+              <div className="nx-muted text-[10px] uppercase">Orig 20k Exact Match</div>
+              <div className="mono-num mt-0.5 text-base font-bold text-emerald-400">
+                {activeCodebookSummary.synth_in_orig_exact_pct !== null
+                  ? `${activeCodebookSummary.synth_in_orig_exact_pct.toFixed(2)}%`
+                  : "N/A"}
+              </div>
+              <div className="mono-num nx-muted text-[10px]">
+                HHI {activeCodebookSummary.hhi_concentration.toFixed(5)}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activePointMasses.length > 0 && (
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div className="nx-panel-alt rounded-xl p-3 xl:col-span-5">
+              <div className="nx-heading mb-1 text-xs font-semibold">
+                Top-12 Point-Mass Concentration (Synth vs Orig) &amp; Fraud Rate
+              </div>
+              <PlotlyChart
+                theme={theme}
+                height={290}
+                data={[
+                  {
+                    type: "bar",
+                    name: "Synth Share (%)",
+                    x: activePointMasses.slice(0, 12).map((p) => p.value_label),
+                    y: activePointMasses.slice(0, 12).map((p) => p.train_share_pct),
+                    marker: { color: "#00e5ff" },
+                  },
+                  {
+                    type: "bar",
+                    name: "Orig Share (%)",
+                    x: activePointMasses.slice(0, 12).map((p) => p.value_label),
+                    y: activePointMasses.slice(0, 12).map((p) => p.orig_share_pct),
+                    marker: { color: "#8b5cf6" },
+                  },
+                  {
+                    type: "scatter",
+                    mode: "lines+markers",
+                    name: "Fraud Rate (%)",
+                    yaxis: "y2",
+                    x: activePointMasses.slice(0, 12).map((p) => p.value_label),
+                    y: activePointMasses.slice(0, 12).map((p) => p.fraud_rate_pct),
+                    line: { color: "#f43f5e", width: 2 },
+                  },
+                ]}
+                layout={{
+                  barmode: "group",
+                  yaxis: { title: "Volume Share (%)" },
+                  yaxis2: { title: "Fraud Rate (%)", overlaying: "y", side: "right" },
+                  margin: { l: 50, r: 52, t: 16, b: 56 },
+                }}
+              />
+            </div>
+
+            <div className="overflow-x-auto xl:col-span-7">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="nx-muted border-b border-slate-700/50 text-[10px] uppercase">
+                  <tr>
+                    <th className="py-2 pr-2">#</th>
+                    <th className="py-2 pr-2">Exact Value</th>
+                    <th className="py-2 pr-2">Synth N (%)</th>
+                    <th className="py-2 pr-2">Orig Share</th>
+                    <th className="py-2 pr-2">Fraud % [95% CI]</th>
+                    <th className="py-2 pr-2">FDR q</th>
+                    <th className="py-2">Point-Mass Role</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/40">
+                  {activePointMasses.slice(0, 10).map((pm) => (
+                    <tr key={`${pm.feature}-${pm.rank_idx}`} className="hover:bg-cyan-500/5">
+                      <td className="mono-num nx-muted py-1.5 pr-2">{pm.rank_idx}</td>
+                      <td className="mono-num nx-heading py-1.5 pr-2 font-semibold">{pm.value_label}</td>
+                      <td className="mono-num py-1.5 pr-2">
+                        {pm.train_count.toLocaleString()} ({pm.train_share_pct.toFixed(2)}%)
+                      </td>
+                      <td className="mono-num nx-muted py-1.5 pr-2">{pm.orig_share_pct.toFixed(2)}%</td>
+                      <td className="mono-num py-1.5 pr-2 text-rose-400">
+                        {pm.fraud_rate_pct.toFixed(2)}% [{pm.wilson_ci_low_pct.toFixed(2)}, {pm.wilson_ci_high_pct.toFixed(2)}]
+                      </td>
+                      <td className="mono-num nx-muted py-1.5 pr-2">
+                        {pm.fdr_q_value < 0.0001 ? "<1e-4" : pm.fdr_q_value.toFixed(4)}
+                      </td>
+                      <td className="py-1.5 text-[11px]">
+                        <span className="rounded-full bg-violet-500/15 px-2 py-0.5 font-medium text-violet-300">
+                          {pm.point_mass_tag}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </PanelCard>
     </div>
   );

@@ -1,6 +1,7 @@
 import type {
   ArchetypesResponse,
   BatchSweepResponse,
+  CodebookInspectorResponse,
   CounterfactualRecourseRequest,
   CounterfactualRecourseResponse,
   CounterfactualValidationResponse,
@@ -8,6 +9,7 @@ import type {
   EdaResponse,
   ExperimentCompareResponse,
   ExperimentsAutopsyResponse,
+  FamilyRescueMatrixResponse,
   ForensicsXaiResponse,
   HealthResponse,
   OlapCubeResponse,
@@ -112,4 +114,16 @@ export const api = {
   compareExperiments: (ids: string[]) =>
     requestJson<ExperimentCompareResponse>(`/api/experiments/compare?ids=${encodeURIComponent(ids.join(","))}`),
   robustnessAle: () => requestJson<RobustnessAleResponse>("/api/research/robustness-ale"),
+  codebookInspector: (feature?: string) => {
+    const q = new URLSearchParams();
+    if (feature) q.set("feature", feature);
+    const qs = q.toString();
+    return requestJson<CodebookInspectorResponse>(`/api/research/codebook${qs ? `?${qs}` : ""}`);
+  },
+  familyRescueMatrix: (regime?: "top_1_44_pct" | "top_1_00_pct") => {
+    const q = new URLSearchParams();
+    if (regime) q.set("regime", regime);
+    const qs = q.toString();
+    return requestJson<FamilyRescueMatrixResponse>(`/api/research/family-rescue${qs ? `?${qs}` : ""}`);
+  },
 };

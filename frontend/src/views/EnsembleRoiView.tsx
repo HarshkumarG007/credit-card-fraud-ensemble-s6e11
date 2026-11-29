@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PanelCard, StatTile } from "../components/PanelCard";
 import { PlotlyChart } from "../components/PlotlyChart";
 import { api } from "../api";
 import type {
+  FamilyRescueMatrixResponse,
   ForensicsXaiResponse,
   ThemeMode,
   ThresholdSimulationResponse,
@@ -12,8 +13,16 @@ import type {
 interface EnsembleRoiViewProps {
   forensics: ForensicsXaiResponse;
   thresholds: ThresholdsResponse;
+  familyRescue: FamilyRescueMatrixResponse;
   theme: ThemeMode;
 }
+
+type RescueMatrixMetric =
+  | "anchor_fn_rescued"
+  | "anchor_fp_cleared"
+  | "union_recall_pct"
+  | "rank_blend_50_50_auc_delta_bps"
+  | "residual_error_corr";
 
 const PRESETS = [
   { label: "Top 0.50% Precision", rate: 0.5 },
@@ -22,13 +31,15 @@ const PRESETS = [
   { label: "Top 5.00% Recall", rate: 5.0 },
 ];
 
-export function EnsembleRoiView({ forensics, thresholds, theme }: EnsembleRoiViewProps) {
+export function EnsembleRoiView({ forensics, thresholds, familyRescue, theme }: EnsembleRoiViewProps) {
   const { track9_model_disagreement: t9, track11_calibration_science: t11 } = forensics;
 
   const [alertRate, setAlertRate] = useState<number>(1.4417);
   const [reviewCost, setReviewCost] = useState<number>(12.0);
   const [recoveryRate, setRecoveryRate] = useState<number>(0.85);
   const [simResult, setSimResult] = useState<ThresholdSimulationResponse | null>(null);
+  const [rescueRegime, setRescueRegime] = useState<"top_1_44_pct" | "top_1_00_pct">("top_1_44_pct");
+  const [rescueMetric, setRescueMetric] = useState<RescueMatrixMetric>("anchor_fn_rescued");
 
   useEffect(() => {
     let cancelled = false;
@@ -55,6 +66,36 @@ export function EnsembleRoiView({ forensics, thresholds, theme }: EnsembleRoiVie
   const s1Cal = t11.model_calibration_profiles.find((m) => m.model === "Slot1_Ensemble");
   const nnCal = t11.model_calibration_profiles.find((m) => m.model === "nn_emb_ve");
   const oc = thresholds.operating_points;
+
+  const activeRegimeMeta = useMemo(
+    () => familyRescue.regimes.find((r) => r.regime === rescueRegime) ?? familyRescue.regimes[0],
+    [familyRescue.regimes, rescueRegime],
+  );
+  const activeCoverage = useMemo(
+    () => familyRescue.coverage_summary.filter((c) => c.regime === (activeRegimeMeta?.regime ?? rescueRegime)),
+    [familyRescue.coverage_summary, activeRegimeMeta, rescueRegime],
+  );
+  const activeCells = useMemo(
+    () => familyRescue.matrix_cells.filter((c) => c.regime === (activeRegimeMeta?.regime ?? rescueRegime)),
+    [familyRescue.matrix_cells, activeRegimeMeta, rescueRegime],
+  );
+
+  const matrixAxes = useMemo(
+    () => ["Slot1_Ensemble", "LightGBM", "XGBoost", "CatBoost", "Spline-GAM", "TabM-PLE", "Neural-Emb"],
+    [],
+  );
+  const matrixZ = useMemo(() => {
+    const map = new Map(activeCells.map((c) => [`${c.anchor_family}::${c.challenger_family}`, c]));
+    return matrixAxes.map((anchor) =>
+      matrixAxes.map((chall) => {
+        const cell = map.get(`${anchor}::${chall}`);
+        if (!cell) return 0;
+        return Number(cell[rescueMetric] ?? 0);
+      }),
+    );
+  }, [activeCells, matrixAxes, rescueMetric]);
+
+  const firstCov = activeCoverage[0];
 
   return (
     <div className="space-y-6">
@@ -298,6 +339,107 @@ export function EnsembleRoiView({ forensics, thresholds, theme }: EnsembleRoiVie
           />
         </PanelCard>
       </div>
+
+      <PanelCard
+        title="Six-Family Directional Rescue, Conflict & Solo Complementarity Matrix"
+        subtitle={
+          firstCov
+            ? `${activeRegimeMeta?.title ?? rescueRegime} · ${firstCov.caught_by_all_six.toLocaleString()} unanimous TPs · ${firstCov.caught_by_any_six.toLocaleString()} 6-family union TPs · ${firstCov.missed_by_all_six.toLocaleString()} missed by all 6`
+            : familyRescue.privacy_notice
+        }
+        badge="GET /api/research/family-rescue"
+        badgeTone="cyan"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {familyRescue.regimes.map((rg) => (
+              <button
+                key={rg.regime}
+                type="button"
+                onClick={() => setRescueRegime(rg.regime as "top_1_44_pct" | "top_1_00_pct")}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                  (activeRegimeMeta?.regime ?? rescueRegime) === rg.regime
+                    ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/40"
+                    : "nx-panel-alt nx-muted"
+                }`}
+              >
+                {rg.title}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ["anchor_fn_rescued", "FN Rescued by Challenger"],
+                ["anchor_fp_cleared", "FP Cleared by Challenger"],
+                ["union_recall_pct", "Union Recall %"],
+                ["rank_blend_50_50_auc_delta_bps", "50/50 Blend +bps"],
+                ["residual_error_corr", "Residual Error r"],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setRescueMetric(k)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                  rescueMetric === k
+                    ? "bg-violet-500/20 text-violet-300 ring-1 ring-violet-500/40"
+                    : "nx-panel-alt nx-muted"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="nx-panel-alt rounded-xl p-3 xl:col-span-7">
+            <div className="nx-heading mb-1 text-xs font-semibold">
+              7×7 Pairwise Directional Matrix (Row = Anchor Family · Column = Challenger Family)
+            </div>
+            <PlotlyChart
+              theme={theme}
+              height={320}
+              data={[
+                {
+                  type: "heatmap",
+                  x: matrixAxes,
+                  y: matrixAxes,
+                  z: matrixZ,
+                  colorscale: rescueMetric === "residual_error_corr" ? "Cividis" : "Viridis",
+                  hovertemplate: "Anchor %{y} -> Challenger %{x}: %{z}<extra></extra>",
+                },
+              ]}
+              layout={{
+                xaxis: { title: "Challenger Family" },
+                yaxis: { title: "Anchor Family", autorange: "reversed" },
+                margin: { l: 105, r: 24, t: 16, b: 64 },
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:col-span-5">
+            {activeCoverage.map((cov) => (
+              <div key={`${cov.regime}-${cov.family}`} className="nx-panel-alt rounded-xl p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="nx-heading font-bold">{cov.family}</span>
+                  <span className="mono-num text-[11px] font-semibold text-cyan-400">
+                    AUC {cov.oof_roc_auc.toFixed(5)}
+                  </span>
+                </div>
+                <div className="mono-num mt-1.5 grid grid-cols-2 gap-1 text-[11px]">
+                  <span className="text-emerald-400">Solo TPs: {cov.unique_solo_rescues}</span>
+                  <span className="nx-muted">Recall: {cov.recall_pct.toFixed(2)}%</span>
+                  <span className="text-violet-400">+FN vs LGB: {cov.rescued_vs_lgb}</span>
+                  <span className="text-amber-400">-FP vs LGB: {cov.cleared_fp_vs_lgb}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </PanelCard>
     </div>
   );
 }

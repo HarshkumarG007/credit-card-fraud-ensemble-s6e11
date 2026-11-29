@@ -18,6 +18,7 @@ from backend.db import (
     build_discovery_export,
     lookup_surrogate_discordance,
     query_archetypes,
+    query_codebook_inspector,
     query_counterfactual_validation,
     query_discoveries,
     query_discovery_by_id,
@@ -25,6 +26,7 @@ from backend.db import (
     query_ensembles,
     query_experiments_autopsy,
     query_experiments_compare,
+    query_family_rescue_matrix,
     query_fdr_meta,
     query_models,
     query_olap_cube,
@@ -43,11 +45,13 @@ from backend.schemas import (
     BatchSweepItemResult,
     BatchSweepRequest,
     BatchSweepResponse,
+    CodebookInspectorResponse,
     CounterfactualRecourseRequest,
     CounterfactualRecourseResponse,
     CounterfactualValidationResponse,
     ExperimentCompareResponse,
     ExperimentsAutopsyResponse,
+    FamilyRescueMatrixResponse,
     RobustnessAleResponse,
     ThresholdSimulationRequest,
     ThresholdSimulationResponse,
@@ -356,6 +360,22 @@ def research_robustness_and_ale(
 ) -> Dict[str, Any]:
     """Query 2D Bivariate ALE interaction surfaces and synthetic distribution-shift stress degradation curves."""
     return query_robustness_and_ale(pair_id=pair_id, scenario_id=scenario_id)
+
+
+@app.get("/api/research/codebook", response_model=CodebookInspectorResponse)
+def research_codebook_inspector(
+    feature: Optional[str] = Query(default=None, max_length=64),
+) -> Dict[str, Any]:
+    """Query Milestone 5 finite synthetic codebook collisions and exact point-mass spike risks."""
+    return query_codebook_inspector(feature=feature)
+
+
+@app.get("/api/research/family-rescue", response_model=FamilyRescueMatrixResponse)
+def research_family_rescue_matrix(
+    regime: Optional[Literal["top_1_44_pct", "top_1_00_pct"]] = Query(default=None),
+) -> Dict[str, Any]:
+    """Query Milestone 5 six-family directional FN rescue, FP clearing & solo complementarity cubes."""
+    return query_family_rescue_matrix(regime=regime)
 
 
 @app.get("/api/eda")

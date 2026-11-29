@@ -469,6 +469,56 @@ def query_robustness_and_ale(
     }
 
 
+def query_codebook_inspector(feature: Optional[str] = None) -> Dict[str, Any]:
+    """Query Milestone 5 finite codebook feature summaries & point-mass spike risks from DuckDB."""
+    meta = _query_scalar("spatial_experience", "meta")
+    summaries = _query_dicts("SELECT * FROM codebook_feature_summaries ORDER BY codebook_collision_pct DESC, feature ASC")
+    sql = "SELECT * FROM codebook_point_masses WHERE 1=1"
+    params: List[Any] = []
+    if feature:
+        sql += " AND feature = ?"
+        params.append(feature)
+    sql += " ORDER BY feature ASC, rank_idx ASC"
+    masses = _query_dicts(sql, params)
+    return {
+        "engine": "DuckDB Read-Only OLAP over Parquet (codebook_feature_summaries + codebook_point_masses)",
+        "version": str(meta.get("version", "2.1-milestone5")),
+        "privacy_notice": str(meta.get("privacy_notice", "")),
+        "base_rate_pct": float(meta.get("base_rate_pct", 1.6699)),
+        "n_train": int(meta.get("n_train", 699960)),
+        "n_orig": int(meta.get("n_orig", 20000)),
+        "min_privacy_support": int(meta.get("min_privacy_support", 50)),
+        "fdr_method": str(meta.get("fdr_method", "Benjamini-Hochberg")),
+        "feature_summaries": summaries,
+        "point_masses": masses,
+    }
+
+
+def query_family_rescue_matrix(regime: Optional[str] = None) -> Dict[str, Any]:
+    """Query Milestone 5 six-family directional rescue/conflict & solo complementarity cubes from DuckDB."""
+    meta = _query_scalar("spatial_experience", "meta")
+    cov_sql = "SELECT * FROM family_coverage_summary WHERE 1=1"
+    mat_sql = "SELECT * FROM six_family_rescue_matrix WHERE 1=1"
+    params: List[Any] = []
+    if regime:
+        cov_sql += " AND regime = ?"
+        mat_sql += " AND regime = ?"
+        params.append(regime)
+    cov_sql += " ORDER BY regime, oof_roc_auc DESC"
+    mat_sql += " ORDER BY regime, anchor_family, challenger_family"
+    coverage = _query_dicts(cov_sql, params)
+    cells = _query_dicts(mat_sql, params)
+    return {
+        "engine": "DuckDB Read-Only OLAP over Parquet (six_family_rescue_matrix + family_coverage_summary)",
+        "version": str(meta.get("version", "2.1-milestone5")),
+        "privacy_notice": str(meta.get("privacy_notice", "")),
+        "total_positives": int(meta.get("total_positives", 11689)),
+        "regimes": meta.get("regimes", []),
+        "coverage_summary": coverage,
+        "matrix_cells": cells,
+    }
+
+
 def build_discovery_export(discovery_ids: Optional[List[str]], fmt: str) -> tuple[str, str]:
     """Build verified research brief export in Markdown, JSON, or CSV format strictly from DuckDB."""
     all_disc = query_discoveries()

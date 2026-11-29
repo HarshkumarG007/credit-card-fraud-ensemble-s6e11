@@ -924,3 +924,110 @@ export interface BatchSweepResponse {
   latency_ms: number;
   results: BatchSweepItemResult[];
 }
+
+export interface CodebookFeatureSummary {
+  feature: string;
+  train_unique: number;
+  orig_unique: number;
+  codebook_collision_pct: number;
+  hhi_concentration: number;
+  top1_value: number;
+  top1_share_pct: number;
+  top10_cumulative_share_pct: number;
+  top20_cumulative_share_pct: number;
+  exact_integer_share_pct: number;
+  round_00_cents_share_pct: number;
+  ending_99_cents_share_pct: number;
+  zero_value_share_pct: number;
+  synth_in_orig_exact_pct: number | null;
+}
+
+export interface CodebookPointMassRecord {
+  feature: string;
+  rank_idx: number;
+  exact_value: number;
+  value_label: string;
+  train_count: number;
+  train_share_pct: number;
+  fraud_count: number;
+  fraud_rate_pct: number;
+  wilson_ci_low_pct: number;
+  wilson_ci_high_pct: number;
+  lift_vs_base: number;
+  chi2_p_value: number;
+  fdr_q_value: number;
+  orig_count: number;
+  orig_share_pct: number;
+  orig_fraud_rate_pct: number;
+  synth_to_orig_share_ratio: number | null;
+  point_mass_tag: string;
+}
+
+export interface CodebookInspectorResponse {
+  engine: string;
+  version: string;
+  privacy_notice: string;
+  base_rate_pct: number;
+  n_train: number;
+  n_orig: number;
+  min_privacy_support: number;
+  fdr_method: string;
+  feature_summaries: CodebookFeatureSummary[];
+  point_masses: CodebookPointMassRecord[];
+}
+
+export interface FamilyRescueRegimeMeta {
+  regime: string;
+  title: string;
+  rate: number;
+  queue_alerts: number;
+}
+
+export interface FamilyCoverageSummaryRecord {
+  regime: string;
+  regime_title: string;
+  queue_alerts: number;
+  family: string;
+  oof_roc_auc: number;
+  oof_pr_auc: number;
+  tp_count: number;
+  fp_count: number;
+  recall_pct: number;
+  precision_pct: number;
+  unique_solo_rescues: number;
+  rescued_vs_lgb: number;
+  cleared_fp_vs_lgb: number;
+  caught_by_all_six: number;
+  caught_by_any_six: number;
+  missed_by_all_six: number;
+}
+
+export interface FamilyRescueCellRecord {
+  regime: string;
+  regime_title: string;
+  queue_alerts: number;
+  anchor_family: string;
+  challenger_family: string;
+  anchor_tp: number;
+  challenger_tp: number;
+  both_tp: number;
+  anchor_fn_rescued: number;
+  challenger_fn_rescued: number;
+  anchor_fp_cleared: number;
+  rescue_rate_of_anchor_fn_pct: number;
+  union_recall_pct: number;
+  jaccard_alert_overlap_pct: number;
+  spearman_r: number;
+  residual_error_corr: number;
+  rank_blend_50_50_auc_delta_bps: number;
+}
+
+export interface FamilyRescueMatrixResponse {
+  engine: string;
+  version: string;
+  privacy_notice: string;
+  total_positives: number;
+  regimes: FamilyRescueRegimeMeta[];
+  coverage_summary: FamilyCoverageSummaryRecord[];
+  matrix_cells: FamilyRescueCellRecord[];
+}

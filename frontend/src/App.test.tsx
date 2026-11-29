@@ -575,6 +575,106 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
         },
       ],
     });
+    vi.spyOn(api, "codebookInspector").mockResolvedValue({
+      engine: "DuckDB",
+      version: "2.1-milestone5",
+      privacy_notice: "Aggregate stats >= 50 rows",
+      base_rate_pct: 1.6699,
+      n_train: 699960,
+      n_orig: 20000,
+      min_privacy_support: 50,
+      fdr_method: "Benjamini-Hochberg",
+      feature_summaries: [
+        {
+          feature: "velocity_score",
+          train_unique: 666,
+          orig_unique: 634,
+          codebook_collision_pct: 99.9049,
+          hhi_concentration: 0.007368,
+          top1_value: 0,
+          top1_share_pct: 6.9288,
+          top10_cumulative_share_pct: 11.0813,
+          top20_cumulative_share_pct: 15.3816,
+          exact_integer_share_pct: 15.9568,
+          round_00_cents_share_pct: 15.9568,
+          ending_99_cents_share_pct: 0,
+          zero_value_share_pct: 6.9288,
+          synth_in_orig_exact_pct: 99.9746,
+        },
+      ],
+      point_masses: [
+        {
+          feature: "velocity_score",
+          rank_idx: 1,
+          exact_value: 0,
+          value_label: "0",
+          train_count: 48499,
+          train_share_pct: 6.9288,
+          fraud_count: 19,
+          fraud_rate_pct: 0.0392,
+          wilson_ci_low_pct: 0.025,
+          wilson_ci_high_pct: 0.0613,
+          lift_vs_base: 0.023,
+          chi2_p_value: 1e-12,
+          fdr_q_value: 1e-12,
+          orig_count: 1412,
+          orig_share_pct: 7.06,
+          orig_fraud_rate_pct: 0.0,
+          synth_to_orig_share_ratio: 0.981,
+          point_mass_tag: "Exact Zero Safe-Harbor",
+        },
+      ],
+    });
+    vi.spyOn(api, "familyRescueMatrix").mockResolvedValue({
+      engine: "DuckDB",
+      version: "2.1-milestone5",
+      privacy_notice: "Aggregate metrics only",
+      total_positives: 11689,
+      regimes: [
+        { regime: "top_1_44_pct", title: "F1-Optimal Queue (Top 1.4417% / 10,092 alerts)", rate: 0.014417, queue_alerts: 10091 },
+      ],
+      coverage_summary: [
+        {
+          regime: "top_1_44_pct",
+          regime_title: "F1-Optimal Queue",
+          queue_alerts: 10091,
+          family: "Neural-Emb",
+          oof_roc_auc: 0.946834,
+          oof_pr_auc: 0.510884,
+          tp_count: 5448,
+          fp_count: 4643,
+          recall_pct: 46.608,
+          precision_pct: 53.989,
+          unique_solo_rescues: 113,
+          rescued_vs_lgb: 287,
+          cleared_fp_vs_lgb: 921,
+          caught_by_all_six: 4818,
+          caught_by_any_six: 6181,
+          missed_by_all_six: 5508,
+        },
+      ],
+      matrix_cells: [
+        {
+          regime: "top_1_44_pct",
+          regime_title: "F1-Optimal Queue",
+          queue_alerts: 10091,
+          anchor_family: "LightGBM",
+          challenger_family: "Neural-Emb",
+          anchor_tp: 5586,
+          challenger_tp: 5448,
+          both_tp: 5299,
+          anchor_fn_rescued: 287,
+          challenger_fn_rescued: 425,
+          anchor_fp_cleared: 921,
+          rescue_rate_of_anchor_fn_pct: 4.703,
+          union_recall_pct: 50.244,
+          jaccard_alert_overlap_pct: 79.4,
+          spearman_r: 0.966265,
+          residual_error_corr: 0.912,
+          rank_blend_50_50_auc_delta_bps: 3.1,
+        },
+      ],
+    });
   });
 
   it("renders NEXUS Cinematic Entry, toggles light/motion, opens Discovery investigation & switches environments", async () => {
@@ -616,6 +716,7 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     await waitFor(() => {
       expect(screen.getByText(/DuckDB \+ Parquet Multi-Dimensional Segment OLAP Explorer/i)).toBeTruthy();
       expect(screen.getByText(/Distribution-Shift Stress Simulator/i)).toBeTruthy();
+      expect(screen.getByText(/Codebook Point-Mass Inspector/i)).toBeTruthy();
     });
 
     fireEvent.click(nav.getByRole("button", { name: /04.*Archetype & Failures/i }));
@@ -626,6 +727,7 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     fireEvent.click(nav.getByRole("button", { name: /05.*Ensemble & ROI/i }));
     await waitFor(() => {
       expect(screen.getByText(/Interactive Decision Policy & Financial ROI Controls/i)).toBeTruthy();
+      expect(screen.getByText(/Six-Family Directional Rescue, Conflict & Solo Complementarity Matrix/i)).toBeTruthy();
     });
 
     fireEvent.click(nav.getByRole("button", { name: /06.*Live Simulation/i }));

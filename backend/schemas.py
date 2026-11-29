@@ -425,3 +425,110 @@ class BatchSweepResponse(BaseModel):
     above_safe_buffer_count: int
     latency_ms: float
     results: List[BatchSweepItemResult]
+
+
+class CodebookFeatureSummary(BaseModel):
+    feature: str
+    train_unique: int
+    orig_unique: int
+    codebook_collision_pct: float
+    hhi_concentration: float
+    top1_value: float
+    top1_share_pct: float
+    top10_cumulative_share_pct: float
+    top20_cumulative_share_pct: float
+    exact_integer_share_pct: float
+    round_00_cents_share_pct: float
+    ending_99_cents_share_pct: float
+    zero_value_share_pct: float
+    synth_in_orig_exact_pct: Optional[float] = None
+
+
+class CodebookPointMassRecord(BaseModel):
+    feature: str
+    rank_idx: int
+    exact_value: float
+    value_label: str
+    train_count: int
+    train_share_pct: float
+    fraud_count: int
+    fraud_rate_pct: float
+    wilson_ci_low_pct: float
+    wilson_ci_high_pct: float
+    lift_vs_base: float
+    chi2_p_value: float
+    fdr_q_value: float
+    orig_count: int
+    orig_share_pct: float
+    orig_fraud_rate_pct: float
+    synth_to_orig_share_ratio: Optional[float] = None
+    point_mass_tag: str
+
+
+class CodebookInspectorResponse(BaseModel):
+    engine: str
+    version: str
+    privacy_notice: str
+    base_rate_pct: float
+    n_train: int
+    n_orig: int
+    min_privacy_support: int
+    fdr_method: str
+    feature_summaries: List[CodebookFeatureSummary]
+    point_masses: List[CodebookPointMassRecord]
+
+
+class FamilyRescueRegimeMeta(BaseModel):
+    regime: str
+    title: str
+    rate: float
+    queue_alerts: int
+
+
+class FamilyCoverageSummaryRecord(BaseModel):
+    regime: str
+    regime_title: str
+    queue_alerts: int
+    family: str
+    oof_roc_auc: float
+    oof_pr_auc: float
+    tp_count: int
+    fp_count: int
+    recall_pct: float
+    precision_pct: float
+    unique_solo_rescues: int
+    rescued_vs_lgb: int
+    cleared_fp_vs_lgb: int
+    caught_by_all_six: int
+    caught_by_any_six: int
+    missed_by_all_six: int
+
+
+class FamilyRescueCellRecord(BaseModel):
+    regime: str
+    regime_title: str
+    queue_alerts: int
+    anchor_family: str
+    challenger_family: str
+    anchor_tp: int
+    challenger_tp: int
+    both_tp: int
+    anchor_fn_rescued: int
+    challenger_fn_rescued: int
+    anchor_fp_cleared: int
+    rescue_rate_of_anchor_fn_pct: float
+    union_recall_pct: float
+    jaccard_alert_overlap_pct: float
+    spearman_r: float
+    residual_error_corr: float
+    rank_blend_50_50_auc_delta_bps: float
+
+
+class FamilyRescueMatrixResponse(BaseModel):
+    engine: str
+    version: str
+    privacy_notice: str
+    total_positives: int
+    regimes: List[FamilyRescueRegimeMeta]
+    coverage_summary: List[FamilyCoverageSummaryRecord]
+    matrix_cells: List[FamilyRescueCellRecord]

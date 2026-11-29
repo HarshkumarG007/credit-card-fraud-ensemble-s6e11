@@ -321,6 +321,54 @@ def build_v21_unified_parquet_and_duckdb(
         pd.DataFrame(scalar_rows).to_parquet(parquet_dir / "analytical_scalars.parquet", index=False)
         all_tables.extend(["bivariate_ale_surfaces", "distribution_shift_stress"])
 
+    # Milestone 5 Codebook Point-Mass Inspector & Six-Family Rescue/Conflict Cubes
+    m5_path = rep_dir / "family_and_codebook.json"
+    if m5_path.exists():
+        m5 = json.loads(m5_path.read_text(encoding="utf-8"))
+        cb = m5["codebook"]
+        fr = m5["family_rescue"]
+        pd.DataFrame(cb["feature_summaries"]).to_parquet(
+            parquet_dir / "codebook_feature_summaries.parquet", index=False
+        )
+        pd.DataFrame(cb["point_masses"]).to_parquet(
+            parquet_dir / "codebook_point_masses.parquet", index=False
+        )
+        pd.DataFrame(fr["matrix_cells"]).to_parquet(
+            parquet_dir / "six_family_rescue_matrix.parquet", index=False
+        )
+        pd.DataFrame(fr["coverage_summary"]).to_parquet(
+            parquet_dir / "family_coverage_summary.parquet", index=False
+        )
+        scalar_rows.append(
+            {
+                "scope": "spatial_experience",
+                "key": "meta",
+                "value_json": json.dumps(
+                    {
+                        "version": m5["version"],
+                        "privacy_notice": m5["privacy_notice"],
+                        "runtime_sec": m5["runtime_sec"],
+                        "base_rate_pct": cb["base_rate_pct"],
+                        "n_train": cb["n_train"],
+                        "n_orig": cb["n_orig"],
+                        "min_privacy_support": cb["min_privacy_support"],
+                        "fdr_method": cb["fdr_method"],
+                        "total_positives": fr["total_positives"],
+                        "regimes": fr["regimes"],
+                    }
+                ),
+            }
+        )
+        pd.DataFrame(scalar_rows).to_parquet(parquet_dir / "analytical_scalars.parquet", index=False)
+        all_tables.extend(
+            [
+                "codebook_feature_summaries",
+                "codebook_point_masses",
+                "six_family_rescue_matrix",
+                "family_coverage_summary",
+            ]
+        )
+
     if duckdb_path.exists():
         duckdb_path.unlink()
     dcon = duckdb.connect(str(duckdb_path))
