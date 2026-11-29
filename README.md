@@ -1,237 +1,529 @@
-# Credit Card Fraud Detection — Leakage-Free 6-Family Stacking Pipeline (Kaggle S6E11)
+# NEXUS // FRAUD INTELLIGENCE — 6-Family Tabular Stacking Pipeline & Spatial Research Platform (`S6E11`)
 
-[![ML Pipeline CI](https://github.com/HarshkumarG007/credit-card-fraud-ensemble-s6e11/actions/workflows/ci.yml/badge.svg)](https://github.com/HarshkumarG007/credit-card-fraud-ensemble-s6e11/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
-![Nested OOF ROC-AUC](https://img.shields.io/badge/Nested%20CV%20ROC--AUC-0.949422-1f4e79)
+[![ML & NEXUS CI](https://github.com/HarshkumarG007/credit-card-fraud-ensemble-s6e11/actions/workflows/ci.yml/badge.svg)](https://github.com/HarshkumarG007/credit-card-fraud-ensemble-s6e11/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.13.5-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React%2018%20%2B%20Three.js-R3F%20%2B%20Plotly-00b4d8)
+![DuckDB](https://img.shields.io/badge/OLAP-22%20DuckDB%20%2F%20Parquet%20Cubes-fff000?logo=duckdb&logoColor=black)
+![Nested OOF ROC-AUC](https://img.shields.io/badge/Nested%20OOF%20ROC--AUC-0.949422-1f4e79)
 ![Public LB](https://img.shields.io/badge/Public%20LB-0.94960%20(%231%2C700)-d95f02)
-![PR-AUC](https://img.shields.io/badge/PR--AUC-0.5267%20(31.5x%20Prior)-2ca02c)
-
-An end-to-end, hardware-bounded tabular ML engineering system built for **Kaggle Playground Series — Season 6, Episode 11 (*Predicting Credit Card Fraud*)** (`699,960` train rows, `299,984` test rows, `1.670%` positive fraud base rate, zero exact row duplicates).
-
-Instead of deep black-box feature bloat, forensic error analysis uncovered **finite discrete numeric codebooks** (`98.3%–100%` exact repetition across `999,944` rows), unlocking a **+0.003693 ROC-AUC climb** from a tuned baseline (`0.945729 -> 0.949422` strict nested CV, **`0.94960` Public LB / #1,700 Global**) under an **11.5 GB RAM concurrency ceiling** and strict `0.00e+00` permutation-leakage audits.
-
----
-
-## Kaggle Leaderboard Verification & CV-to-LB Progression
-
-<p align="center">
-  <img src="assets/kaggle_leaderboard.png" width="760" alt="Kaggle Global Leaderboard Rank #1700 with 0.94960 best Public LB and 0.94958 latest submission">
-</p>
-
-<p align="center">
-  <em>Live Kaggle Public Leaderboard screenshot: Global Rank <strong>#1,700</strong> (<code>0.94960</code> best Public LB, <code>0.94958</code> latest submission) demonstrating tight offline-to-online alignment.</em>
-</p>
-
-<p align="center">
-  <img src="assets/cv_lb_progression.png" width="960" alt="CV Progression and Six-Family Meta-Ensemble Diversity">
-</p>
-
-| Engineering Stage / View | Models / Cols | Nested OOF ROC-AUC | OOF LogLoss | PR-AUC | Public LB |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Baseline LightGBM (`num_leaves=31`, `View A`) | `1` model / `24` | `0.945729` | `0.046159` | — | — |
-| Shallow Capacity & Binning (`num_leaves=4, max_bin=1024`) | `1` model / `24` | `0.948062` | `0.045125` | — | — |
-| Original Oracle (`v1`) + Domain `View B` (`F1 C=0.10`) | `14` models / `96` | `0.948868` | `0.044875` | — | `0.94865` |
-| Gain-Pruned `View C` + Lossguide XGB + Kaggle `T4 TabM` | `24` models / `125` | `0.948917` | `0.044849` | — | — |
-| **Discrete-Codebook `View D` (`E_RankLogit C=1.0`)** | `28` models / `134` | `0.949394` | `0.044646` | — | `0.94941` (`#1,713`) |
-| `View D+` + Additive `L3` + Clone Pruning (`r <= 0.999`) | `32/38` / `151` | `0.949416` | `0.044625` | — | **`0.94960` (`#1,700`)** |
-| **Final Slot 1 (`F1_Pruned_r0999_RankLogit_C0.10`, `View E + NN`)** | **`39/45` / `143`** | **`0.949422`** | **`0.044623`** | **`0.526712`** | `0.94958` |
-| Final Slot 2 (`D_Nested_Rank_NM_AUC_ge_0.945`, Non-Negative) | `44/45` | `0.949371` | — | — | Spearman `0.999283` vs Slot 1 |
-| Safe Blend (`H_Nested_CrossFamily_Top1_RankLogit_NonNeg`) | `6` families | `0.949131` | `0.044730` | — | Non-negative 1-per-family |
-
----
-
-## System Architecture
-
-```mermaid
-flowchart TB
-    Raw["Competition CSVs (699,960 train / 299,984 test, 24 raw cols)"] --> Splits["Canonical StratifiedKFold (5 folds, seed=42)"]
-    Orig["External Oracle CSV (20,000 rows, read-only 5-fold CV)"] -->|"v1 LGBM+CatB & v2 Stump/D2/GAM Logits + 7 Priors"| Features
-    Splits --> Features["Leak-Free View Engine: View B -> C -> D (134) -> E (143)"]
-    Features -->|"max |va1 - va2| = 0.00e+00"| Models
-    subgraph Models["6-Family Level-1 Model Zoo (RAM < 11.5 GB Gate: 1 GPU + 10 CPU Threads)"]
-        LGB["LightGBM (L=2..4, 3-seed)"]
-        XGB["XGBoost CUDA Lossguide (L=4, 3-seed)"]
-        CAT["CatBoost GPU (depth=3..4, 3-seed)"]
-        GAM["Spline-GAM (Spline16/24 + OHE + Exact TEs)"]
-        NN["PyTorch SwiGLU EntityGatedResMLP (nn_emb_ve)"]
-        TABM["Kaggle T4 TabM PLE & PLR (brentq rank-calibrated)"]
-    end
-    Models -->|"45 Aligned OOFs"| Dedup["Collinearity Dedup (Spearman r <= 0.999 -> 39/45 Kept)"]
-    Dedup --> Stack["Strict Nested-CV Rank-Logit LR (C=0.10) & Nelder-Mead Rank Blend"]
-    Stack --> Diag["Imbalanced Risk Audit (ROC-AUC, PR-AUC, Brier, Confusion Matrix) & Submission Gate"]
-```
-
----
-
-## Key Engineering Findings & Forensics
-
-### 1. Discrete-Codebook Discovery ([`src/probe_error_and_exact_te.py`](src/probe_error_and_exact_te.py), [`src/build_view_d.py`](src/build_view_d.py), [`src/build_view_e.py`](src/build_view_e.py))
-- **Where Error Concentrated:** Residual forensics on `lgb_3seed` revealed **`72.58%` of total binary log-loss** came from positive cases, spiking `5.15x–8.57x` above global mean log-loss on exact numeric values (e.g., `hours_since_last_txn = 3.56`, `amount_usd = 648.66`, `merchant_risk_score = 72.9`).
-- **Finite Codebook Structure:** Across `999,944` combined rows, all 9 numeric features stem from discrete value pools (`98.3%–100.0%` repetition, `84.8%–100%` overlap with `credit_card_fraud_2026.csv`), including `customer_age` (`64`), `velocity_score` (`674`), `merchant_risk_score` (`959`), `hours_since_last_txn` (`3,755`), `distance_from_home_km` (`4,465`), `amount_usd` (`14,800`), and `account_balance_usd` (`49,123`).
-- **Vectorized Inner-CV Encoding:** Computing strict inner-5-fold smoothed centered log-odds WOE target encodings (`smooth_m = 10.0` in `View D`, plus 6 exact 2-way codebooks at `smooth_m = 15.0` in `View E`) via `np.unique` + `np.bincount` boosted LightGBM Fold-0 AUC by `+0.000829` and lifted 5-fold `Spline-GAM` by **`+0.001349`** (`0.946855 -> 0.948204`).
-
-### 2. Disciplined Negative Ablations ("What We Rejected & Why")
-Every hypothesis was screened on Fold 0 or isolated 5-fold runs before touching the final ensemble:
-
-| Rejected Experiment | Fold-0 / OOF Result | Delta vs Ref | Root Cause & Engineering Decision |
-| :--- | :---: | :---: | :--- |
-| Append 20k original rows to `X_tr` | `0.947842` (5-fold) | `-0.000220` | Synthetic covariate calibration shift hurt comp calibration -> kept out-of-dataset oracle meta-logits instead (`keep_aug=False`) |
-| 40+ engineered ratios (`Groups A+B`) | `0.946947` (5-fold) | `-0.000371` | Collinear ratios diluted `colsample_bytree` across shallow trees |
-| High-order 3/4-way TEs, kNN & `id` diffs (`Blocks A–E`) | `0.946405–0.946658` | `-0.00011` to `-0.00036` | Memorized noisy sub-buckets (`id` target rate flat across deciles) |
-| Joint `62k` Sparse Exact-OHE LR | `0.937965` (5-fold) | `-0.000327` as meta-col | High-dim sparsity lacked regularization efficiency -> excluded `< 0.9450` |
-| Aggressive clone pruning (`r <= 0.995` / `0.997`) | `0.949365` / `0.949367` | `-0.000057` vs `r<=0.999` | Pruned useful cross-view variance (`20/45` and `26/45` kept vs optimal `39/45` at `r <= 0.999`) |
-
----
-
-## Production Fraud Risk & Threshold Calibration
-
-Beyond competition ROC-AUC, [`src/evaluate_imbalanced.py`](src/evaluate_imbalanced.py) audits calibrated probabilities (`pred_mean = 0.016700`, zero validation labels touched in [`src/train_nn_emb_ve.py`](src/train_nn_emb_ve.py) and [`src/calibrate_tabm.py`](src/calibrate_tabm.py) via per-fold `rank_logit + brentq`) across real operational alert capacities:
-
-<p align="center">
-  <img src="assets/operational_pr_tradeoff.png" width="940" alt="Operational Alert Queue Tradeoff and F1-Optimal Confusion Matrix">
-</p>
-
-| Operating Tier | Threshold | Alert Volume (`Rate`) | Precision | Recall | F1-Score | Lift vs `1.67%` Prior | Confusion Matrix `[[TN, FP], [FN, TP]]` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Top 1.0%** | `0.37622` | `7,000` (`1.00%`) | **`0.6624`** | `0.3967` | `0.4962` | **`39.67x`** | `[[685908, 2363], [7052, 4637]]` |
-| **F1-Optimal** | `0.26817` | `10,091` (`1.44%`) | `0.5559` | `0.4799` | **`0.5152`** | `33.29x` | `[[683790, 4481], [6079, 5610]]` |
-| **Top 2.0%** | `0.18943` | `13,999` (`2.00%`) | `0.4591` | `0.5498` | `0.5004` | `27.49x` | `[[680699, 7572], [5262, 6427]]` |
-| **Top 5.0%** | `0.06137` | `34,998` (`5.00%`) | `0.2424` | **`0.7259`** | `0.3635` | `14.52x` | `[[661758, 26513], [3204, 8485]]` |
-
-<details>
-<summary>Exploratory Data Diagnostics &amp; Full EDA Report</summary>
-
-Full retrospective EDA & shipped architecture write-up: [`reports/eda_and_modeling_plan.md`](reports/eda_and_modeling_plan.md).  
-Full 12-track scientific excavation & FDR-adjusted discovery report: [`reports/deep_eda_report.md`](reports/deep_eda_report.md) · Interactive Plotly notebook: [`notebooks/s6e11_deep_excavation.ipynb`](notebooks/s6e11_deep_excavation.ipynb).
-
-| Signal / Integrity Check | Observed Diagnostic ([`reports/eda_overview.png`](reports/eda_overview.png), [`reports/eda_quantiles.png`](reports/eda_quantiles.png)) |
-| :--- | :--- |
-| Train/Test Covariate Shift | Adversarial 3-fold LGBM AUC = `0.500631` (all `PSI < 0.00014`, zero duplicates) |
-| Near-Zero Fraud Gates | `velocity_score == 0.0` (`48,499` rows): **`0.039%`** fraud (`OR=0.0221`); `merchant_risk_score < 13.1` (`12,736` rows): **`0.000%`** |
-| Risk-Flag Stacking (`0 -> 5` flags) | Escalation: `0.705% -> 3.610% -> 18.175% -> 51.893% -> 83.929% -> 100.0%` + selective geo/category sub-additive saturation (`beta=-0.7964`) |
-| Orig (`20k`) vs Synth (`700k`) Shift | `account_balance_usd KS=0.1880 (nWD=0.3971)`, Copula Frobenius `0.2205`, `cvv_retry=2` `16.14% -> 41.73%` |
-| Six-Family Regime Complementarity | `TabM PLE` (`0.942546`) / `NN` (`0.941869`) lead `velocity == 0` by `+156 bps`; `Spline-GAM` rescues `230` LGB FNs |
-
-<p align="center">
-  <img src="assets/excavation_01_orig_vs_synth_shift.png" width="460" alt="Orig vs Synth Distribution and Copula Shift">
-  <img src="assets/excavation_03_archetypes_anomaly.png" width="460" alt="Fraud Archetypes and IsolationForest Contrast">
-</p>
-<p align="center">
-  <img src="assets/excavation_05_xai_shap_ale.png" width="460" alt="Surrogate TreeSHAP and ALE Non-Linearity">
-  <img src="assets/excavation_06_cal_roi_complementarity.png" width="460" alt="Calibration, Dollar ROI and Regime Lift">
-</p>
-
-</details>
-
----
-
-## NEXUS // FRAUD INTELLIGENCE — Spatial Research & Decision Command Center
+![PR-AUC](https://img.shields.io/badge/PR--AUC-0.526712%20(31.54x%20Prior)-2ca02c)
+![Verification](https://img.shields.io/badge/Checks-28%2F28%20Pytest%20%C2%B7%20E2E%200%20Errors-10b981)
 
 > *"See the patterns. Understand the risk. Reveal the unseen."*
 
-Beyond competition scoring, the `nexus-workbench` release elevates this project into an air-gapped, aggregate-only **Fraud Intelligence & Research Platform** backed by **8 Parquet OLAP cubes** (`artifacts/parquet/`), read-only **DuckDB** (`backend/data/workbench.duckdb`) + SQLite (`workbench.db`), **FastAPI** (`backend/main.py`), an isolated pickle-free LightGBM + Spline-GAM surrogate (`0.948053` OOF with live TreeSHAP, labeled **`[Synthetic Simulation]`**), and a dual-theme **React 18 + TypeScript + Three.js R3F + Plotly + Recharts + Framer Motion + GSAP** interface (`frontend/`):
+An end-to-end, leakage-audited, hardware-bounded tabular ML system and air-gapped **Fraud Intelligence & Research Platform** built for **Kaggle Playground Series — Season 6, Episode 11 (*Predicting Credit Card Fraud*)** (`699,960` train rows · `299,984` test rows · `20,000` external CC0 oracle rows · `1.6700%` fraud base rate · `0` exact 24-feature duplicates).
+
+This document serves as both the **System Architecture Reference** and the chronological **Engineering & Research Journal**—tracing every architectural decision (`ADR-001` through `ADR-018`), dead-end failure, root-cause fix, and structural breakthrough from a `0.945729` baseline LightGBM up to a **45-model, 6-family Rank-Logit ensemble (`0.949422` OOF ROC-AUC · `0.94960` Public LB / Global Rank `#1,700`)** and the **NEXUS v2.1 Research Intelligence Platform** (`nexus-v2.1`).
+
+---
+
+## Navigation
+
+1. [Executive Benchmarks & Visual Tour](#executive-benchmarks--visual-tour)
+2. [System Architecture: Three-Layer Constitution (`Mermaid` + `ASCII`)](#system-architecture-three-layer-constitution)
+3. [Engineering Journal — Part I: Competition ML Pipeline (Phases 0–9)](#engineering-journal--part-i-competition-ml-pipeline-phases-09)
+4. [Engineering Journal — Part II: 12-Track Scientific Excavation (Stage A)](#engineering-journal--part-ii-12-track-scientific-excavation-stage-a)
+5. [Engineering Journal — Part III: NEXUS v2.0.0 Hardened Release Candidate (`c2d506e`)](#engineering-journal--part-iii-nexus-v200-hardened-release-candidate-c2d506e)
+6. [Engineering Journal — Part IV: NEXUS v2.1 Research Intelligence (`M1`–`M5`)](#engineering-journal--part-iv-nexus-v21-research-intelligence-m1m5)
+7. [Production Failure & Root-Cause Resolution Ledger](#production-failure--root-cause-resolution-ledger)
+8. [API Contract, Security & Governance Boundary](#api-contract-security--governance-boundary)
+9. [Repository Map & Full Documentation Index](#repository-map--full-documentation-index)
+10. [Quality Gates, Branch Policy & Reproducibility Quickstart](#quality-gates-branch-policy--reproducibility-quickstart)
+
+---
+
+## Executive Benchmarks & Visual Tour
+
+| Dimension | Verified Metric / State | Source of Truth |
+|---|---|---|
+| **Slot 1 Ensemble (`F1_Pruned_r0999_RankLogit_C0.10`)** | **`0.949422` OOF ROC-AUC** (`0.044623` LogLoss · **`0.526712` PR-AUC** [`31.54×` prior] · `0.010799` Brier) | [`reports/final_imbalanced_diagnostics.json`](reports/final_imbalanced_diagnostics.json) |
+| **Kaggle Public Leaderboard** | **`0.94960` Peak (`#1,700` Global)** from View D+ pruned (`0.949416` CV); **`0.94958`** Latest from Slot 1 | [`assets/kaggle_leaderboard.png`](assets/kaggle_leaderboard.png) |
+| **Best Single Model** | **`0.948878` OOF ROC-AUC** (`lgb_vd_3seed`, 3 seeds `{42, 2026, 777}`, `+0.003149` over baseline) | [`reports/item9_ensemble_results.json`](reports/item9_ensemble_results.json) |
+| **Slot 2 Non-Negative Hedge** | **`0.949371` OOF ROC-AUC** (`D_Nested_Rank_NM_AUC_ge_0.945`, Spearman `r = 0.999283` vs Slot 1) | [`src/ensemble.py`](src/ensemble.py) |
+| **Zero-Leakage Guarantee** | **`max \|va1 - va2\| = 0.00e+00`** across Views B, C, D (`134`), D+ (`151`), E (`143`) | [`tests/test_pipeline.py`](tests/test_pipeline.py) |
+| **Interactive Surrogate (`[Synthetic Simulation]`)** | **`0.948053` OOF ROC-AUC** (`0.80 LightGBM + 0.20 Spline-GAM`, Spearman `r = 0.982247` vs Slot 1, B-spline error `< 1e-10`) | [`backend/surrogate_scorer.py`](backend/surrogate_scorer.py) |
+| **Unified Analytics Layer (`nexus-v2.1`)** | **`22` Parquet OLAP Cubes + Read-Only DuckDB** (`0` runtime SQLite or monolithic JSON reads) | [`src/research/build_nexus_v21_olap.py`](src/research/build_nexus_v21_olap.py) |
+| **Verification Matrix** | **`28/28` pytest** (`5/5` ML CI + `11/11` WB CI), **`2,969` Vite modules**, **Vitest `1/1`**, **Playwright Desktop+Mobile `0` errors** | [`docs/testing.md`](docs/testing.md) |
+
+### Kaggle Public Leaderboard Verification
 
 <p align="center">
-  <img src="assets/nexus_entry_landing.png" width="460" alt="NEXUS Intelligence Core 3D Fresnel Landing Portal">
-  <img src="assets/nexus_command_center.png" width="460" alt="NEXUS Executive Command Center and 3D Six-Family MDS Matrix">
-</p>
-<p align="center">
-  <img src="assets/nexus_discovery_engine.png" width="760" alt="NEXUS Intelligence Discovery Engine with Epistemic Filtering and Compare/Export">
+  <img src="assets/kaggle_leaderboard.png" width="840" alt="Kaggle Global Leaderboard Rank #1700 with 0.94960 Best Public LB and 0.94958 Latest Submission">
 </p>
 
-### Seven Spatial Environments (`Env 00..06`)
-- **`00 Intelligence Core`**: Interactive **3D R3F + custom GLSL Fresnel core** surrounded by 6 model families and 24 outer signal nodes, with Dark/Light theme toggle and `3D: Full / Motion: Reduced / 2D: WebGL Safe` accessibility switcher.
-- **`01 Command Center`**: Slot 1 (`0.949422` / LB `0.94960`) telemetry, filterable 45-model leaderboard, and **3D classical MDS model disagreement space** (`1 - Spearman r`).
-- **`02 Discovery Engine`**: Search & filter **`12` Epistemic Discoveries** (`6 Validated · 2 Exploratory · 3 Rejected · 1 Inconclusive`) + `15` BH-FDR tests, dedicated Investigation views with tailored Plotly verification charts, bookmarking, side-by-side comparison modal, and `.md`/`.json`/`.csv` report export (`Ctrl/Cmd + K` quick jump).
-- **`03 Data & DuckDB Lab`**: Rotatable **3D Feature-Copula Dependence Graph**, dynamic **DuckDB + Parquet OLAP slicer** across `435` segment cubes (`GET /api/research/cube`), and Orig-vs-Synth Wasserstein/KS/PSI/JSD shift explorer.
-- **`04 Archetype & Failures`**: Zoomable **3D Fraud Archetype & Stealth Density Landscape** (`K=4`), `IsolationForest` (`0.8666`) failure contrast, exact 2×2×2 Haldane-Anscombe saturation tests (`ST-10`), `FN vs TP` rank-biserial forensics, and 1-click centroid launch into Simulation.
-- **`05 Ensemble & ROI`**: Six-family regime dominance (`TabM PLE +156 bps` on `vel==0`, `230` Spline-GAM FN rescues), reliability calibration, and live `POST /api/simulate-threshold` capacity/cost/recovery ROI optimizer across `$1,291,687.48` exposure.
-- **`06 Live Simulation`**: 24-feature scenario builder (`DeviceTypeLiteral` synchronized, `[Synthetic Simulation]`), Safe Harbor (`< 5%`) & A0–A3 presets, and real-time TreeSHAP log-odds waterfall.
+<p align="center">
+  <em>Live Kaggle Public Leaderboard verification (personal handle cleanly redacted per <code>ADR-016</code>): Global Rank <strong>#1,700</strong> at <code>0.94960</code> peak Public LB and <code>0.94958</code> latest Slot 1 submission, confirming tight offline-to-online alignment.</em>
+</p>
+
+### NEXUS // FRAUD INTELLIGENCE Platform Captures (`Env 00`, `Env 01`, `Env 02`)
+
+<p align="center">
+  <img src="assets/nexus_entry_landing.png" width="465" alt="NEXUS Env 00 Intelligence Core 3D Fresnel Portal with Camera Preset Controls">
+  <img src="assets/nexus_command_center.png" width="465" alt="NEXUS Env 01 Command Center showing 45-model leaderboard, 3D MDS Space Top Manifold preset, and Autopsy Lab navigation">
+</p>
+<p align="center">
+  <img src="assets/nexus_discovery_engine.png" width="820" alt="NEXUS Env 02 Epistemic Discovery Engine with Validated, Exploratory, Rejected, Inconclusive filtering and Markdown/JSON/CSV export">
+</p>
+<p align="center">
+  <em>Top Left (<code>Env 00</code>): Three.js/R3F GLSL Fresnel Intelligence Core with Milestone 5 accessible camera toolbar (<code>Core Orbit [1]</code>..<code>Core Zoom [4]</code>) and telemetry bar.<br>
+  Top Right (<code>Env 01</code>): Executive Command Center displaying live Slot 1 telemetry (<code>0.949422</code> / <code>0.526712</code> PR-AUC / <code>0.010799</code> Brier), 3D MDS Disagreement Space (<code>Top Manifold [2]</code>), and filterable 45-model leaderboard.<br>
+  Bottom (<code>Env 02</code>): Epistemic Discovery Engine (<code>12</code> formal findings across <code>6 Validated · 2 Exploratory · 3 Rejected · 1 Inconclusive</code>) with bookmarking, side-by-side comparison, and <code>.md</code>/<code>.json</code>/<code>.csv</code> report export.</em>
+</p>
+
+---
+
+## System Architecture: Three-Layer Constitution
+
+Governed by root [`AGENTS.md`](AGENTS.md), the repository enforces strict decoupling across three layers—guaranteeing that exploration, web serving, and interactive 3D visualization can evolve independently without touching raw competition CSVs or leaking validation labels.
+
+### Layer Separation & Data Flow (`Mermaid`)
+
+```mermaid
+flowchart TB
+    subgraph L1["LAYER 1 — NEXUS RESEARCH (src/, src/research/, reports/, notebooks/)"]
+        Vault["Read-Only Competition Vault (699,960 train / 299,984 test / 20k CC0 orig)"]
+        Splits["Locked StratifiedKFold(n_splits=5, shuffle=True, random_state=42)"]
+        Oracles["Out-of-Dataset 20k Oracles (v1 LGBM+CatBoost & v2 Stump/D2/GAM)"]
+        Views["Leak-Free Feature Views: B (96) -> C (125) -> D (134) -> D+ (151) -> E (143)"]
+        Zoo["45 Level-1 Models Across 6 Families (LGBM, XGB CUDA, CatBoost, Spline-GAM, TabM, ResMLP)"]
+        Ens["Collinearity Dedup (r <= 0.999 -> 39/45) + Nested Rank-Logit LR (0.949422)"]
+        Exc["12-Track Excavation + M1-M5 Research Compute (Autopsy, CF Audit, ALE, Stress, Codebook, Rescue)"]
+        Vault --> Splits --> Views
+        Oracles --> Views --> Zoo --> Ens
+        Vault & Ens --> Exc
+    end
+
+    subgraph L2["LAYER 2 — NEXUS INTELLIGENCE (backend/, artifacts/)"]
+        Parquet["22 Columnar Parquet OLAP Cubes (artifacts/parquet/*.parquet)"]
+        Duck["Read-Only DuckDB Engine (workbench.duckdb, read_only=True, '?' Bound SQL)"]
+        Surr["Pickle-Free SurrogateEngine (0.80 LGBM + 0.20 Cox-de Boor B-Spline, 0.948053)"]
+        Recourse["Beam-Search Counterfactual Solver (HARD_IMMUTABLE + AUTH_SECURITY_RANK)"]
+        Sec["Security Middleware (XFF CIDR + LRU/Redis Limiter + X-NEXUS-API-Key + /api/metrics)"]
+        FastAPI["FastAPI Service Layer (22 REST Endpoints, Pydantic v2 extra='forbid')"]
+        Parquet --> Duck --> FastAPI
+        Surr --> Recourse --> FastAPI
+        Surr --> FastAPI
+        Sec --> FastAPI
+    end
+
+    subgraph L3["LAYER 3 — NEXUS EXPERIENCE (frontend/, Docker Compose)"]
+        SPA["React 18 + TS + Tailwind v4 SPA (Env 00..07, Dark/Light Themes, Ctrl+K Dock)"]
+        Three["4 Lazy-Loaded Three.js / R3F Scenes + CameraPresetControls (ARIA + Keyboard)"]
+        Charts["Exact 2D Scientific Plots (Plotly Cartesian + Recharts + Non-Causal Notices)"]
+        Nginx["Nginx Proxy (:4173) + Docker ReadonlyRootfs=true + Optional Redis (:6379)"]
+        FastAPI <--> Nginx <--> SPA
+        SPA --> Three & Charts
+    end
+
+    Exc -->|"Offline ETL (Zero runtime CSV/SQLite/JSON access)"| Parquet
+    Vault -.->|"FORBIDDEN: Raw rows never cross L1 -> L2"| L2
+```
+
+### Physical Storage, Network & Serving Topology (`ASCII Architecture`)
+
+```text
++===================================================================================================+
+| OFFLINE LAYER 1: RESEARCH & COMPETITION PIPELINE (Strict Guardrail: RAM < 11.5 GiB | 10 CPU | 1 GPU) |
++===================================================================================================+
+| playground-series-s6e11/ (READ-ONLY)       External/credit_card_fraud_2026.csv (20,000 x 26 CC0)  |
+|   ├── train.csv (699,960 x 26, SHA Verified)   └──► train_orig_oracle{,_v2}.py -> oof/*.npz       |
+|   └── test.csv  (299,984 x 25, SHA Verified)                                                      |
+|         │                                                                                         |
+|         ▼  utils.py::load_raw_data() [float32/int8/int32 downcast + gc.collect()]                 |
+|   Inner-5-Fold bincount WOE TEs (0.00e+00 permutation diff) -> Views B(96)..D(134)..D+(151)..E(143)|
+|         │                                                                                         |
+|         ▼  6-Family Zoo (45 aligned OOF + Test arrays in oof/*.npy) -> src/ensemble.py            |
+|   Slot 1: submissions/submission.csv (0.949422 OOF / 0.94960 LB Peak / PR-AUC 0.526712)           |
+|   Slot 2: submissions/submission_rank_blend.csv (0.949371, r=0.999283)                            |
+|         │                                                                                         |
+|         ▼  src/deep_excavation.py + src/research/{validate_counterfactuals,compute_robustness_ale, |
+|            compute_family_and_codebook,experiment_autopsy,build_nexus_v21_olap}.py                |
++=========|=========================================================================================+
+          | Materializes immutable aggregates + pickle-free tree/spline weights (:ro in containers)
+          ▼
++===================================================================================================+
+| SERVING LAYER 2: NEXUS INTELLIGENCE (127.0.0.1:8000 · backend/main.py · FastAPI 2.1.0)            |
++===================================================================================================+
+| [artifacts/parquet/*.parquet — 22 Cubes] ──► backend/data/workbench.duckdb (duckdb read_only=True)|
+|   ├── Core (8): models_registry, feature_copula_3d, copula_edges, archetype_manifold_3d,          |
+|   │             olap_segment_cubes, discoveries, statistical_tests, operating_points              |
+|   ├── M1  (+6): experiments_autopsy (64), error_subgroups_audit (20), ensembles_registry,         |
+|   │             fraud_archetypes, analytical_scalars, track_sections                              |
+|   ├── M2  (+2): surrogate_approximation_bins, counterfactual_validation_cohorts (4 policies)      |
+|   ├── M3  (+2): bivariate_ale_surfaces (256 cells), distribution_shift_stress (75 points)         |
+|   └── M5  (+4): codebook_feature_summaries (9), codebook_point_masses (138),                      |
+|                 six_family_rescue_matrix (98), family_coverage_summary (12)                       |
+|                                                                                                   |
+| [artifacts/surrogate/] (Pickle-Free JSON/Boosters) ──► SurrogateEngine (0.948053 OOF) + TreeSHAP  |
+|                                                         └──► solve_counterfactual_recourse()      |
+| [Middleware Chain]:                                                                               |
+|   1. _extract_client_ip() -> Honors X-Forwarded-For ONLY for NEXUS_TRUSTED_PROXIES CIDRs          |
+|   2. _check_rate_limit()  -> RedisSlidingWindowRateLimiter (RESP2 TCP/TLS) OR OrderedDict LRU     |
+|   3. _is_auth_protected() -> Constant-time X-NEXUS-API-Key (401 on /api/* except /api/health)     |
+|   4. _METRICS             -> Bounded-cardinality Prometheus 0.0.4 (GET /api/metrics)              |
+|   5. Security Headers     -> nosniff · DENY · strict-origin · Cache-Control: no-store             |
++=========|=========================================================================================+
+          | HTTP/JSON over loopback or Docker internal bridge (`frontend/nginx.conf`)
+          ▼
++===================================================================================================+
+| EXPERIENCE LAYER 3: NEXUS EXPERIENCE (127.0.0.1:4173 · React 18 / TypeScript / Vite / R3F)        |
++===================================================================================================+
+| Env 00: Intelligence Core   ── GLSL Fresnel Core + 6 Families + 24 Signals   (CameraPresetToolbar)|
+| Env 01: Command Center      ── 45-Model Leaderboard + 3D MDS Disagreement     (CameraPresetToolbar)|
+| Env 02: Discovery Engine    ── 12 DISC Records + Compare + .md/.json/.csv Export                  |
+| Env 03: Data & DuckDB Lab   ── 3D Copula Network + Stress Simulator + Codebook Inspector          |
+| Env 04: Archetype & Failure ── 3D Density Terrain + Haldane GLMs + 2D Bivariate ALE Surfaces      |
+| Env 05: Ensemble & ROI      ── Regime Dominance + 15-Bin Calibration + ROI + 7x7 Rescue Matrix    |
+| Env 06: Live Simulation     ── 24-Feature Scenario + TreeSHAP + Counterfactual + Sweep + M2 Lab   |
+| Env 07: Autopsy Lab         ── 64 Experiment Ledger + Causal Dossier + Scope-Checked Compare      |
++===================================================================================================+
+```
+
+### Live Request Lifecycle & Security Boundary (`POST /api/counterfactual`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Env 06 Simulation UI
+    participant MW as Security Middleware
+    participant RL as Redis / OrderedDict Limiter
+    participant API as FastAPI + Pydantic v2 (extra="forbid")
+    participant Solver as Beam-Search Recourse Solver
+    participant Surr as SurrogateEngine + DuckDB
+
+    UI->>MW: POST /api/counterfactual (24 features, target=0.1656)
+    MW->>MW: Extract IP (XFF checked strictly against NEXUS_TRUSTED_PROXIES)
+    MW->>RL: allow(client_ip, limit_per_min)
+    alt Rate exceeded or fail-closed Redis error
+        RL-->>UI: 429 Too Many Requests + Retry-After: 60
+    end
+    MW->>MW: Verify X-NEXUS-API-Key via hmac.compare_digest (if NEXUS_API_KEY set)
+    MW->>API: Forward request
+    API->>API: Validate DeviceTypeLiteral / MerchantCategoryLiteral / numeric bounds
+    API->>Solver: solve_counterfactual_recourse(req)
+    Solver->>Solver: Enforce HARD_IMMUTABLE_FEATURES + monotonic AUTH_SECURITY_RANK
+    Solver->>Surr: Batch score depth 1..max_changes beam candidates + 5 fold probs
+    Surr->>Surr: Query surrogate_approximation_bins (DuckDB read_only=True)
+    Surr-->>Solver: Slot-1 discordance risk % + fold dispersion
+    Solver-->>MW: is_surrogate_simulation: true + Non-Causal epistemic_warning
+    MW-->>UI: 200 OK + Cache-Control: no-store + nosniff
+```
+
+---
+
+## Engineering Journal — Part I: Competition ML Pipeline (Phases 0–9)
+
+Every modeling choice across Phases 0–9 followed a disciplined scientific loop (`ADR-0001`–`ADR-016`): **Hypothesis → Single-Variable Test on Locked 5 Folds → Effect vs Empirical Noise Floor ($\varepsilon = 0.000073$) → Promote or Reject & Document**.
+
+### 1. Foundations, Memory Engineering & Negative Ablation Discipline
+
+- **Challenge 1 — Raw Data Integrity & Split Design:**
+  - Inspected `699,960` train rows (`11,689` positives, `1.66995%`) and `299,984` test rows with sequential disjoint IDs (`0..699,959` vs `699,960..999,943`).
+  - **Key Finding:** Zero NaNs, zero exact 24-feature duplicates, flat target rate across `id` deciles (`1.587%–1.734%`), and Adversarial 3-fold LightGBM AUC = **`0.500631`** (`PSI < 0.00014` across all numerics, zero unseen test categories).
+  - **Decision (`ADR-001`):** Locked canonical `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)` in [`src/utils.py`](src/utils.py) for every feature view, model trainer, and nested meta-learner.
+- **Challenge 2 — Hardware & Latency Bottlenecks (`15.73 GiB` Host RAM):**
+  - Pandas `float64` views multiplied memory across 5 folds; naive Pandas object-groupby target encoding inside inner folds took **`~50s/fold`** and triggered a `bool` `np.percentile` TypeError in early EDA.
+  - **Solution:** Immediate in-place downcasting (`bool -> int8`, `float64 -> float32`, `int -> int32` in [`utils.load_raw_data()`](src/utils.py)) paired with explicit `gc.collect()`, and rewriting inner-5-fold centered log-odds WOE TE using vectorized `pd.factorize` / `np.unique` + `np.bincount` in [`src/features.py`](src/features.py) (**`< 1s/fold`**, `max |va1 - va2| = 0.00e+00`).
+
+<p align="center">
+  <img src="reports/eda_overview.png" width="465" alt="Top-12 LGBM Feature Gain, Binary Flag Risk Stacking, CVV Retry Density, and Merchant Category Fraud Rates">
+  <img src="reports/eda_quantiles.png" width="465" alt="15-Quantile Fraud Escalation Curves for merchant_risk_score, velocity_score, customer_age, and amount_usd">
+</p>
+<p align="center">
+  <em>Left (<a href="reports/eda_overview.png"><code>reports/eda_overview.png</code></a>): Top LightGBM split gains (<code>cvv_retry_count</code>, <code>merchant_risk_score</code>, <code>velocity_score</code>), exponential binary-flag escalation (<code>0 -> 5</code> flags: <code>0.705% -> 100.0%</code>), zero-spiked <code>cvv_retry_count</code> density, and high-risk merchant categories (<code>Gift Cards 7.30%</code>, <code>Crypto Exchange 6.55%</code>).<br>
+  Right (<a href="reports/eda_quantiles.png"><code>reports/eda_quantiles.png</code></a>): 15-quantile risk escalation showing smooth tail acceleration on <code>merchant_risk_score</code>/<code>velocity_score</code> alongside non-monotone discrete spikes in <code>customer_age</code> and bimodal tail behavior in <code>amount_usd</code>.</em>
+</p>
+
+### 2. Capacity Control, Oracle Discovery & The View D Codebook Breakthrough
+
+- **Why Shallow Trees Beat Default Trees (`ADR-003`, `ADR-007`):** With a `58.88:1` negative-to-positive ratio, default LightGBM (`num_leaves=31`, `0.945729`) memorized majority-class noise. Sweeping tree capacity downward paired with finer split binning (`num_leaves=4, max_bin=1024, colsample_bytree=0.45`) climbed `+0.002333` on raw 24 features alone (`lgb_L4_b1024 = 0.948062`, `LogLoss = 0.045125`).
+- **Why Row Appending Failed & Oracle Logits Won (`ADR-006`, `ADR-009`):** Appending the `20,000` CC0 `credit_card_fraud_2026.csv` rows directly into outer training folds degraded 5-fold CV by **`-0.000220`** (`0.947842` vs `0.948062`) due to synthetic-vs-original copula & balance drift (`account_balance_usd KS = 0.1880`). Setting `keep_orig_train_aug = False` and instead transferring out-of-dataset 5-fold oracle predictions (`orig_lgb_stump = 0.933789` transfer AUC) anchored **View B (`96` cols -> `0.948868` CV / `0.94865` LB)** and gain-pruned **View C (`125` cols -> `0.948917` CV)**.
+- **What Turned the Tide — Residual Forensics (`src/probe_error_and_exact_te.py`, `ADR-012`):** Inspecting per-row validation error on `lgb_3seed` showed **`72.58%` of global binary log-loss came from the 11,689 positives**, spiking `5.15×–8.57×` at exact recurring continuous values (`hours_since_last_txn = 3.56`, `merchant_risk_score = 72.9`). Auditing unique counts across `999,944` combined rows proved **every continuous-looking feature drew from a finite synthetic codebook** (`98.3%–100.0%` collision rate). Computing leak-free inner-OOF centered log-odds target encodings across **`EXACT_CODEBOOK_9`** (`smooth_m = 10.0`, **View D `134` cols**) boosted Fold-0 LGB `+0.000829`, surged **5-fold `Spline-GAM` by `+0.001349` to `0.948204`**, and lifted the stack by **`+0.000477`** in one stage (`0.948917 -> 0.949394`, Public LB `0.94941 #1,713`).
+- **Disciplined Negative Ablations (Rejected & Logged):**
+
+| Rejected Hypothesis | Scope | Measured Result | Delta vs Ref | Root Cause & Action |
+|---|---|---|---|---|
+| **Append 20k Original Rows (`aug_orig_20k_append`)** | 5-Fold OOF | `0.947842` | **`-0.000220`** | Balance/copula generative shift degraded comp calibration (`ADR-009`) |
+| **43 Engineered Ratios (`+GroupA+B`)** | 5-Fold OOF | `0.946947` | **`-0.000371`** | Collinear ratios diluted `colsample_bytree` across shallow `L=3..5` splits |
+| **5 Speculative Signal Blocks (`A..E`)** | Fold-0 Probe | `0.946405–0.946658` | **`-0.000110..-0.000363`** | Row `id` diffs, orig kNN, 3/4-way TEs, kinematic ratios all overfit noise |
+| **Joint 62k Sparse OHE LogisticRegression (`sparse_ohe_lr`)** | 5-Fold OOF | `0.937965` | `-0.000327` meta | Unregularized sparsity underperformed; excluded `< 0.9450` gate |
+| **Aggressive Clone Pruning (`r <= 0.995` / `0.997`)** | Nested 5-Fold | `0.949365` / `0.949367` | `-0.000057` | Dropped useful cross-view GBDT variance vs optimal `r <= 0.999` (`39/45`) |
+
+### 3. Six-Family Diversity, Rank-Logit Stacking & Operational Calibration
+
+- **View D+ (`151` cols)** added `+9` codebook `log1p(count)` + `8` discrete TEs (`lgb_vd_3seed = 0.948878` **#1 Single Model**, **Public LB Peak `0.94960` / `#1,700` Global**).
+- **View E (`143` cols)** paired View D (`134`) + `3` v2 shallow stump/D2/GAM logits + `6` exact 2-way codebook TEs (`smooth_m=15.0`) and unlocked **`nn_emb_ve`** (`EntityGatedResMLP`: SwiGLU + rare-tail `min_freq=5` codebook embeddings + linear skip, `645.9s` CPU 10T, per-fold `rank_logit + brentq` calibration), surging **`+0.006232`** over raw MLP (`0.940602 -> 0.946834`, earning `+0.07758` weight in Slot 1).
+- **Nested-CV Selection Across `45` Aligned Models (`src/ensemble.py`):** Greedy collinearity deduplication at Spearman `r <= 0.999` removed `6` near-clones and stacked `39` models via L2 Rank-Logit LR (`C=0.10`), reaching **`0.949422` OOF ROC-AUC** (`0.044623` LogLoss, **`0.526712` PR-AUC**).
+
+<p align="center">
+  <img src="assets/cv_lb_progression.png" width="465" alt="Monotonic 5-Fold CV to Public LB Progression and Six-Family Non-Negative Meta Weights">
+  <img src="assets/operational_pr_tradeoff.png" width="465" alt="Slot 1 Operational Alert Queue Precision Recall Tradeoff and F1-Optimal Confusion Matrix">
+</p>
+<p align="center">
+  <em>Left (<a href="assets/cv_lb_progression.png"><code>assets/cv_lb_progression.png</code></a>): Systematic validation climb from Baseline <code>0.94573</code> through Shallow Raw, View B..D+ (<code>0.94960</code> LB), and Slot 1 <code>0.949422</code> alongside the six structurally distinct model families.<br>
+  Right (<a href="assets/operational_pr_tradeoff.png"><code>assets/operational_pr_tradeoff.png</code></a>): Non-selecting imbalanced diagnostics (<code>src/evaluate_imbalanced.py</code>) — <code>Top 1.0%</code> (7,000 alerts: <strong>66.24% precision</strong>, 39.67x lift) and <code>F1-Optimal</code> (<code>thr=0.26817</code>, 10,091 alerts: <strong>51.52% F1</strong>, <code>TN=683,790 / FP=4,481 / FN=6,079 / TP=5,610</code>).</em>
+</p>
 
 <details>
-<summary>12 Epistemic Research Discoveries (DISC-01..12 · Benjamini-Hochberg FDR Registry)</summary>
+<summary>Complete Level-1 Model Family &amp; Final Ensemble Benchmark Table</summary>
 
-| ID | Epistemic State | Finding | Measured Effect |
-| :--- | :--- | :--- | :--- |
-| `DISC-01` | `Validated` | Continuous numerics stem from discrete pools (`98.3%–100%` collision) | `+0.000477` CV (`Spline-GAM +0.001349`) |
-| `DISC-02` | `Rejected` | Sequential `id` carries zero target leakage (`r=-0.000644, q=0.5898`) | `-0.000110` Fold-0 AUC |
-| `DISC-03` | `Rejected` | Appending 20k raw orig rows degrades CV (`balance KS=0.1880`) | `-0.000220` CV (kept v2 oracle logits `0.933789`) |
-| `DISC-04` | `Validated` | `velocity==0` (`0.039%`) & `mrs<13.1` (`0.000%`) safe harbors | `42x–100x+` risk reduction (`q < 1e-48`) |
-| `DISC-05` | `Validated` | Binary flags stack log-linearly except geo/category saturation | Geo `beta=-0.7964`, `z=-11.80` |
-| `DISC-06` | `Validated` | Fraud splits into `K=4` behavioral regimes beyond global outliers | `IsoForest 0.8666` vs `0.949422` (`+0.0828`) |
-| `DISC-07` | `Validated` | FNs concentrate in low-flag stealth txns & Top-8 collisions | `cvv r_rb=-0.4489`, `mrs r_rb=-0.2589` |
-| `DISC-08` | `Validated` | Six-family Rank-Logit (`r<=0.999`) beats best single model `5/5` folds | `+0.000544` ROC-AUC / `+0.001893` PR-AUC |
-| `DISC-09` | `Rejected` | Intraday hour (`0..23`) carries negligible fraud seasonality | `Cramer's V = 0.00341`, `q = 0.1499` |
-| `DISC-10` | `Exploratory` | Neural tabular models lead GBDTs inside `velocity==0` (`k=19`) | `+156.3 bps` (`TabM 0.942546` vs `LGB 0.926920`) |
-| `DISC-11` | `Exploratory` | Integer `.00` dollar amounts show weak elevation (`OR=1.264`) | `Cramer's V = 0.00295` (tiny standalone gain) |
-| `DISC-12` | `Inconclusive` | All 5 binary flags active (`n=4`, `4/4`) has wide tail interval | Wilson `95% CI [51.01%, 100.0%]` |
+| Family / Candidate | Key Config / Pool | 5-Fold OOF ROC-AUC | OOF LogLoss | Role |
+|---|---|---:|---:|---|
+| **Baseline LightGBM** | `num_leaves=31`, 24 raw cols | `0.945729` | `0.046159` | Phase 1 anchor |
+| **LightGBM (`lgb_vd_3seed`)** | View D, `L=3`, seeds `42,2026,777` | **`0.948878`** | `0.044712` | **#1 Single Model** (`PR-AUC 0.524819`) |
+| **XGBoost CUDA (`xgb_vd_3seed`)** | View D, `lossguide max_leaves=4` | `0.948753` | `0.044770` | GPU GBDT (`PR-AUC 0.523441`) |
+| **Spline-GAM LR (`spline_gam_vd`)** | View D, Spline-16 + OHE + TEs | `0.948204` | `0.045052` | Orthogonal linear-basis model |
+| **CatBoost GPU (`cat_vd_3seed`)** | View D+, `depth=4`, 3 seeds | `0.947628` | `0.045191` | Oblivious-tree symmetry family |
+| **PyTorch MLP (`nn_emb_ve`)** | View E, SwiGLU + Entity Emb + Brent | `0.946834` | `0.047069` | Deep neural (+623 bps vs raw NN) |
+| **TabM PLE (`tabm_ple`)** | Kaggle T4 + `rank_logit + brentq` | `0.946589` | `0.047163` | Parameter-efficient ensemble MLP |
+| **Safe Blend (`H_Nested_CrossFamily`)** | Top-1 per family (`6` convex weights) | `0.949131` | `0.044730` | `submissions/submission_safe_blend.csv` |
+| **Slot 2 (`D_Nested_Rank_NM`)** | `44/45` models, Nelder-Mead non-neg | **`0.949371`** | `—` | **`submissions/submission_rank_blend.csv`** |
+| **Slot 1 (`F1_Pruned_r0999_RankLogit_C0.10`)** | `39/45` (`r<=0.999`), L2 `C=0.10` | **`0.949422`** | **`0.044623`** | **`submissions/submission.csv` (`PR-AUC 0.526712`)** |
 
 </details>
 
 ---
 
-## Repository Structure & Documentation
+## Engineering Journal — Part II: 12-Track Scientific Excavation (Stage A)
 
-```text
-├── .github/workflows/ci.yml              # ML verify + Workbench API verify + Node 22 build/Vitest CI
-├── AGENTS.md                             # NEXUS three-layer constitution & engineering governance rules
-├── artifacts/parquet/                    # 8 pre-aggregated OLAP Parquet cubes & 3D spatial embeddings
-├── assets/                               # Kaggle screenshots, excavation plots & NEXUS UI captures
-├── backend/                              # FastAPI read-only DuckDB+SQLite analytics, Auth/RateLimit & XAI
-├── docs/                                 # Governance specs, NEXUS design system & ADR-001..ADR-017
-├── frontend/                             # React 18 + TS + Three.js R3F + Plotly + Recharts + Motion UI
-├── notebooks/
-│   ├── s6e11_final_pipeline.ipynb        # Self-contained Kaggle-ready dual-path pipeline
-│   └── s6e11_deep_excavation.ipynb       # 12-track interactive Plotly scientific notebook
-├── reports/                              # Verified JSON metrics, deep_eda_report.md & release_readiness.md
-├── src/
-│   ├── research/                         # 12-track excavation engine, Haldane GLMs, TreeSHAP, nexus_olap.py
-│   ├── deep_excavation.py                # Reproducible research runner + workbench DB builder
-│   ├── build_deep_notebook.py            # Aggregate-driven Plotly research notebook builder
-│   ├── utils.py                          # Shared data loader, canonical CV splits, & submission gate
-│   ├── baseline.py ... ensemble.py       # Multi-view 6-family training & strict nested stacking
-│   └── evaluate_imbalanced.py            # PR-AUC, Brier, LogLoss, Top-K%, & F1-optimal diagnostics
-├── tests/
-│   ├── test_pipeline.py                  # ML & leakage verification suite (9/9 locally; 5/5 CI-safe)
-│   ├── test_workbench.py                 # API/Security/Registry & DuckDB/B-Spline tests (9/9; 5/5 CI-safe)
-│   └── e2e_nexus_playwright.py           # Live headless Chromium E2E & WebGL/a11y/mobile suite
-├── Dockerfile.backend                    # Non-root read-only FastAPI + DuckDB + TreeSHAP container
-├── Dockerfile.frontend                   # Multi-stage Vite build + Nginx SPA/API proxy
-└── docker-compose.yml                    # Local-first 127.0.0.1 stack mounting aggregates :ro
-```
+With competition models locked, [`src/deep_excavation.py`](src/deep_excavation.py) (`536.73s` total runtime, `<= 0.40 GiB` RSS) executed **12 systematic scientific tracks** across all `699,960` train rows, `45` OOF models, and `20,000` original rows—publishing `15` Benjamini-Hochberg FDR-corrected statistical tests (`ST-01..15`) and **`12` formal Epistemic Discovery Records (`DISC-01..12`)**: **`6` Validated · `2` Exploratory · `3` Rejected · `1` Inconclusive** ([`reports/deep_eda_report.md`](reports/deep_eda_report.md)).
 
-- Release Readiness & Hardening Audit: [`reports/release_readiness.md`](reports/release_readiness.md)
-- Product & Visual Design System: [`docs/nexus_design_system.md`](docs/nexus_design_system.md)
-- Deep 12-Track Scientific Excavation Report: [`reports/deep_eda_report.md`](reports/deep_eda_report.md)
-- Retrospective EDA & Shipped Summary: [`reports/eda_and_modeling_plan.md`](reports/eda_and_modeling_plan.md)
-- Architecture Decision Records: [`docs/decisions.md`](docs/decisions.md) (`ADR-001` through `ADR-017`)
-- Persistent Experiment Log: [`docs/memory.md`](docs/memory.md)
+### The Six Scientific Excavation Exhibits
+
+<p align="center">
+  <img src="assets/excavation_01_orig_vs_synth_shift.png" width="465" alt="Orig 20k vs Synth 700k Distribution Shift and Copula Frobenius Divergence">
+  <img src="assets/excavation_02_codebooks_mi.png" width="465" alt="Non-Linear Mutual Information Ranking vs Finite Synthetic Codebook Repetition Rates">
+</p>
+<p align="center">
+  <em><strong>Tracks 2–4: Generative Mechanics (<a href="assets/excavation_01_orig_vs_synth_shift.png">01</a> &amp; <a href="assets/excavation_02_codebooks_mi.png">02</a>):</strong> Left measures orig-vs-synth shift (<code>distance_from_home_km</code> &amp; <code>account_balance_usd KS=0.1880</code>, Copula Frobenius delta <code>0.2205</code>, explaining why raw appending hurt CV by <code>-0.000220</code>). Right contrasts nonlinear Mutual Information against <code>99.6%–100.0%</code> discrete value repetition across numeric columns.</em>
+</p>
+
+<p align="center">
+  <img src="assets/excavation_03_archetypes_anomaly.png" width="465" alt="2D Binned t-SNE Fraud Archetype Landscape and IsolationForest Anomaly Score Decile Contrast">
+  <img src="assets/excavation_04_error_conflict.png" width="465" alt="Slot 1 False Negative vs True Positive Rank-Biserial Shifts and Multi-Resolution Collision Ceiling">
+</p>
+<p align="center">
+  <em><strong>Tracks 5 &amp; 7: Stealth Fraud Archetypes &amp; Residual Error Forensics (<a href="assets/excavation_03_archetypes_anomaly.png">03</a> &amp; <a href="assets/excavation_04_error_conflict.png">04</a>):</strong> Privacy-safe binned t-SNE (split-half <code>ARI=0.460</code>) splits fraud into <code>K=4</code> behavioral regimes (<code>A0..A3</code>), while unsupervised <code>IsolationForest</code> lags at <code>0.8666</code> AUC because stealth fraud mimics normal profiles (<strong><code>r_rb = -0.4489</code></strong> on <code>cvv_retry_count</code> across the <code>6,079</code> Slot 1 FNs vs <code>5,610</code> TPs).</em>
+</p>
+
+<p align="center">
+  <img src="assets/excavation_05_xai_shap_ale.png" width="465" alt="Surrogate TreeSHAP Global Drivers and First-Order ALE Log-Odds Escalation Curves">
+  <img src="assets/excavation_06_cal_roi_complementarity.png" width="465" alt="Quantile Reliability Curve ECE 0.00039, Fraud Dollar Capture Curve, and Six-Family Regime Lift">
+</p>
+<p align="center">
+  <em><strong>Tracks 6, 8, 9, 11 &amp; 12: XAI, Calibration &amp; Financial ROI (<a href="assets/excavation_05_xai_shap_ale.png">05</a> &amp; <a href="assets/excavation_06_cal_roi_complementarity.png">06</a>):</strong> TreeSHAP + First-Order ALE quantify threshold steps on <code>velocity_score</code> and <code>merchant_risk_score</code>; Slot 1 achieves <code>ECE-15 = 0.00039</code> reliability across <code>$1,291,687.48</code> fraud exposure, while neural families (<code>TabM PLE</code> / <code>NN</code>) lead by <strong><code>+156.3 bps</code></strong> inside <code>velocity_score == 0.0</code> (`DISC-10` Exploratory, <code>k=19</code> frauds).</em>
+</p>
+
+- **Major Stage A Mathematical Catch (`Track 6`):** Standard L-BFGS interaction GLM optimization stalled on an unbalanced `2×2×2` geo/category cell (`n_11 = 404 << n_00 = 631,374`) and returned an inverted interaction sign on `No Auth × cvv >= 2`. Replacing iterative fitting with exact closed-form `2×2×2` Haldane-Anscombe MLE in [`track_archetypes_forensics.py`](src/research/track_archetypes_forensics.py) established exact log-odds saturation (`ST-10`: redundant geo/category flags saturate sub-additively at **`beta = -0.7964, z = -11.801`**; `ST-11`: `p = 0.361` additive behavior on auth × CVV).
 
 ---
 
-## Reproducibility Quickstart
+## Engineering Journal — Part III: NEXUS v2.0.0 Hardened Release Candidate (`c2d506e`)
+
+Before launching WebGL/DuckDB expansion, [`docs/phase00_repository_autopsy.md`](docs/phase00_repository_autopsy.md) uncovered **2 silent API bugs** and **4 stack gaps**, resolved systematically in [`nexus-workbench`](docs/CHANGELOG.md#200--nexus-v200-commit-c2d506e-branch-nexus-workbench-2026-11-29) (tagged frozen **`v2.0.0-nexus`** @ `c2d506e`):
+
+1. **Fixed Silent Schema Mismatch (`Bug #1`):** Early UI sent `{ avg_investigation_cost_usd, recovery_rate }` while Pydantic v2 (`extra="ignore"`) silently dropped unknown keys and fell back to `tp * 165.0` constants. Unified [`ThresholdSimulationRequest`](backend/schemas.py) (`manual_review_cost_usd`, `recovery_rate`, `extra="forbid"`) over true interpolated `fraud_dollars_captured`.
+2. **Eliminated Category Drift (`Bug #2`):** Synchronized `DeviceTypeLiteral` (`"ATM Machine"`, `"Android Phone"`, `"Mac"`, `"POS Terminal"`, `"Smart Watch"`, `"Tablet"`, `"Windows PC"`, `"iPhone"`) and `MerchantCategoryLiteral` verbatim against `surrogate_meta.json` `cat_levels`.
+3. **DuckDB OLAP & Three.js Bundle Split (`Phases 02–06`):** Built 8 core Parquet OLAP cubes (`435` slice cells in `olap_segment_cubes.parquet`), split WebGL Three.js canvases behind `React.lazy` (eliminating the single `653 kB` bundle warning), removed external font CDNs for true offline operation, and built full Chromium E2E tests (`Env 00..06`).
+4. **Hardened Container & Global Auth Architecture (`Phases 07–10D`):** Enforced global `X-NEXUS-API-Key` across all `/api/*` endpoints (except `/api/health`/`OPTIONS`), deterministic `OrderedDict` LRU rate limiting (`NEXUS_RATE_LIMIT_MAX_CLIENTS=10000`), `NEXUS_TRUSTED_PROXIES` CIDR extraction, read-only `:ro` Docker volume mounts with `ReadonlyRootfs=true` and non-root `nexus` user, and archived [`artifacts/nexus-workbench-release.zip`](artifacts/nexus-workbench-release.zip) (`2,838,610` bytes, SHA-256 `239b326b6883e20266cea4bad6cff61c3b85cb665f08dbbd97299251ba2f235b`).
+
+---
+
+## Engineering Journal — Part IV: NEXUS v2.1 Research Intelligence (`M1`–`M5`)
+
+Preserving `v2.0.0-nexus` frozen at `c2d506e`, the **`nexus-v2.1`** branch executed **5 additive architectural milestones** (`a2c7324` → `40ffeb1`) elevating NEXUS from static exploration to interactive failure autopsies, validated counterfactual recourse, robustness stress testing, distributed-ready telemetry, and accessible 3D UX:
+
+### Storage & Capability Evolution (`ASCII`)
+
+```text
+v2.0.0-nexus (c2d506e, FROZEN)               nexus-v2.1 (40ffeb1, Complete M1–M5)
+───────────────────────────────              ──────────────────────────────────────
+• 8 Parquet/DuckDB Cubes                     • 22 Unified Parquet Cubes & DuckDB Tables
++ SQLite (workbench.db) runtime                (Zero runtime SQLite or monolithic JSON reads)
++ Monolithic deep_excavation.json            • +Env 07 Experiment Autopsy Lab (64 runs, 20 subgroups)
+• 7 UI Environments (Env 00..06)             • +Constrained Beam-Search Counterfactual Recourse Solver
+• In-memory single-worker rate limit         • +699,960-row Surrogate Discordance Bound (0.1656 @ 5%)
+• 18/18 Pytest checks                        • +4 Centered 2D Bivariate ALE Surfaces & 5 Stress Scenarios
+                                             • +Optional Redis Limiter + /api/metrics + /api/score/sweep
+                                             • +138 BH-FDR Codebook Inspector + 7x7 Family Rescue Matrix
+                                             • +CameraPresetControls ARIA/Keyboard across all 4 3D Scenes
+                                             • 28/28 Pytest (5/5 ML CI + 11/11 WB CI + 0-error E2E)
+```
+
+- **Milestone 1 (`a2c7324`) — Unified DuckDB, Autopsy Lab (`Env 07`) & Counterfactual Recourse Solver:**
+  - Unpacked ensembles, archetypes, error subgroups, track sections, and analytical scalars into `14` Parquet cubes / read-only DuckDB tables ([`build_nexus_v21_olap.py`](src/research/build_nexus_v21_olap.py)), removing runtime SQLite and `deep_excavation.json` loads.
+  - Built **`Env 07` (`ExperimentAutopsyView.tsx`)** connecting `64` normalized runs (`24` `5fold_oof`, `35` `fold0_probe`, `5` `cross_domain_transfer`) and `20` residual log-loss subgroups across `Hypothesis → Delta → Evidence → Decision` ([`experiment_autopsy.py`](src/research/experiment_autopsy.py)).
+  - Built [`backend/recourse_solver.py`](backend/recourse_solver.py): vectorized depth-bounded beam search over domain-valid monotonic edits enforcing **`HARD_IMMUTABLE_FEATURES`** (`customer_age`, `card_age_months`, `prior_disputes`, `is_ai_generated_scam_attempt`), caller `locked_features`, and monotonic authentication policy (`AUTH_SECURITY_RANK`: `No Auth < PIN < OTP < 3D Secure < Biometric`—recourse steps authentication UP only, never downward).
+
+- **Milestone 2 (`168abd9`) — Surrogate Approximation Discordance & Recourse Validation:**
+  - Audited all `699,960` OOF predictions comparing `SurrogateEngine` vs Slot 1 ([`validate_counterfactuals.py`](src/research/validate_counterfactuals.py): `spearman_rho = 0.982247`, `pearson_r = 0.987695`, `mae = 0.002988`, `p95_abs_diff = 0.01255`).
+  - Quantified local threshold discordance and derived **`0.1656`** as the tightest empirical local threshold keeping `P(Slot1 >= 0.26817) <= 5%` within a `±0.015` band (`0.1815` for `<= 10%`), documented explicitly as an **empirical local bound**, not a universal causal guarantee.
+  - Across `4` benchmark policies over `n_cohort = 120` high-risk profiles: **`100.0%` feasibility**, **`0` immutable violations**, **`0` security downgrades**, and **`85.0%–86.67%` conservative margin safe** (`90.83%–91.67%` unanimous across all `5` surrogate folds).
+
+- **Milestone 3 (`efc4dc1`) — Bivariate ALE, Stress Simulator & Scope-Safe Experiment Compare:**
+  - Computed exact centered 2nd-order Apley-Zhu Bivariate ALE surfaces across `4` pairs (`mrs_x_vel`, `amt_x_mrs`, `vel_x_hrs`, `dist_x_vel`) on `20,000` Fold-0 held-out samples (`8×8` quantile grids, flagging `< 10`-sample cells sparse via `has_support = False`, with strict non-causal notices) ([`compute_robustness_ale.py`](src/research/compute_robustness_ale.py)).
+  - Simulated `5` synthetic covariate/adversarial-evasion scenarios on `50,000` Fold-0 rows (`seed=42`, `3` surrogate families): e.g., **VPN/IP flag masking (`0% -> 100%`)** shifts `Surrogate_Blend` ROC-AUC `0.951196 -> 0.940881` (`-0.010315`), PR-AUC `0.525542 -> 0.439337` (`-0.086205`), and ECE-15 `0.000931 -> 0.001478`.
+  - Added `GET /api/experiments/compare` returning an automatic **`scope_mismatch_warning`** whenever `5fold_oof` and `fold0_probe` experiments are compared side by side.
+
+- **Milestone 4 (`0c4295c` + `40ffeb1`) — Production Intelligence (Redis, Prometheus, Batch Sweep, Multi-Worker):**
+  - Added stdlib RESP2 TCP/TLS [`RedisSlidingWindowRateLimiter`](backend/rate_limit.py) (`NEXUS_REDIS_URL`) with graceful fallback (`NEXUS_REDIS_FAIL_CLOSED=0`) or strict `429` (`1`), [`NexusMetricsRegistry`](backend/telemetry.py) exposing Prometheus 0.0.4 telemetry at `GET /api/metrics` (bounded route-template labels only), max-100 vectorized `POST /api/score/sweep` (`11` scenarios in Env 06 UI), and verified multi-worker Uvicorn concurrency.
+  - Caught & fixed a real multi-worker race condition during testing in `40ffeb1` (unique `uuid.uuid4().hex[:8]` per-instance ZSET nonce preventing same-millisecond member overwrites across independent worker limiters).
+
+- **Milestone 5 (`7cb9639`) — Codebook Inspector, Six-Family Rescue Matrix & Accessible 3D Presets:**
+  - **Codebook Point-Mass Inspector (`Env 03`, `GET /api/research/codebook`):** Audited `9` features × top-20 canonical values strictly obeying **`MIN_PRIVACY_SUPPORT = 50`** (`138` aggregate records, Wilson 95% CIs, BH-FDR 2×2 χ² tests where `40/138` have `q < 0.05`). Confirmed `velocity_score = 0.0` (`48,499` rows, `6.9288%` share, **`0.0392%` fraud**, `q = 5.19e-184`) as `Exact Zero Safe-Harbor`, `cvv_retry_count = 0` (`642,088` rows, `91.7321%`, `0.93%` fraud) as `Neutral Codebook Point-Mass`, and `cvv_retry_count = 2` (`1,905` rows, `0.2722%`, **`41.7323%` fraud** vs `16.14%` orig) as `Canonical Integer Anchor`.
+  - **Six-Family Rescue/Conflict Matrix (`Env 05`, `GET /api/research/family-rescue`):** Computed `7×7` pairwise rescue/FP-clearing across `top_1_44_pct` (`10,091` alerts) and `top_1_00_pct` (`7,000` alerts). At F1-optimal queue, **`Neural-Emb` (`nn_emb_ve`) captures `113` unique solo TPs**, rescues `287` TPs missed by `LightGBM`, and clears `921` LGB FPs; **`TabM-PLE` rescues `293` / clears `957`**; **`Spline-GAM` rescues `222` / clears `699`**; 6-family consensus captures `4,818` TPs while the union reaches **`6,181` TPs (`52.88%` recall)** of `11,689` positives ([`compute_family_and_codebook.py`](src/research/compute_family_and_codebook.py)).
+  - **Accessible 3D Camera Presets ([`CameraPresetControls.tsx`](frontend/src/components/three/CameraPresetControls.tsx)):** Unified `role="toolbar"`, `aria-pressed`, `aria-live="polite"`, keyboard shortcuts (`[1–4]`, `R`, `+`/`-`, Arrow keys), `reduced` instant-snap and `2D: WebGL Safe` fallbacks across all 4 Three.js canvases.
+
+---
+
+## Production Failure & Root-Cause Resolution Ledger
+
+| Stage | Issue / Symptom Encountered | Root Cause | Solution Implemented | Verified Proof |
+|---|---|---|---|---|
+| **EDA / FE** | `np.percentile` TypeError & `~50s/fold` groupby TE | Booleans passed to numeric percentile; Pandas object groupby overhead | `int8` casting + vectorized `pd.factorize` / `np.bincount` in `src/features.py` | `< 1s/fold`, `0.00e+00` diff |
+| **CI Run `#1`** | `ModuleNotFoundError: catboost` at pytest collection (`3a864bc`) | Module-level `build_view_d` -> `tune_view_d_fold0` -> `CatBoostClassifier` | Lazy-imported `CatBoostClassifier` inside `eval_fold0_catboost()`, deferred heavy view imports inside data tests | `5/5` CI-safe ML tests pass |
+| **Stage A Track 6** | L-BFGS interaction GLM gave wrong sign on `No Auth × cvv>=2` | Unbalanced `2×2×2` cell (`n_11=404 << n_00=631,374`) stalled L-BFGS | Replaced with exact closed-form `2×2×2` Haldane-Anscombe MLE in `track_archetypes_forensics.py` | Exact sign (`beta=-0.7964`) |
+| **Phase 00 Bugs** | ROI sliders ignored (`Bug #1`) & `device_type="MacBook"` drift (`Bug #2`) | Pydantic `extra="ignore"` dropped UI keys; non-dataset enum labels | Enforced `extra="forbid"`, true `fraud_dollars_captured` math & synchronized Literals | `422` + sensitivity asserts pass |
+| **Headless UI** | Offline Google Fonts DNS errors & Vitest `ScrollTrigger.matchMedia` crash | External `<link>` CDN calls & unguarded GSAP `matchMedia` | Self-contained fonts/styles, guarded `matchMedia`, removed below-fold opacity trap | Vitest `1/1` & `0` console errs |
+| **M5 Canvas** | Duplicate `OrbitControls` & `ThreeCameraRig` context conflict | R3F hooks require `<Canvas>` context; duplicate controls broke ref | Isolated inner `CoreOrbitControlsWrapper` inside `IntelligenceCoreCanvas.tsx` | Vite `2,969` modules clean |
+| **M5 E2E** | Strict-mode Playwright failure clicking `velocity_score` tab | Two `velocity_score` buttons existed (Stress Simulator & Codebook tabs) | Scoped click (`nth(1)`) cleanly to Codebook Inspector feature tab | Desktop & Mobile E2E PASS |
+| **M4 Redis** | Shared worker limiter allowed 4th request under `limit=3` (`40ffeb1`) | Independent instances both initialized `_seq=1`, colliding `{ms}:1` in same ms | Added per-instance `uuid.uuid4().hex[:8]` prefix in `_next_nonce()` | `test_ci_redis_shared...` PASS |
+
+---
+
+## API Contract, Security & Governance Boundary
+
+- **Authentication & Network Isolation:** FastAPI binds strictly to `127.0.0.1:8000` (`Nginx` on `127.0.0.1:4173`). Setting `NEXUS_API_KEY` enables constant-time (`hmac.compare_digest`) `X-NEXUS-API-Key` verification returning `401` on all `/api/*` endpoints except `/api/health` and `OPTIONS`.
+- **Rate Limiting & Telemetry:** `OrderedDict` bounded LRU (`NEXUS_RATE_LIMIT_MAX_CLIENTS=10000`, `300/min` default) or shared Redis via `NEXUS_REDIS_URL` (`--profile scaled`), honoring `X-Forwarded-For` strictly from `NEXUS_TRUSTED_PROXIES` CIDRs; bounded-cardinality Prometheus telemetry served at `GET /api/metrics`.
+- **Container Hardening:** Non-root `nexus` user (`Dockerfile.backend`), `read_only: true`, `/tmp` tmpfs, `no-new-privileges:true`, and `:ro` bind mounts for `./backend/data`, `./artifacts`, and `./reports`.
+
+<details>
+<summary>Complete FastAPI Endpoint Registry (22 Endpoints Across Research, Autopsy, Counterfactuals, Simulation &amp; Telemetry)</summary>
+
+| Category | Method & Path | Response / Purpose | Source Engine |
+|---|---|---|---|
+| **Health & Telemetry** | `GET /api/health` | Service readiness, `worker_pid`, DuckDB unified check, `rate_limiter_scope`, `batch_sweep_max_items=100` | Process + DuckDB check |
+| **Prometheus Metrics** | `GET /api/metrics` | Prometheus `0.0.4` route counts, latency histograms, rate-limit/auth counters, sweep volume (protected when key set) | In-process thread-safe registry |
+| **Executive Overview** | `GET /api/overview` | Slot 1 & best-single KPIs, 45-model registry + 3D MDS coords, ensemble weights, discovery counts | DuckDB (`read_only=True`) |
+| **Spatial Coordinates** | `GET /api/spatial` | Pre-computed 3D coordinates for MDS Diversity, Feature Copula Graph, Archetype Density Terrain | DuckDB (`read_only=True`) |
+| **EDA & Tracks** | `GET /api/eda`, `GET /api/archetypes`, `GET /api/forensics-xai` | Pre-computed Track 1–11 scientific payloads from unified Parquet `track_sections` | DuckDB (`read_only=True`) |
+| **Dynamic OLAP Slicer** | `GET /api/research/cube` | Parameterized multi-dimensional filtering across `435` segment cubes (`merchant_category`, `auth_method`, `active_flags_bucket`, `is_velocity_zero`) | DuckDB (`?` bound params) |
+| **Experiment Autopsy** | `GET /api/experiments`, `GET /api/experiments/compare` | Query `64` experiments & `20` residual subgroups; compare `2–6` runs with `scope_mismatch_warning` | DuckDB (`read_only=True`) |
+| **Discovery Investigation** | `GET /api/discoveries`, `GET /api/discoveries/compare`, `GET /api/discoveries/{id}` | Filter `DISC-01..12`, inspect individual evidence trails, compare side-by-side (`15` BH-FDR tests) | DuckDB (`read_only=True`) |
+| **Report Export** | `GET /api/export/report` | Export selected or all findings as downloadable `markdown`, `json`, or `csv` brief | DuckDB (`read_only=True`) |
+| **ROI & Thresholds** | `GET /api/thresholds`, `POST /api/simulate-threshold` | Operational recall/dollar curves & synchronized `manual_review_cost_usd` / `recovery_rate` ROI simulation | DuckDB (`read_only=True`) |
+| **Robustness & 2D ALE** | `GET /api/research/robustness-ale` | `4` centered Apley-Zhu Bivariate ALE surfaces (`256` cells) & `5` synthetic Fold-0 stress scenarios (`75` points) | DuckDB (`read_only=True`) |
+| **Codebook & Rescue** | `GET /api/research/codebook`, `GET /api/research/family-rescue` | `9` features × `138` BH-FDR point-masses (`n>=50`); `7×7` 6-family directional rescue/conflict (`98` cells) | DuckDB (`read_only=True`) |
+| **Live Surrogate & Sweep** | `POST /api/score`, `POST /api/score/sweep` | Single-row `[Synthetic Simulation]` + TreeSHAP waterfall; vectorized batch sweep up to `100` items | `SurrogateEngine` (no pickle) |
+| **Counterfactuals** | `POST /api/counterfactual`, `GET /api/counterfactual/validation` | Policy-constrained beam search (`HARD_IMMUTABLE` + monotonic auth); `699,960`-row fidelity & `0.1656` bound | `SurrogateEngine` + DuckDB |
+
+</details>
+
+---
+
+## Repository Map & Full Documentation Index
+
+```text
+├── .github/workflows/ci.yml              # 4 CI jobs: verify (5/5), workbench-verify (11/11), frontend-verify, docker-smoke
+├── AGENTS.md                             # Persistent three-layer engineering constitution & verification cadence
+├── Dockerfile.{backend,frontend}         # Non-root read-only Python 3.13 DuckDB/SHAP + Vite/Nginx containers
+├── docker-compose.yml                    # Local-first 127.0.0.1 stack (:4173 & :8000, :ro mounts, optional redis profile)
+├── artifacts/
+│   ├── parquet/                          # 22 unified columnar Parquet OLAP cubes (8 core -> 22 in v2.1)
+│   ├── surrogate/                        # Pickle-free LightGBM boosters + B-spline metadata JSON (0.948053 OOF)
+│   └── nexus-workbench-release.zip       # Frozen v2.0.0-nexus RC archive (2,838,610 bytes, SHA-256 verified)
+├── assets/                               # Kaggle leaderboard proof, CV/PR figures, 6 excavation PNGs, NEXUS captures
+├── backend/
+│   ├── main.py                           # FastAPI 2.1.0 app, security/XFF/auth middleware, 22 routes
+│   ├── db.py                             # Read-only DuckDB query layer (0 runtime SQLite/monolithic JSON reads)
+│   ├── schemas.py                        # Pydantic v2 extra="forbid" contracts & dataset-synced Literals
+│   ├── surrogate_scorer.py               # Pure-NumPy Cox-de Boor B-spline + LightGBM + TreeSHAP scorer
+│   ├── recourse_solver.py                # Beam-search counterfactual recourse with hard immutability & auth rank
+│   ├── rate_limit.py                     # Bounded OrderedDict LRU + shared RESP2 Redis sliding-window limiter
+│   └── telemetry.py                      # Thread-safe Prometheus 0.0.4 registry with bounded route cardinality
+├── docs/                                 # 17 synced architectural, governance, methodological & release docs
+├── frontend/                             # React 18 + TS + Tailwind v4 + Three.js R3F + Plotly + Recharts SPA (Env 00..07)
+├── notebooks/
+│   ├── s6e11_final_pipeline.ipynb        # Self-contained 8-cell Kaggle competition reproduction notebook
+│   └── s6e11_deep_excavation.ipynb       # 12-track interactive Plotly scientific excavation notebook
+├── reports/                              # Verified JSON metrics, deep_eda_report.md, eda_{overview,quantiles}.png
+├── src/
+│   ├── utils.py ... ensemble.py          # Hardware-bounded 6-family pipeline & nested Rank-Logit stacking
+│   ├── evaluate_imbalanced.py            # PR-AUC, Brier, LogLoss, Top-K% & F1-optimal confusion matrix diagnostics
+│   ├── deep_excavation.py                # Stage A 12-track scientific runner
+│   └── research/                         # Stage A & v2.1 compute modules + build_nexus_v21_olap.py
+└── tests/
+    ├── test_pipeline.py                  # ML & leakage verification (9 total: 5 CI-safe + 4 requires_kaggle_data)
+    ├── test_workbench.py                 # API/Security/Counterfactual/Rescue (19 total: 11 CI-safe + 8 artifact)
+    └── e2e_nexus_playwright.py           # Live Uvicorn + Vite Preview Chromium E2E (desktop 1440x900 + mobile 390x844)
+```
+
+| Documentation | Purpose |
+|---|---|
+| [`docs/architecture.md`](docs/architecture.md) | System layers, verified dependency versions, module contracts, v2.1 OLAP & Redis topology |
+| [`docs/decisions.md`](docs/decisions.md) | All Governance (`ADR-0001..0010`) and Technical ADRs (`ADR-001..018`) |
+| [`docs/methodology.md`](docs/methodology.md) | Validation protocol, noise floor, ablations, ensemble weights & v2.1 Autopsy/Recourse/ALE/Stress/Codebook methods |
+| [`docs/data_card.md`](docs/data_card.md) | 26-column dataset profile, SHA-256 lineage log & v2.1 Codebook Point-Mass statistical audit |
+| [`docs/nexus_design_system.md`](docs/nexus_design_system.md) | Visual Direction `01` tokens, 8 environments (`Env 00..07`), 3D vs 2D charter & `CameraPresetControls` |
+| [`docs/design.md`](docs/design.md) & [`docs/PRD.md`](docs/PRD.md) | Product objectives, non-functional guardrails & visualization standards |
+| [`docs/security.md`](docs/security.md) & [`docs/rules.md`](docs/rules.md) | Competition compliance, zero-raw-row boundary, immutability, privacy (`n>=50`) & RAM ceiling rules |
+| [`docs/testing.md`](docs/testing.md) & [`docs/deployment.md`](docs/deployment.md) | Full 28-test breakdown, reproduction recipe, Docker Compose & Prometheus/Redis operations |
+| [`docs/task.md`](docs/task.md) & [`docs/memory.md`](docs/memory.md) | Persistent session memory, full benchmark ledger, resolved bugs & Phase 11 checklist |
+| [`docs/phase00_repository_autopsy.md`](docs/phase00_repository_autopsy.md) | Archived Phase 00 audit tracing Bug #1/#2 & Gap #3/#4 resolutions |
+| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) & [`docs/v21_release_notes.md`](docs/v21_release_notes.md) | Complete version changelog & NEXUS v2.1 release notes |
+| [`docs/phase11_publication_checklist.md`](docs/phase11_publication_checklist.md) | Post-competition publication runbook (held until after `2026-11-30 23:59 UTC`) |
+| [`reports/release_readiness.md`](reports/release_readiness.md) | Phase 07–10D security & container hardening verification sign-off |
+
+---
+
+## Quality Gates, Branch Policy & Reproducibility Quickstart
+
+### Executed Verification Summary
+
+| Verification Gate | Command | Result |
+|---|---|---|
+| **Full Python Suite (Local)** | `python -m pytest -v tests/test_pipeline.py tests/test_workbench.py` | **28/28 passed** (`19.14s`) |
+| **CI-Safe ML Gate** | `python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py` | **5/5 passed** (`3.80s`) |
+| **CI-Safe Workbench Gate** | `python -m pytest -v -m "not requires_workbench_artifacts" tests/test_workbench.py` | **11/11 passed** (`5.82s`) |
+| **TypeScript & Vite Build** | `npm --prefix frontend run build` | **Clean** (`2,969` modules, `8.03s`) |
+| **Frontend Vitest Suite** | `npm --prefix frontend test` | **1/1 passed** (`2.32s`) |
+| **Playwright Chromium E2E** | `python tests/e2e_nexus_playwright.py` | **PASS** — `1440×900` desktop + `390×844` mobile (`0` console/page/HTTP errors) |
+
+### Branch & Release Preservation Map
+
+| Branch / Tag | Commit | Role & Governance Status |
+|---|---|---|
+| **`main`** | `a379233` | Stage A+B baseline — **untouched** until explicit post-competition authorization |
+| **`origin/main`** | `3a864bc` | Remote ML pipeline + CI fix anchor — **untouched** |
+| **`nexus-workbench` / `v2.0.0-nexus`** | `c2d506e` | Frozen v2.0.0 release candidate (`artifacts/nexus-workbench-release.zip`, Phase 11 publication **HOLD** until `2026-11-30 23:59 UTC`) |
+| **`nexus-v2.1`** | `40ffeb1` (+ `README.md`) | Completed v2.1 Research Intelligence Platform (`M1`–`M5`, additive evolution) |
+
+### Reproducibility Quickstart
 
 ```bash
-# 1. Install Python dependencies & run CI-safe verification checks
+# 1. Install pinned Python dependencies & run CI-safe verification suites (no Kaggle CSVs needed)
 pip install -r requirements.txt
 python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py
+python -m pytest -v -m "not requires_workbench_artifacts" tests/test_workbench.py
 
-# 2. Place Kaggle competition files in playground-series-s6e11/ (read-only), then run full suite:
+# 2. Place read-only Kaggle competition files in playground-series-s6e11/, then run full local verification:
 python -m pytest -v tests/test_pipeline.py tests/test_workbench.py
 
-# 3. Reproduce full 12-track excavation, Parquet OLAP cubes, DuckDB/SQLite stores & surrogate:
+# 3. Rebuild full Stage A + NEXUS v2.1 research compute & 22-table DuckDB/Parquet store:
 python -u src/deep_excavation.py
-python -u src/research/nexus_olap.py
-python -u src/build_deep_notebook.py
+python -u src/research/validate_counterfactuals.py
+python -u src/research/compute_robustness_ale.py
+python -u src/research/compute_family_and_codebook.py
+python -u src/research/build_nexus_v21_olap.py
 
-# 4. Launch Local-First NEXUS Command Center via Docker Compose (127.0.0.1:4173):
-docker compose up --build
+# 4. Launch Local-First NEXUS Platform via Docker Compose (127.0.0.1:4173, optional shared Redis profile):
+docker compose up --build                    # or: docker compose --profile scaled up --build
 
-# 5. Or run natively in two terminals + run Frontend Unit & Playwright Chromium E2E suites:
+# 5. Or run natively in two terminals + verify Production Frontend Build, Vitest & Chromium E2E:
 uvicorn backend.main:app --host 127.0.0.1 --port 8000
 npm --prefix frontend install && npm --prefix frontend run dev
 npm --prefix frontend run build && npm --prefix frontend test
 python tests/e2e_nexus_playwright.py
 ```
 
-For single-click end-to-end execution on Kaggle GPU (`T4`/`P100`), upload [`notebooks/s6e11_final_pipeline.ipynb`](notebooks/s6e11_final_pipeline.ipynb) (auto-detects `/kaggle/input/playground-series-s6e11/` and optional external `credit_card_fraud_2026.csv`).
+For reproducible cloud GPU/CPU competition execution (`TabM`/`LightGBM`/`XGBoost`/`CatBoost`/`Spline-GAM`/`MLP`), upload [`notebooks/s6e11_final_pipeline.ipynb`](notebooks/s6e11_final_pipeline.ipynb) directly to Kaggle Notebooks (auto-detects `/kaggle/input/playground-series-s6e11/` and optional CC0 external oracle `credit_card_fraud_2026.csv`).
