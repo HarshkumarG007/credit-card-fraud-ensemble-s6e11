@@ -1,7 +1,7 @@
 # Decisions — Architecture Decision Records (ADRs)
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · unifies governance ADRs (`ADR-0001..0010`) with all implemented technical/modeling ADRs (`ADR-001..016`); all active decisions verified by executed code
+- **Status:** v3 · 2026-11-29 · unifies governance ADRs (`ADR-0001..0010`) with all implemented technical/modeling ADRs (`ADR-001..018`); all active decisions verified by executed code
 - **Related:** [memory.md](memory.md) · [methodology.md](methodology.md) · [PRD.md](PRD.md) · [task.md](task.md)
 
 ---
@@ -110,3 +110,14 @@
   2. Raw competition CSV rows never enter SQLite, FastAPI responses, or frontend state; the backend serves solely **pre-computed aggregate research artifacts**, **synthetic centroid profiles** (`[Synthetic Simulation]` labeled), and an **isolated surrogate model bundle** (`artifacts/surrogate/`) trained on raw/deterministic features with independently reported 5-fold CV & calibration metrics.
   3. Built and verified **local-first** before public cloud exposure while `2026-11-30 23:59 UTC` competition restrictions apply (`security.md §6`).
 - **Consequences:** Supersedes the earlier "no frontend/backend UI" non-goal in `PRD.md §3` & `design.md §1` specifically for the analytical workbench layer while preserving zero-leakage and competition compliance.
+
+## ADR-018: NEXUS v2.1 Research Intelligence Platform (`nexus-v2.1` Branch, Milestones 1–5)
+- **Status:** Accepted (2026-11-29)
+- **Context:** `v2.0.0-nexus` is frozen on `nexus-workbench` at `c2d506e` (`b9775292ffaa0949af87bb9363e79da25bd6a3fa`) ahead of the `2026-11-30 23:59 UTC` competition deadline. To evolve NEXUS from static research reporting to interactive failure autopsy, constrained recourse simulation, robustness stress-testing, and production telemetry without risking the frozen release candidate, development proceeded on the isolated branch `nexus-v2.1` (`a2c7324` → `7cb9639`).
+- **Decisions:**
+  1. **Unified DuckDB / Parquet Layer (`M1`–`M5`, `build_nexus_v21_olap.py`):** Expand `8` v2.0.0 Parquet cubes into **`22`** unified read-only DuckDB/Parquet tables (`8` → `14` M1 → `16` M2 → `18` M3 → `22` M5), retiring runtime SQLite (`workbench.db`) and monolithic `deep_excavation.json` reads completely.
+  2. **Experiment Autopsy Lab (`Env 07`, `/api/experiments`, `/api/experiments/compare`):** Normalize `64` experiment records and `20` residual log-loss subgroups (`Hypothesis → Delta → Evidence → Decision`). Explicitly warn via `scope_mismatch_warning` whenever `5fold_oof` (`699,960` rows) and `fold0_probe` (`~140k` rows) runs are compared side by side.
+  3. **Constrained Counterfactual Recourse & M2 Concordance (`backend/recourse_solver.py`, `/api/counterfactual`, `/api/counterfactual/validation`):** Vectorized depth-bounded beam search over domain-valid candidate edits scored by `SurrogateEngine` (`0.948053` OOF). Enforces hard-immutable `HARD_IMMUTABLE_FEATURES` (`customer_age`, `card_age_months`, `prior_disputes`, `is_ai_generated_scam_attempt`), optional `locked_features`, monotonic authentication step-up (`AUTH_SECURITY_RANK`: never downgrades `auth_method`), `is_surrogate_simulation: true`, explicit non-causal `epistemic_warning`, and empirical 5% local discordance target `0.1656` (local to evaluated region, not universal).
+  4. **Bivariate ALE & Synthetic Distribution-Shift Stress (`M3`, `/api/research/robustness-ale`) + Production Serving (`M4`, `/api/metrics`, `/api/score/sweep`):** Publish centered 2nd-order Apley-Zhu ALE surfaces (`4` pairs, `8×8` quantile grids, `< 10` sparse cell flags) and `5` Fold-0 stress scenarios explicitly labeled non-causal / synthetic, paired with Prometheus 0.0.4 telemetry (`/api/metrics`), optional RESP2 Redis shared rate limiting (`NEXUS_REDIS_URL`, graceful fallback unless `NEXUS_REDIS_FAIL_CLOSED=1`), and max-100 vectorized batch sweeps.
+  5. **Spatial Experience (`M5`, `/api/research/codebook`, `/api/research/family-rescue`, `CameraPresetControls.tsx`):** Surface `138` BH-FDR codebook point-masses (`MIN_PRIVACY_SUPPORT=50`), `7×7` 6-family directional rescue/conflict cubes (`98` cells across `2` regimes), and ARIA/keyboard-accessible 3D camera presets across all 4 Three.js canvases.
+- **Consequences:** All `v2.0.0-nexus` artifacts, `main` (`a379233`), `92` OOF arrays, and `6` competition submissions remain untouched; `nexus-v2.1` passes `28/28` pytest (`5/5` ML CI + `11/11` workbench CI), `tsc && vite build`, Vitest, and Playwright E2E cleanly. Phase 11 publication stays gated until after deadline + explicit user authorization.

@@ -1,16 +1,16 @@
 # Deployment — Reproducible Delivery of the Submission
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`) / **NEXUS // FRAUD INTELLIGENCE**
-- **Status:** v3 · 2026-11-29 · documents both reproducible ML/Kaggle batch execution and local-first NEXUS API/DuckDB/React Docker deployment (`ADR-017`)
+- **Status:** v4 · 2026-11-29 · documents reproducible ML/Kaggle batch execution, frozen `v2.0.0-nexus` Docker stack, `nexus-v2.1` serving/Redis/Prometheus verification, and gated Phase 11 publication procedure (`ADR-017`, `ADR-018`)
 - **Related:** [architecture.md](architecture.md) · [testing.md](testing.md) · [task.md](task.md) · [security.md](security.md) · [methodology.md](methodology.md) · [nexus_design_system.md](nexus_design_system.md)
 
 ---
 
 ## 1. Two Coordinated Deployment Targets (`ADR-017`)
 
-1. **Reproducible Local Batch ML & Research Pipeline (`src/`):** Deterministic execution over read-only competition CSVs (`playground-series-s6e11/`) producing `92` aligned OOF/test arrays (`oof/*.npy`), `6` schema-validated submissions (`submissions/*.csv`), `8` Parquet OLAP cubes (`artifacts/parquet/`), read-only `backend/data/workbench.{duckdb,db}`, and the pickle-free surrogate bundle (`artifacts/surrogate/`).
+1. **Reproducible Local Batch ML & Research Pipeline (`src/`):** Deterministic execution over read-only competition CSVs (`playground-series-s6e11/`) producing `92` aligned OOF/test arrays (`oof/*.npy`), `6` schema-validated submissions (`submissions/*.csv`), unified **`22`** Parquet OLAP cubes (`artifacts/parquet/` in v2.1; `8` base cubes in frozen `v2.0.0-nexus`), read-only `backend/data/workbench.duckdb`, and the pickle-free surrogate bundle (`artifacts/surrogate/`).
 2. **Self-Contained Kaggle Notebook (`notebooks/s6e11_final_pipeline.ipynb`):** Dual-path execution supporting `/kaggle/input/playground-series-s6e11/` + optional CC0 oracle `credit_card_fraud_2026.csv`.
-3. **Local-First NEXUS Platform (`backend/` + `frontend/` + Docker Compose):** FastAPI analytical & surrogate API bound strictly to `127.0.0.1:8000` paired with a multi-stage Nginx + React/Vite SPA on `127.0.0.1:4173` ([docker-compose.yml](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/docker-compose.yml)), mounting `./backend/data`, `./artifacts`, and `./reports` read-only (`:ro`) with HTTP security headers, configurable rate limiting, and `NEXUS_API_KEY` protection required before any non-localhost deployment.
+3. **Local-First NEXUS Platform (`backend/` + `frontend/` + Docker Compose):** FastAPI analytical & surrogate API bound strictly to `127.0.0.1:8000` paired with a multi-stage Nginx + React/Vite SPA on `127.0.0.1:4173` ([docker-compose.yml](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/docker-compose.yml)), mounting `./backend/data`, `./artifacts`, and `./reports` read-only (`:ro`) with HTTP security headers, configurable rate limiting (in-memory LRU or optional shared Redis via `NEXUS_REDIS_URL` & `--profile scaled`), Prometheus telemetry (`GET /api/metrics`), and `NEXUS_API_KEY` protection required before any non-localhost deployment.
 
 ## 2. Environments (Verified Reality)
 
@@ -19,13 +19,16 @@
 | **Local host (primary)** | All full-scale experiments, stacking, testing | Windows, `24` logical CPUs (`15.73 GiB` RAM), `NVIDIA GeForce RTX 4060 Laptop GPU` (`8188 MiB` VRAM), Python `3.13.5` |
 | **Package pin** | Reproducible Python dependencies | [requirements.txt](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/requirements.txt) (`numpy>=2.2.0` .. `psutil>=6.0.0`) |
 | **Kaggle Notebook** | Equal-access cloud GPU/CPU reproduction | T4/P100 GPU or CPU multi-core via `notebooks/s6e11_final_pipeline.ipynb` (`TabM PLE/PLR` trained on Kaggle T4) |
-| **GitHub Actions CI** | Data-independent automated verification | `ubuntu-latest`, Python `3.13`, `pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py` (lightweight deps only; no `xgboost`/`catboost`/`torch`) |
+| **Frozen Release (`nexus-workbench`)** | Competition RC `v2.0.0-nexus` (`c2d506e`) | `8` Parquet/DuckDB cubes + SQLite, `7` UI environments (`Env 00..06`), `18/18` pytest |
+| **v2.1 Development (`nexus-v2.1`)** | Complete M1–M5 Research Platform (`7cb9639`) | `22` Parquet/DuckDB tables, `8` UI environments (`Env 00..07`), Redis/Prometheus/Batch Sweep, `28/28` pytest |
+| **GitHub Actions CI** | Data-independent automated verification | `ubuntu-latest`, Python `3.13` (`verify` `5/5` + `workbench-verify` `11/11`), Node `22` (`frontend-verify`), `docker-smoke` |
 
 ## 3. Runtime Guardrails & Determinism Config
 
 - **Seeds:** Locked `StratifiedKFold(5, shuffle=True, random_state=42)` in `src/utils.py`; 3-seed bagging seeds `{42, 2026, 777}`.
 - **Concurrency Limits Enforced:** Max `1` GPU worker (`gpu_ram_part=0.75`) + `10` CPU threads (`OMP_NUM_THREADS=10`, `MKL_NUM_THREADS=10`, `OPENBLAS_NUM_THREADS=1`, `NUMEXPR_NUM_THREADS=10`), `RAM < 11.5 GiB` via `float32`/`int8` downcasting and `gc.collect()`.
 - **No Secrets:** Paths are strictly relative to project root (`DATA_DIR = Path("playground-series-s6e11")`); no API tokens or credentials reside inside the repository.
+- **v2.1 Multi-Worker & Telemetry Controls:** Set `NEXUS_WORKERS` (default `2` in `docker-compose.yml`), `NEXUS_REDIS_URL` (`redis://...` or `rediss://...`, optionally with `docker compose --profile scaled up`) for shared cross-worker sliding-window limiting, and `NEXUS_REDIS_FAIL_CLOSED` (`0` memory fallback default, `1` strict fail-closed `429`). Prometheus metrics serve at `GET /api/metrics`.
 
 ## 4. Actual End-to-End Reproduction Recipe
 
@@ -115,4 +118,35 @@ docker compose down
 git checkout main   # only to inspect untouched a379233 Stage A+B baseline
 ```
 
-- **Production / Multi-Worker Hardening Notice:** `SlidingWindowRateLimiter` in [backend/main.py](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/backend/main.py) operates `"single-process-in-memory"` (`rate_limiter_scope`). Before deploying beyond `127.0.0.1` or running multiple Uvicorn workers, set `NEXUS_API_KEY`, narrow `NEXUS_CORS_ORIGINS` & `NEXUS_TRUSTED_PROXIES`, place behind TLS termination, and back rate limiting with shared gateway/Redis storage.
+- **Multi-Worker & Reverse-Proxy Hardening Notice:** Default in-memory throttling (`InMemorySlidingWindowRateLimiter`, `"single-process-in-memory-bounded"`) is per-worker. For multi-worker deployments (`NEXUS_WORKERS > 1`), enable `NEXUS_REDIS_URL` (`"redis-shared"`) or external gateway rate limiting, set `NEXUS_API_KEY` (protecting `/api/metrics` and all data/inference routes), narrow `NEXUS_CORS_ORIGINS` & `NEXUS_TRUSTED_PROXIES`, and terminate TLS externally.
+- **CI Container Smoke Job (`.github/workflows/ci.yml` `docker-smoke`):** Validates `docker compose config --quiet` (both default and `--profile scaled`), builds `Dockerfile.backend` + `Dockerfile.frontend`, and verifies Nginx -> FastAPI `/api/health` readiness across a dedicated Docker bridge network with `--read-only` rootfs.
+
+## 8. NEXUS v2.1 Verification Commands (`nexus-v2.1` Branch)
+
+```bash
+# 1. Full local verification suite (ML + API + DuckDB + Counterfactual + Rescue/Codebook)
+python -m pytest -v tests/test_pipeline.py tests/test_workbench.py                # 28/28 passed
+
+# 2. CI-safe gates (no competition CSVs or heavyweight GPU libs)
+python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py        # 5/5 passed
+python -m pytest -v -m "not requires_workbench_artifacts" tests/test_workbench.py  # 11/11 passed
+
+# 3. Frontend strict TypeScript build, Vite chunking & Vitest
+npm --prefix frontend run build && npm --prefix frontend test                      # tsc/vite clean (2,969 modules) + 1/1 Vitest
+
+# 4. Headless Chromium desktop (1440x900) & mobile (390x844) E2E
+python tests/e2e_nexus_playwright.py                                               # 0 console/page/HTTP errors
+```
+
+## 9. Phase 11 Publication Procedure (**PENDING** — Awaiting `2026-11-30 23:59 UTC`)
+
+Do NOT execute until after competition closure AND explicit user authorization (see [phase11_publication_checklist.md](phase11_publication_checklist.md)):
+
+```bash
+# 1. Verify frozen tag, commit, and release archive integrity (expected: 2,838,610 bytes)
+git show v2.0.0-nexus --quiet                                                      # commit c2d506e
+sha256sum artifacts/nexus-workbench-release.zip                                    # 239b326b6883e20266cea4bad6cff61c3b85cb665f08dbbd97299251ba2f235b
+
+# 2. Push the frozen v2.0.0 tag & create GitHub Release attaching artifacts/nexus-workbench-release.zip
+git push origin v2.0.0-nexus
+```

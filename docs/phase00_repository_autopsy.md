@@ -3,6 +3,7 @@
 - **Project:** Kaggle Playground Series S6E11 (*Predicting Credit Card Fraud*) -> Target Platform: **NEXUS // FRAUD INTELLIGENCE**
 - **Audit Scope:** `src/`, `backend/`, `frontend/`, `tests/`, `reports/`, `notebooks/`, `docs/`, `.github/workflows/ci.yml`, `requirements.txt`, `pyproject.toml`, `.gitignore`
 - **Audit Date:** `2026-11-29`
+- **Status:** v2 · 2026-11-29 · ARCHIVED (all bugs and gaps resolved; NEXUS v2.0.0 and v2.1 complete)
 - **Baseline Git State:** `HEAD` at `741791f` (with verified Stage A + Stage B additions tracked cleanly in working tree prior to NEXUS Phase 02)
 
 ---
@@ -71,3 +72,43 @@ However, line-by-line inspection against the **NEXUS // FRAUD INTELLIGENCE** spe
 - [x] Inspected governance specs (`decisions.md`, `PRD.md`, `design.md`, `security.md`, `rules.md`, `testing.md`, `task.md`, `memory.md`), backend (`main.py`, `db.py`, `schemas.py`, `surrogate_scorer.py`), tests, CI, and dependencies.
 - [x] Verified competition vault immutability (`92` OOFs, `6` submissions, `0` handle leaks).
 - [x] Logged concrete bugs (`simulate-threshold` mismatch, `DeviceTypeLiteral` drift) and stack gaps before writing NEXUS application code.
+
+---
+
+## 6. Resolution Status — All Issues Closed
+
+All bugs and architectural gaps identified in this audit have been resolved. This section maps each finding to its verified fix.
+
+### Bug #1 — `POST /api/simulate-threshold` Schema Mismatch → **FIXED (Phase 03)**
+
+- **Resolution:** `ThresholdSimulationRequest` schema unified to `alert_rate_pct`, `manual_review_cost_usd`, `recovery_rate` with `extra="forbid"`. Cost math now uses actual `fraud_dollars_captured * recovery_rate` from dataset rather than hardcoded constants. `extra="forbid"` ensures unknown keys raise a `422` immediately.
+- **Verification:** `test_workbench.py` — full contract round-trip test passes; 422-rejection test for forbidden extra keys passes.
+
+### Bug #2 — `DeviceTypeLiteral` Drift in `backend/schemas.py` → **FIXED (Phase 03)**
+
+- **Resolution:** All `Literal[...]` enums in `schemas.py` synchronized strictly against `surrogate_meta.json` `cat_levels`. `DeviceTypeLiteral` and `MerchantCategoryLiteral` are now bound directly onto `TransactionSimulationInput`. Any value outside the canonical set raises a `422`.
+- **Verification:** `test_workbench.py` — 422 rejection tests for all out-of-literal device type and merchant category values pass.
+
+### Gap #3 — DuckDB Analytical Layer Missing → **RESOLVED (v2.0.0 → v2.1)**
+
+- **Resolution:** DuckDB installed and integrated as the unified read-only analytical query engine (`read_only=True`). All OLAP, Autopsy, ALE/Stress, Codebook, and Rescue routes serve exclusively via DuckDB over Parquet cubes — zero raw competition CSV access or monolithic JSON runtime reads from `backend/`.
+  - `v2.0.0` (`c2d506e`): `8` Parquet/DuckDB cubes + `workbench.db` SQLite metadata + `reports/deep_excavation.json`.
+  - `v2.1` (`7cb9639`): `22` Parquet/DuckDB analytical tables (`8` -> `14` M1 unified -> `16` M2 -> `18` M3 -> `22` M5), retiring runtime SQLite & monolithic JSON reads cleanly.
+- **Verification:** `test_workbench.py` — DuckDB read-only query, schema, and aggregate-only enforcement verified across `19` workbench tests.
+
+### Gap #4 — Frontend Visual / UX Gaps → **FULLY RESOLVED (Phases 04–06, v2.0.0 → v2.1 M1–M5)**
+
+- **Resolution:**
+  - **3D Canvases:** Three.js, `@react-three/fiber`, and `@react-three/drei` installed; lazy-loaded 3D scenes for Env 01–06 Command Center (spatial intelligence panels). Accessible camera preset controls added in v2.1.
+  - **Charting:** Plotly (scientific/statistical charts) and Recharts (dashboard KPIs) installed and integrated.
+  - **Animation:** Framer Motion and GSAP installed; all motion gated behind `@prefers-reduced-motion` / `Reduced Motion` accessibility toggle.
+  - **Code Splitting:** Lazy `React.lazy` route and scene splitting eliminates original 653 kB monolithic bundle warning.
+  - **Discovery System:** Full Discovery Investigation, Side-by-Side Comparison, and Export pages implemented with machine-readable `Validated / Exploratory / Rejected / Inconclusive` epistemic states.
+  - **Themes:** Dual Dark / Light themes implemented; default Dark, with persistent toggle.
+  - **Accessibility:** `Reduced Motion`, `2D: WebGL Safe` mode, and mobile responsiveness (390×844) verified in Playwright E2E.
+- **Verification:** `npm --prefix frontend run build && npm --prefix frontend test` and `python tests/e2e_nexus_playwright.py` — 0 console errors, 0 page errors, 0 HTTP errors across desktop (1440×900) and mobile (390×844).
+
+---
+
+> [!NOTE]
+> This document is preserved as an architectural audit record. For current state, see [architecture.md](architecture.md), [testing.md](testing.md), and [v21_release_notes.md](v21_release_notes.md).

@@ -1,17 +1,17 @@
 # Design — Interfaces, Visualization and Reporting Standards
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · updated to document actual shipped CLI scripts, report schemas, palette standards, and portfolio visual assets
-- **Related:** [architecture.md](architecture.md) · [rules.md](rules.md) · [methodology.md](methodology.md) · [testing.md](testing.md)
+- **Status:** v3 · 2026-11-29 · updated to document shipped CLI/research scripts, 8 interactive environments (`Env 00..07`), report schemas, palette standards, and portfolio visual assets
+- **Related:** [architecture.md](architecture.md) · [rules.md](rules.md) · [methodology.md](methodology.md) · [testing.md](testing.md) · [nexus_design_system.md](nexus_design_system.md)
 
 ---
 
 ## 1. Scope & Stance
 
-During Kaggle Phases 1–9 (`ADR-0002`), no web UI existed. Under **`ADR-017`**, scope extends into a two-layer **Fraud Intelligence & Research Platform**:
-1. Script & notebook research engine (`src/deep_excavation.py`, `notebooks/s6e11_deep_excavation.ipynb`, `reports/deep_eda_report.md`).
-2. Local-first **Fraud Intelligence Workbench** (`backend/` FastAPI + SQLite, `frontend/` React + TypeScript + Vite + Tailwind CSS + Plotly/Recharts) featuring 6 interactive workspaces: *Executive Intelligence*, *Data Explorer*, *Fraud Discovery Lab*, *Explainability & Forensics*, *Decision Intelligence*, and *Transaction Sandbox*.
-3. Strict design discipline: calm analytical precision, quantitative evidence cards (Hypothesis/Method/N/Effect/CI/Limitations), explicit `[Synthetic Simulation]` labeling, and zero raw competition rows exposed.
+During Kaggle Phases 1–9 (`ADR-0002`), no web UI existed. Under **`ADR-017` & `ADR-018`**, scope extends into a layered **NEXUS // FRAUD INTELLIGENCE Research Platform**:
+1. Script & notebook research engine (`src/deep_excavation.py`, `src/research/*.py`, `notebooks/s6e11_deep_excavation.ipynb`, `reports/deep_eda_report.md`).
+2. Local-first **NEXUS // FRAUD INTELLIGENCE Workbench** (`backend/` FastAPI + unified DuckDB/Parquet, `frontend/` React 18 + TypeScript + Vite + Tailwind v4 + Three.js R3F + Plotly + Recharts) featuring **8 interactive environments (`Env 00..07`)**: `00 Intelligence Core`, `01 Command Center`, `02 Discovery Engine`, `03 Data & DuckDB Lab` (including Distribution-Shift Stress Simulator & Codebook Point-Mass Inspector), `04 Archetype & Failures` (including Second-Order Bivariate ALE surfaces), `05 Ensemble & ROI` (including Six-Family Rescue Matrix), `06 Live Simulation` (including Constrained Counterfactual Recourse Solver, Batch Sweep & M2 Validation Lab), and `07 Autopsy Lab` (v2.1 `Hypothesis -> Delta -> Evidence -> Decision` ledger).
+3. Strict design discipline: calm analytical precision, quantitative evidence cards (Hypothesis/Method/N/Effect/CI/Limitations), explicit `[Synthetic Simulation]` and non-causal disclaimers on surrogate/ALE/recourse panels, accessible 3D camera presets (`CameraPresetControls.tsx`), and zero raw competition rows exposed.
 
 ## 2. Actual Pipeline Interfaces (`src/`)
 
@@ -26,7 +26,9 @@ All scripts run from the project root cleanly with `python -u src/<script>.py` (
 | `python -u src/train_nn_emb_ve.py` | SwiGLU Entity-Embedding MLP + Brent calibration | `oof/oof_nn_emb_ve.npy`, `oof/pred_nn_emb_ve.npy`, `reports/nn_emb_ve_metrics.json` |
 | `python -u src/ensemble.py` | 45-model dedup sweep, Rank-Logit LR, NM Rank, Caruana-50, Safe H | `submissions/{submission,submission_rank_blend,submission_safe_blend}.csv`, `reports/item9_ensemble_results.json` |
 | `python -u src/evaluate_imbalanced.py` | ROC-AUC, PR-AUC, Brier, LogLoss, Top-K% & F1-opt Confusion Matrix | `reports/final_imbalanced_diagnostics.json` |
-| `python -m pytest -v tests/test_pipeline.py` | Automated local verification suite (`9` checks) | Console pass/fail |
+| `python -u src/research/compute_family_and_codebook.py` | Codebook point-mass BH-FDR audit + 6-family directional rescue matrix | `reports/family_and_codebook.json` |
+| `python -u src/research/build_nexus_v21_olap.py` | Unify all research layers into `22` Parquet cubes & read-only DuckDB | `artifacts/parquet/*.parquet`, `backend/data/workbench.duckdb` |
+| `python -m pytest -v tests/test_pipeline.py tests/test_workbench.py` | Automated local verification suite (`28` checks on `nexus-v2.1`; `9` ML + `19` workbench) | Console pass/fail |
 
 Shared path/seed configuration is centralized in `src/utils.py`:
 `SEED = 42`, `N_SPLITS = 5`, `DATA_DIR = Path("playground-series-s6e11")`, `OOF_DIR = Path("oof")`, `SUB_DIR = Path("submissions")`, `REP_DIR = Path("reports")`.
@@ -52,6 +54,10 @@ Figures export cleanly as `PNG` (`plt.tight_layout()`, `plt.close()`), contrasti
 | [assets/kaggle_leaderboard.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/assets/kaggle_leaderboard.png) | Verified Public LB Rank `#1,700` (`0.94960` best, `0.94958` latest) with personal handle cleanly masked |
 | [reports/eda_overview.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/eda_overview.png) | Top-12 LGBM Gain (`cvv_retry_count`, `merchant_risk_score`), fraud rate by active flag count (`0.705% -> 100%`), `cvv_retry_count` target density, category fraud rates |
 | [reports/eda_quantiles.png](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/eda_quantiles.png) | 15-quantile fraud curves for `merchant_risk_score`, `velocity_score`, `customer_age` (non-monotone mode spikes), `amount_usd` |
+| Distribution-Shift Stress Simulator (`Env 03`, Plotly + Table) | `5` synthetic Fold-0 stress scenarios (`50,000` rows, `seed=42`) measuring ROC-AUC, PR-AUC, ECE-15 & LogLoss (e.g., VPN/IP flag evasion 0% -> 100%: `0.95120 -> 0.94088` AUC, `0.52554 -> 0.43934` PR-AUC, `0.00093 -> 0.00148` ECE-15) |
+| Bivariate ALE Interaction Surfaces (`Env 04`, Plotly) | Centered 2nd-order Apley-Zhu ALE log-odds heatmaps (`4` pairs, `20k` rows, `8×8` quantile grids) reporting per-cell support and flagging `< 10`-sample sparse regions |
+| Codebook Point-Mass Inspector (`Env 03`, Plotly + FDR Table) | Grouped Synth-vs-Orig bar + Fraud Rate % dual-axis charts and BH-FDR table across `9` features × top-20 canonical values (`138` records, `MIN_PRIVACY_SUPPORT=50`) with `Exact Zero Safe-Harbor` / `Canonical Integer Anchor` pills |
+| Six-Family Rescue/Conflict Matrix (`Env 05`, Plotly Heatmap) | `7×7` directional anchor/challenger rescue, FP-clearing, Spearman correlation & 50/50 blend gain matrix across `top_1_44_pct` / `top_1_00_pct` regimes (`Neural-Emb` `113` solo TPs) |
 
 ## 5. Kaggle Notebook Design (`notebooks/s6e11_final_pipeline.ipynb`)
 
@@ -67,4 +73,4 @@ Validated `8`-cell self-contained notebook (`6` Python cells + `2` markdown narr
 
 ## 6. Assistant Report Structure & Accessibility
 
-Every engineering update cites executed commands, exact printed metrics (`ROC-AUC`, `PR-AUC`, `LogLoss`, runtime), file paths, ADR links, and explicit open next steps. All docs use plain GitHub-Flavored Markdown tables for clean diffs and universal readability.
+Every engineering update cites executed commands, exact printed metrics (`ROC-AUC`, `PR-AUC`, `LogLoss`, runtime), file paths, ADR links, and explicit open next steps. In `nexus-v2.1`, Bivariate ALE and Counterfactual Recourse outputs carry explicit non-causal epistemic notices (observational surrogate prediction surface, never proven real-world interventions), and stress tests are explicitly labeled synthetic Fold-0 perturbations rather than observed distribution drift. All docs use plain GitHub-Flavored Markdown tables for clean diffs and universal readability.

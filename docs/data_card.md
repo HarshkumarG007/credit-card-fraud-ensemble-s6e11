@@ -1,7 +1,7 @@
 # Data Card — Predicting Credit Card Fraud (`playground-series-s6e11`)
 
 - **Project:** Kaggle Playground Series S6E11 (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · **100% facts verified directly from local CSVs & executed profiling scripts** (zero `TBD` tags remain; no raw rows ever exposed)
+- **Status:** v3 · 2026-11-29 · **100% facts verified directly from local CSVs & executed profiling scripts** (includes NEXUS v2.1 Codebook Point-Mass analysis; zero raw rows ever exposed)
 - **Related:** [methodology.md](methodology.md) · [testing.md](testing.md) · [security.md](security.md) · [architecture.md](architecture.md)
 
 ---
@@ -82,6 +82,15 @@ Generated directly from `train.csv`, `test.csv`, `reports/eda_numeric_summary.cs
 - **Synthetic Codebook Discovery (`src/probe_error_and_exact_te.py`, `src/tune_view_d_fold0.py`):** Every continuous-looking column draws from finite discrete value pools (`98.3%–100.0%` collision rate across `999,944` rows and `84.8%–100%` overlap with `credit_card_fraud_2026.csv`), creating sharp point-mass risk spikes (`hours_since_last_txn=3.56`, `merchant_risk_score=72.9`, `customer_age=70`).
 - **Synthetic Artifacts / Domain Notes (`eda_summary.json`):** `6.015%` have `card_age_months/12 > customer_age - 18`, `2.274%` have `hours_since_last_txn > 24` alongside `txn_count_last_24h > 0`, and `1.067%` have `amount_usd > account_balance_usd` (`2.477%` fraud rate vs `1.661%`). These appear identically in `test.csv` and are preserved as informative signals.
 
+### Codebook Point-Mass Audit (`NEXUS v2.1 M5`, `reports/family_and_codebook.json`)
+
+Evaluated across `9` numeric/integer features (`amount_usd`, `account_balance_usd`, `merchant_risk_score`, `velocity_score`, `distance_from_home_km`, `hours_since_last_txn`, `txn_count_last_24h`, `cvv_retry_count`, `prior_disputes`) taking up to the top-20 canonical values per feature strictly satisfying **`MIN_PRIVACY_SUPPORT = 50`** across `699,960` train rows and `20,000` original rows (`138` aggregate point-mass records total, Wilson 95% CIs, BH-FDR corrected 2×2 χ² tests where `40/138` have `q < 0.05`):
+
+- **`velocity_score = 0.0` (`Exact Zero Safe-Harbor`):** `48,499` train rows (**`6.9288%`** share vs `5.02%` in `orig`), `19` frauds (**`0.0392%`** fraud rate, Wilson 95% CI `[0.0251%, 0.0612%]`, BH-FDR `q = 5.19e-184`, `99.9049%` pool collision across `666` unique values).
+- **`cvv_retry_count` (`4` unique values, `99.9994%` collision):** `0` accounts for `642,088` rows (**`91.7321%`** share, `0.93%` fraud, `Neutral Codebook Point-Mass`), while `2` (`1,905` rows, `0.2722%` share vs `1.27%` in `orig`) surges to **`41.7323%`** fraud rate (`795` frauds, 95% CI `[39.54%, 43.96%]`, FDR `q = 0.0`, **`Canonical Integer Anchor`**).
+- **`merchant_risk_score`:** `950` unique train values (`99.8643%` collision, `99.987%` exact overlap with the `940` unique values in `credit_card_fraud_2026.csv`).
+- **Privacy & Interpretation:** All point-mass tags (`Exact Zero Safe-Harbor`, `Canonical Integer Anchor`, `Synth Pool Amplified Spike`, `Low-Risk Harbor Spike`, `Neutral Codebook Point-Mass`) are descriptive aggregate statistics—never causal claims—and never surface groups with `n < 50`.
+
 ## 5. Leakage & Integrity Audit Summary
 
 All 7 leakage/integrity risks (`id` order, cross-split duplicates, target-derived features, shift, hidden groups, synthetic generator quirks, external data boundary) were tested and mitigated via `L-01..L-07` and permutation invariance assertions (`max |va1 - va2| = 0.00e+00` on Views B, C, D, D+, E).
@@ -100,4 +109,4 @@ Computed directly on raw local input files (and kept read-only):
 
 ## 7. Maintenance
 
-Update only if raw files change (competition data is immutable and read-only).
+Competition raw files are immutable and read-only (`playground-series-s6e11/`). Aggregate codebook point-mass audit metrics added cleanly under `NEXUS v2.1` Milestone 5 (`reports/family_and_codebook.json`); update only if raw inputs change.

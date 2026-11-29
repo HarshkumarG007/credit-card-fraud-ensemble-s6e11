@@ -9,6 +9,7 @@ import threading
 import time
 from typing import Deque, List, Tuple
 from urllib.parse import urlparse
+import uuid
 
 
 class InMemorySlidingWindowRateLimiter:
@@ -126,11 +127,13 @@ class RedisSlidingWindowRateLimiter:
         self.key_prefix = key_prefix
         self._seq_lock = threading.Lock()
         self._seq = 0
+        # Unique per-instance token prevents same-ms ZSET member collisions across workers
+        self._instance_id = uuid.uuid4().hex[:8]
 
     def _next_nonce(self) -> str:
         with self._seq_lock:
             self._seq += 1
-            return str(self._seq)
+            return f"{self._instance_id}:{self._seq}"
 
     def _exec_pipeline_resp(self, commands: List[Tuple[str, ...]], timeout: float = 0.75) -> List[object]:
         raw_sock = socket.create_connection((self.host, self.port), timeout=timeout)

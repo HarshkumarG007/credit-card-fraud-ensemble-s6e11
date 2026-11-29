@@ -1,7 +1,7 @@
 # Methodology — Research, Experimentation and Model Development
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · updated with verified noise floor, full multi-view progression, exact ensemble weights, and imbalanced diagnostics
+- **Status:** v3 · 2026-11-29
 - **Related:** [task.md](task.md) · [testing.md](testing.md) · [decisions.md](decisions.md) · [architecture.md](architecture.md) · [rules.md](rules.md)
 
 ---
@@ -118,3 +118,87 @@ Evaluated across `45` OOF models inside strict nested 5-fold CV:
 - [x] Package versions & hardware constraints documented (`architecture.md`, `requirements.txt`).
 - [x] Slot 1 deterministic reconstruction verified in `src/evaluate_imbalanced.py` (`0.949422`, `22.68s`).
 - [x] End-to-end Kaggle `.ipynb` packaged & validated (`nbformat.validate`, `ast.parse`).
+
+---
+
+## 10. NEXUS v2.1 Research Methodology
+
+### 10a. Experiment Autopsy Methodology
+
+The Experiment Autopsy Lab provides a systematic, normalized record of every training experiment conducted during the NEXUS research cycle.
+
+- **Corpus:** `64` normalized experiment records extracted from `reports/*.json` (`24` `5fold_oof`, `35` `fold0_probe`, `5` `cross_domain_transfer`) paired with `20` high-loss residual audit subgroups (`reports/error_and_exact_te_probe.json`).
+- **Decision Taxonomy:**
+  - `Adopted` (`10`) — verified positive structural improvement retained downstream.
+  - `Rejected` (`31`) — negative or null lift vs baseline reference (e.g., `aug_orig_20k_append` `-0.000220`, `+GroupB_risk_interactions` `-0.000371`, Fold-0 Blocks A–E).
+  - `Failed alternative` (`2`) — alternative architecture underperformed threshold (e.g., `sparse_ohe_lr` `0.937965`).
+  - `Superseded` (`18`) / `Baseline` (`3`) — earlier progression anchors and baseline checkpoints.
+- **Key Statistical Evidence Fields:** `metric_delta` (signed, 6 decimal places), `baseline_auc`, `candidate_auc`, `candidate_logloss`, `linked_test_id` / `linked_discovery_id`, and `decision_cause`.
+- **Comparison Separation Rule:** `5fold_oof` evidence (`n = 699,960`) is NEVER compared silently against `fold0_probe` exploratory screens (`n ≈ 139,992`) or `cross_domain_transfer` (`n = 20,000`). `GET /api/experiments/compare` emits an explicit `scope_mismatch_warning` whenever mixed `eval_scope` values are compared side by side.
+
+---
+
+### 10b. Counterfactual Recourse Methodology
+
+The Counterfactual Recourse engine (`backend/recourse_solver.py`) searches minimal, domain-valid, security-monotonic paths that move a synthetic transaction below the target risk threshold.
+
+- **Algorithm:** Vectorized depth-bounded beam search (`max_changes` `1..5`, default `3`) evaluating domain-valid discrete candidate edits via `SurrogateEngine.score_probabilities_batch()`.
+- **Hard Immutable Features (`HARD_IMMUTABLE_FEATURES`, never modified in recourse):** `customer_age`, `card_age_months`, `prior_disputes`, `is_ai_generated_scam_attempt` — plus arbitrary user-selected locks via `locked_features` and toggleable `allow_amount_reduction`.
+- **Authentication-Strength Safeguard:** Enforced via monotonic `AUTH_SECURITY_RANK` (`No Authentication < PIN < OTP < 3D Secure < Biometric`); recourse only steps authentication UP or preserves it (never downgrades security), and CVV remediation lowers `cvv_retry_count > 0` to `0` (`"Accurate single-attempt CVV entry"`).
+- **Scoring Engine:** Every candidate recourse is re-scored through `SurrogateEngine` (`0.80 LightGBM + 0.20 Spline-GAM`, `0.948053` OOF ROC-AUC, Spearman `r = 0.982247` vs Slot 1 across `699,960` OOF rows).
+- **Conservative Discordance Bound (`0.1656`):** Empirical local surrogate threshold where `P(Slot1 >= 0.26817) <= 5%` within a local `±0.015` band around the target (`0.1815` for `<= 10%`), protecting against false-clear discordance near F1-optimal `0.26817`. This bound is local to the evaluated score region, not a universal guarantee on unseen inputs.
+- **Policy Validation (`src/research/validate_counterfactuals.py`, `n_cohort = 120` high-risk profiles):** `100.0%` feasibility (`CI [96.9%, 100.0%]`) across all 4 benchmark policies with `0` immutable violations and `0` security downgrades; at target `0.1656`, mean edits = `1.058`, mean inter-fold std = `0.00979`, unanimous 5/5-fold agreement = `90.83%`, conservative margin safe (`final_prob + 1.96*fold_std < target` and local Slot-1 discordance `<= 5%`) = `85.0%`.
+- **Non-Causal Disclaimer:** Recourse represents a surrogate-simulation sensitivity path through the model's learned manifold, not a proven real-world causal intervention or banking approval guarantee.
+
+---
+
+### 10c. Bivariate ALE Methodology
+
+Bivariate Accumulated Local Effects (ALE) surfaces quantify second-order feature interactions as learned by `SurrogateEngine` (`src/research/compute_robustness_ale.py`).
+
+- **Method:** Centered Apley & Zhu 2nd-order Bivariate ALE computed over `8×8` quantile grids (`qx × qy`, deduplicated unique quantile edges) in log-odds space on `20,000` deterministic Fold-0 held-out validation samples (`df_ale`). Zero-count off-manifold rectangles borrow nearest populated cell differences prior to double accumulation.
+- **Pairs Evaluated (`4`):** `mrs_x_vel` (`merchant_risk_score × velocity_score`, `interaction_std_logit = 0.04039`), `amt_x_mrs` (`amount_usd × merchant_risk_score`, `0.02672`), `vel_x_hrs` (`velocity_score × hours_since_last_txn`, `0.02299`), and `dist_x_vel` (`distance_from_home_km × velocity_score`, `0.00784`).
+- **Centering:** Row/column weighted marginal drifts and grand mean are subtracted so surfaces isolate pure second-order non-additive log-odds interactions.
+- **Sample Support:** Every cell records `cell_count`; grid cells with `cell_count < 10` (`has_support = False`, summarized in `sparse_cells_lt10`) are flagged visually as low-support regions.
+- **Causal Disclaimer:** Interaction strength is strictly a property of the surrogate's prediction surface and is NOT interpreted as causal evidence of a real-world mechanism.
+
+---
+
+### 10d. Distribution-Shift Stress Simulator Methodology
+
+The Distribution-Shift Stress Simulator (`src/research/compute_robustness_ale.py`) evaluates surrogate calibration and discrimination under 5 synthetic covariate, adversarial-evasion, and regime-mix perturbations across `50,000` Fold-0 held-out samples (`seed = 42`) for `Surrogate_Blend`, `LightGBM_Surrogate`, and `Spline_GAM_LR`.
+
+- **Scenarios Simulated (`5` scenarios × `5` severity steps × `3` families = `75` points):**
+  1. `mrs_inflation`: Covariate Shift — Merchant Risk Score Inflation (`+0..+20 MRS pts`; `Surrogate_Blend` ROC-AUC `0.951196 -> 0.940933`, PR-AUC `0.525542 -> 0.478114`, ECE-15 `0.000931 -> 0.025459`).
+  2. `velocity_burst`: Behavioral Stress — Velocity & 24h Burst Amplification (`1.00x..2.50x`; ROC-AUC `0.951196 -> 0.944332`, PR-AUC `0.525542 -> 0.481618`, ECE-15 `0.000931 -> 0.025381`).
+  3. `ticket_inflation`: Monetary Stress — Transaction Ticket Heavy-Tail Inflation (`1.0x..4.0x`; ROC-AUC `0.951196 -> 0.948455`, PR-AUC `0.525542 -> 0.507038`, ECE-15 `0.000931 -> 0.002332`).
+  4. `flag_evasion`: Adversarial Evasion — Fraudsters Bypassing VPN / IP-Mismatch Triggers (`0%..100%` random masking of `used_vpn` and `ip_country_mismatch` flags on true fraud cases; ROC-AUC `0.951196 -> 0.940881`, `Δ = -0.010315`; PR-AUC `0.525542 -> 0.439337`, `Δ = -0.086205`; ECE-15 `0.000931 -> 0.001478`, `Δ = +0.000547`).
+  5. `regime_mix_shift`: Prior Mix Shift — Surge in `velocity_score == 0` Traffic (`~7.0% -> 65.0% Vel=0`; ROC-AUC `0.951196 -> 0.981742`, PR-AUC `0.525542 -> 0.544965`, ECE-15 `0.000931 -> 0.000571`).
+- **Metrics Tracked:** PSI shift, base rate, ROC-AUC, PR-AUC, LogLoss, Brier Score, ECE-15 (15 quantile bins), mean prediction, and deltas vs severity 0 baseline.
+- **Explicit Epistemic Notice:** Stress curves measure synthetic sensitivity under artificial Fold-0 perturbations—never observed production distribution drift.
+
+---
+
+### 10e. Codebook Point-Mass Methodology
+
+Codebook Point-Mass analysis (`src/research/compute_family_and_codebook.py`) audits finite canonical value pools across 9 numeric/integer features (`amount_usd`, `account_balance_usd`, `merchant_risk_score`, `velocity_score`, `distance_from_home_km`, `hours_since_last_txn`, `txn_count_last_24h`, `cvv_retry_count`, `prior_disputes`) over `699,960` train rows and `20,000` original rows.
+
+- **Candidate Pool & Privacy Gate:** Top-20 most frequent exact values per feature, filtered strictly by `MIN_PRIVACY_SUPPORT = 50` (yielding `138` published aggregate point-mass records; no cell with `n < 50` is ever exposed).
+- **Multiple Testing Correction & Intervals:** Uncorrected 2×2 χ² test vs pool complement per point mass adjusted globally across all `138` tests via Benjamini-Hochberg FDR (`40/138` retain `q < 0.05`); Wilson 95% confidence intervals computed on every fraud rate alongside `synth_to_orig_share_ratio`.
+- **Point-Mass Tag Taxonomy (`_classify_point_mass_tag`):**
+  - `Exact Zero Safe-Harbor` (observed `2`): e.g. `velocity_score = 0.0` (`48,499` rows, `6.9288%` share, `0.0392%` fraud rate, CI `[0.0251%, 0.0612%]`, `q = 5.19e-184`, `5.02%` in orig).
+  - `Canonical Integer Anchor` (observed `13`): e.g. `cvv_retry_count = 2` (`1,905` rows, `0.2722%` share, `41.7323%` fraud rate, `q = 0.0`, vs `16.14%` in orig).
+  - `Synth Pool Amplified Spike` (observed `7`): synthetic share `>= 1.5×` orig share with `q < 0.01`.
+  - `Low-Risk Harbor Spike` (observed `7`): fraud rate `<= 0.5×` baseline (`1.67%`) with `q < 0.01`.
+  - `High-Risk Spike` / `.99 Retail Pricing Anchor`: rule-defined tags (`fraud >= 2× base` at `q < 0.01`; `.99` decimal at `q < 0.05`).
+  - `Neutral Codebook Point-Mass` (observed `109`): e.g. `cvv_retry_count = 0` (`642,088` rows, `91.7321%` share, `0.93%` fraud rate).
+
+---
+
+### 10f. Six-Family Rescue Matrix Methodology
+
+The Six-Family Rescue Matrix (`src/research/compute_family_and_codebook.py`) quantifies full `699,960`-row directional complementarity across `7` competitors (`Slot1_Ensemble` + `6` base families: `LightGBM`, `XGBoost`, `CatBoost`, `Spline-GAM`, `TabM-PLE`, `Neural-Emb`).
+
+- **Queue Regimes Evaluated:** `top_1_44_pct` (F1-Optimal Queue: `10,091` alerts at `0.014417` rate) and `top_1_00_pct` (High-Precision Queue: `7,000` alerts at `0.010000` rate).
+- **Per-Cell & Family Metrics (`98` cells + `12` coverage rows):** `unique_solo_rescues` (TPs caught ONLY by that single base family out of 6), `rescued_vs_lgb`, `cleared_fp_vs_lgb`, `both_tp`, `anchor_fn_rescued`, `challenger_fn_rescued`, `anchor_fp_cleared`, `jaccard_alert_overlap_pct`, `spearman_r`, `residual_error_corr`, and `rank_blend_50_50_auc_delta_bps`.
+- **Key Empirical Findings (`top_1_44_pct`):** `Neural-Emb` (`nn_emb_ve`) captures **`113` unique solo TPs**, rescues `287` TPs missed by `LightGBM`, and clears `921` LightGBM FPs (`TabM-PLE` rescues `293` / clears `957`, `Spline-GAM` rescues `222` / clears `699`). Consensus (`caught_by_all_six`) captures `4,818` TPs, while the 6-family union (`caught_by_any_six`) covers **`6,181` TPs (`52.88%` of `11,689` frauds)** vs single-family recall (`46.46%–47.79%`).

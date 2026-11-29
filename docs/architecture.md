@@ -1,9 +1,9 @@
 # Architecture — System Architecture
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v3 · 2026-11-29 · maps the competition ML pipeline + **NEXUS // FRAUD INTELLIGENCE** DuckDB/FastAPI/Three.js workbench
+- **Status:** v4 · 2026-11-29 · maps the competition ML pipeline + **NEXUS // FRAUD INTELLIGENCE** DuckDB/FastAPI/Three.js workbench (nexus-v2.1 complete)
 - **Related:** [PRD.md](PRD.md) · [methodology.md](methodology.md) · [rules.md](rules.md) · [testing.md](testing.md) · [deployment.md](deployment.md) · [nexus_design_system.md](nexus_design_system.md)
-- **One-line summary:** Offline, hardware-bounded multi-view batch ML pipeline (`playground-series-s6e11/*.csv` → `oof/*.npy` → nested-CV ensemble → `submissions/*.csv` + Kaggle `.ipynb`) paired with an aggregate-only **NEXUS // FRAUD INTELLIGENCE** research command center (`artifacts/parquet/*.parquet` + read-only `DuckDB`/`SQLite` -> FastAPI -> React/Three.js/Plotly SPA, `ADR-017`).
+- **One-line summary:** Offline, hardware-bounded multi-view batch ML pipeline (`playground-series-s6e11/*.csv` → `oof/*.npy` → nested-CV ensemble → `submissions/*.csv` + Kaggle `.ipynb`) paired with an aggregate-only **NEXUS // FRAUD INTELLIGENCE** research command center (`22` Parquet cubes in `artifacts/parquet/` + unified read-only `DuckDB` -> FastAPI -> React/Three.js/Plotly SPA, `ADR-017`, `ADR-018`), extended on `nexus-v2.1` with Experiment Autopsy Lab (Env 07), Constrained Counterfactual Recourse Solver, Bivariate ALE interaction surfaces, Distribution-Shift Stress Simulator, Redis/Prometheus serving, Codebook Point-Mass Inspector, Six-Family Rescue Matrix, and Accessible 3D Camera Presets.
 
 ---
 
@@ -60,13 +60,14 @@ playground-series-s6e11/ (READ-ONLY)
 | Ensembler & Submitter | `src/ensemble.py`, `src/submit.py` | `src/ensemble.py` | Saved `oof/*.npy` → 3 validated CSVs + `reports/item9_ensemble_results.json` |
 | Imbalanced diagnostics | Evaluation reporter | `src/evaluate_imbalanced.py` | OOF arrays → `reports/final_imbalanced_diagnostics.json` |
 | Kaggle packaging | Deployment notebook | `notebooks/s6e11_final_pipeline.ipynb` | Self-contained 8-cell `.ipynb` |
-| Automated tests & CI | Verification suite | `tests/test_pipeline.py`, `tests/test_workbench.py`, `frontend/src/App.test.tsx`, `.github/workflows/ci.yml` | `pytest` (`13` tests locally, `5` CI-safe) + Vitest + Vite build |
-| Stage A Research Engine | 12-track excavation + OLAP cubes | `src/research/*.py`, `src/deep_excavation.py`, `src/research/nexus_olap.py` | Aggregate JSONs, `8` Parquet cubes (`artifacts/parquet/`), `workbench.duckdb`, `deep_eda_report.md`, `.ipynb` |
-| Stage B Backend & Surrogate | Workbench API | `backend/{main,db,schemas,surrogate_scorer}.py`, `backend/data/workbench.{duckdb,db}` | Read-only DuckDB + SQLite analytics, Discovery/Compare/Export API, fixed ROI, TreeSHAP surrogate (`0.948053` OOF) |
-| Stage B Frontend UI | NEXUS Spatial Workbench | `frontend/src/{App,api,types,components/*,views/*}` | 7-environment (`00..06`) React 18 / TS / Three.js R3F / Plotly / Recharts / GSAP / Framer Motion UI |
-| Local Container Packaging | Multi-stage Docker Compose | `Dockerfile.backend`, `Dockerfile.frontend`, `frontend/nginx.conf`, `docker-compose.yml` | Air-gapped local-first containers (`127.0.0.1:4173` & `127.0.0.1:8000`) mounting aggregates `:ro` |
+| Automated tests & CI | Verification suite | `tests/test_pipeline.py`, `tests/test_workbench.py`, `frontend/src/App.test.tsx`, `.github/workflows/ci.yml` | `pytest` (`28` tests locally on nexus-v2.1, `5` CI-safe ML + `11` CI-safe workbench) + Vitest + Vite build |
+| Stage A Research Engine | 12-track excavation + OLAP cubes | `src/research/*.py`, `src/deep_excavation.py`, `src/research/nexus_olap.py` | Aggregate JSONs, `8` base Parquet cubes (`artifacts/parquet/`), `workbench.duckdb`, `deep_eda_report.md`, `.ipynb` |
+| Stage B Backend & Surrogate | Workbench API | `backend/{main,db,schemas,surrogate_scorer,recourse_solver,rate_limit,telemetry}.py`, `backend/data/workbench.duckdb` | Unified read-only DuckDB (`22` analytical Parquet-backed tables; zero runtime SQLite/`deep_excavation.json` reads), Autopsy/Compare/Export API (`/api/experiments`, `/api/experiments/compare`), Counterfactual Recourse (`POST /api/counterfactual`, `GET /api/counterfactual/validation`), Bivariate ALE & Stress (`/api/research/robustness-ale`), Codebook & Rescue Matrix (`/api/research/codebook`, `/api/research/family-rescue`), Batch Sweep (`POST /api/score/sweep`, max `100`), Prometheus (`GET /api/metrics`), fixed ROI, TreeSHAP surrogate (`0.948053` OOF) |
+| Stage B Frontend UI | NEXUS Spatial Workbench | `frontend/src/{App,api,types,components/*,views/*}` | 8-environment (`00..07`) React 18 / TS / Three.js R3F / Plotly / Recharts / GSAP / Framer Motion UI; accessible 3D camera presets via `CameraPresetControls.tsx` (`role="toolbar"`, `aria-pressed`, `aria-live`, `[1-4]`/`R`/`+`/`-`/Arrow, `reduced` instant-snap & `safe-2d` fallback) on all 4 Three.js canvases |
+| Local Container Packaging | Multi-stage Docker Compose | `Dockerfile.backend`, `Dockerfile.frontend`, `frontend/nginx.conf`, `docker-compose.yml` | Air-gapped local-first containers (`127.0.0.1:4173` & `127.0.0.1:8000`) mounting aggregates `:ro` + optional `redis` `--profile scaled` |
+| **NEXUS v2.1 Research Layer** | Research intelligence scripts & reports | `src/research/{build_nexus_v21_olap,experiment_autopsy,validate_counterfactuals,compute_robustness_ale,compute_family_and_codebook}.py` | `64` experiment autopsy records (`20` residual subgroups), counterfactual stability/discordance validation, `4` centered 2D ALE pairs + `5` stress scenarios, `138` BH-FDR codebook point-masses (`9` features) + `98`-cell `7×7` family rescue matrix -> `reports/{counterfactual_validation,robustness_and_ale,family_and_codebook}.json` |
 
-**Dependency invariant:** Neither `src/` nor `tests/` executes `notebooks/`; `ensemble.py` and `evaluate_imbalanced.py` consume only persisted `oof/*.npy` arrays and `reports/item9_ensemble_results.json` without retraining any Level-1 model. Note also: `build_view_d.py` imports `EXACT_CODEBOOK_9` / `multismooth_woe_te` from `tune_view_d_fold0.py`, which lazy-imports `CatBoostClassifier` inside `eval_fold0_catboost()` (`3a864bc`) so CI collection stays free of heavy GPU packages. Stage B FastAPI opens `backend/data/workbench.db` strictly in read-only SQLite URI mode (`mode=ro`) with parameterized queries, never reading competition CSVs (`playground-series-s6e11/`).
+**Dependency invariant:** Neither `src/` nor `tests/` executes `notebooks/`; `ensemble.py` and `evaluate_imbalanced.py` consume only persisted `oof/*.npy` arrays and `reports/item9_ensemble_results.json` without retraining any Level-1 model. Note also: `build_view_d.py` imports `EXACT_CODEBOOK_9` / `multismooth_woe_te` from `tune_view_d_fold0.py`, which lazy-imports `CatBoostClassifier` inside `eval_fold0_catboost()` (`3a864bc`) so CI collection stays free of heavy GPU packages. Stage B FastAPI (`backend/db.py`) opens `backend/data/workbench.duckdb` strictly in `read_only=True` DuckDB mode with parameterized queries, never reading SQLite at runtime, monolithic JSONs, or competition CSVs (`playground-series-s6e11/`). (`sqlite3` in `?mode=ro` is only consulted offline as an optional migration fallback during `build_nexus_v21_olap.py`.)
 
 ## 4. Technology stack (Verified Environment)
 
@@ -84,7 +85,7 @@ playground-series-s6e11/ (READ-ONLY)
 
 Note: `polars` / `optuna` are not required by `requirements.txt`; GitHub Actions CI runs Python CI-safe tests (`numpy`, `pandas`, `scipy`, `scikit-learn`, `lightgbm`, `nbformat`, `pytest`) alongside a dedicated Node `22` `frontend-verify` job (`npm ci && npm run build && npm test`).
 
-... (Stage B workbench architecture finalized under `ADR-017`)
+... (Stage B workbench architecture finalized under `ADR-017`; v2.1 Research Intelligence Platform under `ADR-018`)
 
 ## 5. Data flow and contracts
 
@@ -98,6 +99,9 @@ Note: `polars` / `optuna` are not required by `requirements.txt`; GitHub Actions
 | Experiment metrics | `reports/*_metrics.json`, `reports/item9_ensemble_results.json` | UTF-8 JSON | Overall AUC, LogLoss, fold AUCs, weights, dedup cutoffs |
 | Submission CSVs | `submissions/{submission,submission_rank_blend,submission_safe_blend}.csv` + legacy anchors | CSV `id,is_fraud` (`299,984` rows) | Verified via `validate_submission()`; `id` matches `sample_submission.csv` |
 | Imbalanced diagnostics | `reports/final_imbalanced_diagnostics.json` | JSON | Slot 1 & `lgb_vd_3seed` ROC-AUC, PR-AUC, Brier, LogLoss, Top-K%/F1-opt CM |
+| **v2.1 Codebook & Rescue report** | `reports/family_and_codebook.json` | UTF-8 JSON | 138 BH-FDR χ² point-mass records (9 features, `MIN_PRIVACY_SUPPORT=50`, 40 at `q < 0.05`); 98-cell 7×7 six-family rescue/conflict matrix (2 queue regimes) |
+| **v2.1 Counterfactual validation** | `reports/counterfactual_validation.json` | UTF-8 JSON | 699,960-row Surrogate-vs-Slot-1 concordance, local 5% discordance threshold `0.1656`, & 120-profile stability/feasibility/minimality benchmarks |
+| **v2.1 ALE & stress results** | `reports/robustness_and_ale.json` | UTF-8 JSON | 4 Bivariate ALE second-order interaction surfaces (20k subsample, 8×8 quantile grids); 5 Distribution-Shift Stress scenarios across 50k Fold-0 samples (ROC-AUC·PR-AUC·ECE-15) |
 
 ## 6. Preprocessing & Multi-View Feature Architecture
 
@@ -116,7 +120,8 @@ Note: `polars` / `optuna` are not required by `requirements.txt`; GitHub Actions
 - **Why Oracle Meta-Features Beat Row Appending:** Appending `20,000` original rows directly into outer training folds degraded 5-fold CV by `-0.000220` (`0.947842` vs `0.948062`) due to synthetic calibration drift; out-of-dataset 5-fold oracles transferred cleanly via View B–E.
 - **Why Rank-Logit LR + `r <= 0.999` Pruning:** Rank-logit preserves heavy tail discrimination; deduplicating near-clones at Spearman `r <= 0.999` (`39/45` models kept, dropping `6` clones `> 0.999`) with L2 `C=0.10` achieved **`0.949422`**, outperforming aggressive pruning (`r <= 0.997` → `0.949360`, `r <= 0.995` → `0.949365`) and unpruned `F1` (`0.949379`).
 - **Why CI Decoupling Instead of Heavy Cloud Dependencies:** Deferring `build_view_d`/`build_view_e` imports inside `@pytest.mark.requires_kaggle_data` tests and lazy-importing `CatBoostClassifier` in `tune_view_d_fold0.py` keeps GitHub Actions fast (`< 5s`) without `catboost`/`xgboost`/`torch`.
+- **v2.1 Multi-Worker Rate Limiting (Redis-backed) & Prometheus Telemetry:** When `NEXUS_REDIS_URL` is configured, `RedisSlidingWindowRateLimiter` (`backend/rate_limit.py`, stdlib RESP2 TCP/TLS sorted-set sliding window) replaces the in-process `OrderedDict` LRU limiter (`InMemorySlidingWindowRateLimiter`), enabling shared per-IP enforcement across multiple Uvicorn workers (`redis-shared`). On Redis error, default `NEXUS_REDIS_FAIL_CLOSED=0` degrades gracefully to in-process memory (`redis-degraded-memory-fallback`), whereas `NEXUS_REDIS_FAIL_CLOSED=1` fails closed (`429`). Prometheus 0.0.4 text telemetry is exposed at `GET /api/metrics` (bounded route-template labels only; zero transaction-level labels; protected when `NEXUS_API_KEY` is set).
 
 ## 8. Maintenance
 
-Matches the actual repository at commit `3a864bc` (+ synced `docs/`). Code behavior wins if any discrepancy arises.
+Matches the actual repository across multiple branches: `main` at `a379233`, `nexus-workbench`/`v2.0.0-nexus` FROZEN at `c2d506e`, and `nexus-v2.1` complete at `7cb9639` (Milestones 1–5). Code behavior wins if any discrepancy arises.

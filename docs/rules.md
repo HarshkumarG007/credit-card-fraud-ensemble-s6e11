@@ -1,7 +1,7 @@
 # Rules — Development Rules and AI Guidelines
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v2 · 2026-11-28 · enforces Kaggle compliance, strict zero-leakage validation, hardware concurrency bounds, and verified code standards across Phases 1–9
+- **Status:** v3 · 2026-11-29 · enforces Kaggle compliance, strict zero-leakage validation, hardware concurrency bounds, verified code standards (`Phases 1–9` + `v2.0.0-nexus`), and NEXUS v2.1 research/recourse rules (`nexus-v2.1`)
 - **Related:** [task.md](task.md) · [methodology.md](methodology.md) · [testing.md](testing.md) · [security.md](security.md) · [design.md](design.md) · [memory.md](memory.md)
 
 ---
@@ -39,4 +39,12 @@
 
 ## 5. Dependency Governance
 
-Approved stack pinned via minimum bounds in `requirements.txt` (`numpy>=2.2.0`, `pandas>=2.2.0`, `scipy>=1.14.0`, `scikit-learn>=1.6.0`, `lightgbm>=4.6.0`, `xgboost>=3.0.0`, `catboost>=1.2.8`, `torch>=2.6.0`, `matplotlib>=3.10.0`, `seaborn>=0.13.0`, `nbformat>=5.10.0`, `pytest>=8.0.0`, `psutil>=6.0.0`) — all standard OSI-approved permissive open-source licenses permitting competition and commercial use (`rules §3.6(c)`).
+Approved stack pinned via minimum bounds in `requirements.txt` (`numpy>=2.2.0`, `pandas>=2.2.0`, `scipy>=1.14.0`, `scikit-learn>=1.6.0`, `lightgbm>=4.6.0`, `xgboost>=3.0.0`, `catboost>=1.2.8`, `torch>=2.6.0`, `matplotlib>=3.10.0`, `seaborn>=0.13.0`, `nbformat>=5.10.0`, `pytest>=8.0.0`, `psutil>=6.0.0`, plus Stage B/v2.1 `fastapi`, `uvicorn`, `duckdb`, `pyarrow`, `shap`, `playwright`) — all standard OSI-approved permissive open-source licenses permitting competition and commercial use (`rules §3.6(c)`).
+
+## 6. NEXUS v2.1 Engineering & Epistemic Rules (`nexus-v2.1` Branch)
+
+- **Branch & Tag Preservation:** Keep `v2.0.0-nexus` (`c2d506e` on `nexus-workbench`), `main` (`a379233`), `origin/main` (`3a864bc`), `oof/*.npy` (`92` files), `submissions/*.csv` (`6` files), and `playground-series-s6e11/` untouched. Do NOT push tags, merge branches, or publish releases until after `2026-11-30 23:59 UTC` AND explicit user authorization.
+- **Counterfactual Recourse Safeguards (`backend/recourse_solver.py`):** Always enforce hard-immutable `HARD_IMMUTABLE_FEATURES` (`customer_age`, `card_age_months`, `prior_disputes`, `is_ai_generated_scam_attempt`), honor caller `locked_features` & `allow_amount_reduction`, and enforce monotonic `AUTH_SECURITY_RANK` (`auth_method` steps UP only — never weaken authentication posture as recourse). Every single/sweep/recourse inference payload must carry `"is_surrogate_simulation": true` and non-causal simulation disclaimers.
+- **Epistemic Discipline:** Never compare `fold0_probe` runs silently against `5fold_oof` runs (`GET /api/experiments/compare` emits `scope_mismatch_warning`); never interpret centered Bivariate ALE or counterfactual sensitivity as real-world causal proof; label all stress simulator curves explicitly as synthetic Fold-0 perturbations; retain `DISC-02/03/09` (`Rejected`), `DISC-10/11` (`Exploratory`), and `DISC-12` (`Inconclusive`) without ungrounded promotion.
+- **Aggregate Privacy Floor (`MIN_PRIVACY_SUPPORT = 50`):** Never expose codebook point-mass statistics (`src/research/compute_family_and_codebook.py`, `GET /api/research/codebook`) for any bucket with `n < 50` observations; flag `< 10`-sample ALE grid cells as sparse.
+- **RAM Guardrail Monitoring:** Offline full-OOF Milestone 5 execution (`compute_family_and_codebook.py`) logged peak RSS `~11.9 GiB` (transiently above the `11.5 GiB` hardware guardrail); invoke `free_mem()` / `gc.collect()` between codebook and six-family matrix phases whenever re-running offline compute.

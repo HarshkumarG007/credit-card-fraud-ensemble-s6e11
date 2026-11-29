@@ -1,7 +1,7 @@
 # PRD — Product Requirements Document
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`) / **NEXUS // FRAUD INTELLIGENCE**
-- **Status:** v3 · 2026-11-29 · Competition ML pipeline (`Phases 1–9`) + Stage A (`12`-track excavation) + Stage B NEXUS Platform (`Phases 00–07`) complete and verified on `nexus-workbench`
+- **Status:** v4 · 2026-11-29 · Competition ML pipeline (`Phases 1–9`) + Stage A + Stage B NEXUS `v2.0.0-nexus` FROZEN (`nexus-workbench` `c2d506e`) + **NEXUS v2.1 Complete (`nexus-v2.1` `7cb9639`, M1–M5)**; Phase 11 publication pending post-deadline approval
 - **Owner:** HarshkumarG007 (solo participant) · documentation maintained cleanly in `docs/`
 - **Related:** [task.md](task.md) · [methodology.md](methodology.md) · [decisions.md](decisions.md) · [rules.md](rules.md) · [security.md](security.md)
 
@@ -46,7 +46,9 @@ Given `699,960` labeled training rows (`24` features + target `is_fraud`) and `2
 **Non-goals (superseded in part by `ADR-017`)**
 
 - Never optimize competition models by thresholded F1/accuracy or apply SMOTE/resampling (raw augmentation rejected at `-0.000220` CV).
-- **Platform Extension (`ADR-017`, approved 2026-11-29):** Beyond the locked competition pipeline, deliver a 12-track scientific excavation (`Stage A`) and a local-first aggregate-only **Fraud Intelligence & Research Workbench** (`Stage B`: `SQLite` + `FastAPI` + `React/TypeScript/Vite/Tailwind/Plotly/Recharts`) with strict surrogate labeling and zero raw CSV exposure.
+- **Platform Extension (`ADR-017`, `ADR-018`):** Beyond the locked competition pipeline and frozen `v2.0.0-nexus` RC (`c2d506e`), NEXUS delivers:
+  - **`v2.0.0-nexus` (`nexus-workbench`):** `8` Parquet/DuckDB cubes + SQLite metadata, `12`-record epistemic registry (`DISC-01..12`), `7` environments (`Env 00..06`), pickle-free surrogate + TreeSHAP, Docker `ReadonlyRootfs=true`, and global `/api/*` auth (`18/18` pytest).
+  - **`nexus-v2.1` (`7cb9639`, Milestones 1–5):** Unifies **`22`** DuckDB/Parquet tables (retiring runtime SQLite/monolithic JSONs) and adds Env 07 **Experiment Autopsy Lab** (`64` normalized runs), **Constrained Counterfactual Recourse Solver** (`POST /api/counterfactual`) + `699,960`-row M2 discordance validation (`0.1656` 5% boundary), **Bivariate ALE & Distribution-Shift Stress Simulator** (`/api/research/robustness-ale`), optional Redis shared rate limiting & Prometheus `/api/metrics` + max-100 batch `/api/score/sweep`, **Codebook Point-Mass Inspector** (`138` BH-FDR records, `MIN_PRIVACY_SUPPORT=50`), **Six-Family Rescue Matrix** (`98` cells across `2` regimes), and **Accessible 3D Camera Presets** (`CameraPresetControls.tsx`).
 
 ## 4. Target users
 
@@ -91,7 +93,7 @@ Given `699,960` labeled training rows (`24` features + target `is_fraud`) and `2
 
 ## 8. Scope and milestones achieved
 
-All `Must`, `Should`, and planned `Could` scope (out-of-dataset original oracle, TabM integration, SwiGLU entity-embedding NN, Phases 8–9 hygiene, imbalanced diagnostics, CI verification, and Kaggle notebook packaging) is implemented and verified. Only post-deadline Private LB retrospective (`M6-6`) remains pending reveal after `2026-11-30 23:59 UTC`.
+All competition `Must`/`Should`/`Could` scope, Stage A 12-track excavation, frozen Stage B `v2.0.0-nexus` RC (`c2d506e`), and **NEXUS v2.1 Milestones 1–5 (`7cb9639` on `nexus-v2.1`)** are implemented and verified. Only post-deadline Private LB retrospective (`M6-6`) and authorized **Phase 11 publication** of `v2.0.0-nexus` remain pending after `2026-11-30 23:59 UTC`.
 
 ## 9. Success metrics & verified attainment
 
@@ -103,6 +105,7 @@ All `Must`, `Should`, and planned `Could` scope (out-of-dataset original oracle,
 | Imbalanced PR-AUC | Report alongside AUC | **`0.526712`** (`31.54x` prior `0.016700`, `Brier=0.010799`, `LogLoss=0.044623`) |
 | Public LB Alignment | Close CV–LB parity | **`0.94960` Best (`#1,700`)** / **`0.94958` Latest** (tight positive transfer from `0.949416` / `0.949422`) |
 | Final Slots Ready | Choice A (best OOF) + Choice B (non-neg hedge) | `submission.csv` (`0.949422`) & `submission_rank_blend.csv` (`0.949371`, `r=0.999283`) |
+| NEXUS v2.1 Verification | All pytest, CI-safe, UI & E2E gates green | **`28/28` pytest** (`5/5` ML CI + `11/11` workbench CI), `tsc && vite build` (`2,969` modules), Vitest `1/1`, Playwright Desktop + Mobile PASS |
 
 ## 10. Constraints and verified assumptions
 
@@ -126,4 +129,4 @@ All `Must`, `Should`, and planned `Could` scope (out-of-dataset original oracle,
 
 ## 12. Maintenance
 
-Updated upon completion of Phases 1–9 and CI decoupling (`3a864bc`). Only post-deadline Private LB scoring notes (`memory.md §12`, `task.md M6-6`) remain for competition close.
+Updated across Phases 1–9 (`3a864bc`), frozen `v2.0.0-nexus` RC (`c2d506e` on `nexus-workbench`), and **NEXUS v2.1 Milestones 1–5** (`7cb9639` on `nexus-v2.1`). Competition Private LB scoring (`task.md M6-6`) and authorized Phase 11 publication (`docs/phase11_publication_checklist.md`) execute after `2026-11-30 23:59 UTC`.
