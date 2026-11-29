@@ -220,6 +220,18 @@ def run_desktop_journey(page: Page) -> None:
     expect(page.get_by_text("Non-Causal Caveat:").first).to_be_visible()
     expect(page.get_by_text("Milestone 2 · Counterfactual Stability & Surrogate Error Lab")).to_be_visible()
 
+    # Batch Surrogate Sensitivity Sweep (/api/score/sweep) + Prometheus /api/metrics check
+    sweep_btn = page.get_by_role("button", name="Run Sensitivity Sweep")
+    sweep_btn.scroll_into_view_if_needed()
+    with page.expect_response(lambda r: "/api/score/sweep" in r.url and r.status == 200) as sw_info:
+        sweep_btn.click()
+    sw_json = sw_info.value.json()
+    assert sw_json["is_surrogate_simulation"] is True and sw_json["total_items"] == 11
+    expect(page.get_by_text(re.compile(r"11 scenarios in"))).to_be_visible()
+
+    metrics_resp = page.request.get(f"{BASE_URL}/api/metrics")
+    assert metrics_resp.status == 200 and "nexus_http_requests_total" in metrics_resp.text()
+
     # Click Safe Harbor preset -> confirm low risk probability (< 5%) both in API payload and rendered DOM
     prob_loc = page.locator("text=Blended Prob").locator("..").locator(".mono-num")
     with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200) as resp_info:

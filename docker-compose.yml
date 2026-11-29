@@ -7,8 +7,10 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
+      - NEXUS_WORKERS=${NEXUS_WORKERS:-2}
       - NEXUS_RATE_LIMIT_PER_MIN=300
       - NEXUS_RATE_LIMIT_MAX_CLIENTS=${NEXUS_RATE_LIMIT_MAX_CLIENTS:-10000}
+      - NEXUS_REDIS_URL=${NEXUS_REDIS_URL:-}
       - NEXUS_API_KEY=${NEXUS_API_KEY:-}
       - NEXUS_CORS_ORIGINS=${NEXUS_CORS_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173,http://127.0.0.1:5173}
       - NEXUS_TRUSTED_PROXIES=${NEXUS_TRUSTED_PROXIES:-127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8}
@@ -41,4 +43,16 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: nexus-fraud-redis
+    profiles: ["scaled"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /data
     restart: unless-stopped

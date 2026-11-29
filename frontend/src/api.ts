@@ -1,5 +1,6 @@
 import type {
   ArchetypesResponse,
+  BatchSweepResponse,
   CounterfactualRecourseRequest,
   CounterfactualRecourseResponse,
   CounterfactualValidationResponse,
@@ -79,6 +80,12 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+    }),
+  scoreSweep: (items: TransactionSimulationInput[], labels?: string[]) =>
+    requestJson<BatchSweepResponse>("/api/score/sweep", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(labels ? { items, labels } : { items }),
     }),
   experiments: (params?: {
     eval_scope?: string;

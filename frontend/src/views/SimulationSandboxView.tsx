@@ -5,6 +5,7 @@ import { PanelCard, StatTile } from "../components/PanelCard";
 import { PlotlyChart } from "../components/PlotlyChart";
 import type {
   ArchetypesResponse,
+  BatchSweepResponse,
   CounterfactualRecourseResponse,
   CounterfactualValidationResponse,
   OverviewResponse,
@@ -94,6 +95,32 @@ export function SimulationSandboxView({
   const [recourseResult, setRecourseResult] = useState<CounterfactualRecourseResponse | null>(null);
   const [solvingRecourse, setSolvingRecourse] = useState(false);
   const [recourseError, setRecourseError] = useState<string | null>(null);
+
+  const [sweepFeature, setSweepFeature] = useState<"merchant_risk_score" | "velocity_score" | "amount_usd" | "cvv_retry_count" | "hours_since_last_txn">("merchant_risk_score");
+  const [sweepResult, setSweepResult] = useState<BatchSweepResponse | null>(null);
+  const [sweeping, setSweeping] = useState(false);
+
+  const runBatchSweep = async (basePayload: TransactionSimulationInput, driver: typeof sweepFeature) => {
+    setSweeping(true);
+    try {
+      const gridValues: Record<typeof sweepFeature, number[]> = {
+        merchant_risk_score: [5, 10, 15, 25, 35, 45, 55, 65, 75, 85, 95],
+        velocity_score: [0, 5, 10, 20, 30, 40, 55, 70, 85, 100, 120],
+        amount_usd: [15, 35, 75, 150, 300, 500, 1000, 2000, 4000, 7500, 12000],
+        cvv_retry_count: [0, 1, 2, 3, 4, 5],
+        hours_since_last_txn: [0.1, 0.5, 1, 2, 4, 8, 12, 24, 48, 96, 200],
+      };
+      const vals = gridValues[driver];
+      const items = vals.map((v) => ({ ...basePayload, [driver]: v }));
+      const labels = vals.map((v) => `${driver}=${v}`);
+      const res = await api.scoreSweep(items, labels);
+      setSweepResult(res);
+    } catch {
+      // ignore transient errors cleanly
+    } finally {
+      setSweeping(false);
+    }
+  };
 
   const catLevels = overview.kpis.surrogate.cat_levels;
 
@@ -564,6 +591,92 @@ export function SimulationSandboxView({
                 </div>
               )}
             </div>
+          )}
+        </div>
+      </PanelCard>
+
+      <PanelCard
+        title="Vectorized Batch Surrogate Sensitivity Sweep (/api/score/sweep)"
+        subtitle="Sweep a single behavioral or risk driver across this transaction in one vectorized 5-fold pass"
+        badge="Synthetic Simulation · Batch Telemetry"
+        badgeTone="cyan"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs">
+              <span className="nx-muted mr-2">Sweep Axis:</span>
+              <select
+                aria-label="Sweep Axis Feature"
+                value={sweepFeature}
+                onChange={(e) => setSweepFeature(e.target.value as typeof sweepFeature)}
+                className="mono-num nx-panel-alt nx-heading rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-cyan-400"
+              >
+                <option value="merchant_risk_score">merchant_risk_score (5..95)</option>
+                <option value="velocity_score">velocity_score (0..120)</option>
+                <option value="amount_usd">amount_usd ($15..$12k)</option>
+                <option value="cvv_retry_count">cvv_retry_count (0..5)</option>
+                <option value="hours_since_last_txn">hours_since_last_txn (0.1h..200h)</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              disabled={sweeping}
+              onClick={() => void runBatchSweep(form, sweepFeature)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/45 bg-cyan-500/20 px-4 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/30 disabled:opacity-60"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {sweeping ? "Running Vectorized Sweep..." : "Run Sensitivity Sweep"}
+            </button>
+
+            {sweepResult && (
+              <span className="mono-num nx-muted text-[11px] sm:ml-auto">
+                {sweepResult.total_items} scenarios in {sweepResult.latency_ms.toFixed(1)} ms · Mean{" "}
+                {(sweepResult.mean_probability * 100).toFixed(2)}%
+              </span>
+            )}
+          </div>
+
+          {sweepResult && (
+            <PlotlyChart
+              theme={theme}
+              height={265}
+              data={[
+                {
+                  type: "scatter",
+                  mode: "lines+markers",
+                  name: "Blended Surrogate %",
+                  x: sweepResult.results.map((r) => r.label.split("=")[1] ?? r.label),
+                  y: sweepResult.results.map((r) => Number((r.blended_probability * 100).toFixed(2))),
+                  line: { color: "#00e5ff", width: 2.8 },
+                },
+                {
+                  type: "scatter",
+                  mode: "lines",
+                  name: "Fold Max %",
+                  x: sweepResult.results.map((r) => r.label.split("=")[1] ?? r.label),
+                  y: sweepResult.results.map((r) => Number((r.fold_max_prob * 100).toFixed(2))),
+                  line: { color: "#f59e0b", width: 1.3, dash: "dot" },
+                },
+                {
+                  type: "scatter",
+                  mode: "lines",
+                  name: "Fold Min %",
+                  x: sweepResult.results.map((r) => r.label.split("=")[1] ?? r.label),
+                  y: sweepResult.results.map((r) => Number((r.fold_min_prob * 100).toFixed(2))),
+                  line: { color: "#10b981", width: 1.3, dash: "dot" },
+                },
+              ]}
+              layout={{
+                xaxis: { title: sweepFeature },
+                yaxis: { title: "Fraud Risk (%)" },
+                shapes: [
+                  { type: "line", x0: 0, x1: 1, xref: "paper", y0: 26.817, y1: 26.817, line: { color: "#f43f5e", width: 1.2, dash: "dash" } },
+                  { type: "line", x0: 0, x1: 1, xref: "paper", y0: 16.56, y1: 16.56, line: { color: "#10b981", width: 1.2, dash: "dash" } },
+                ],
+                margin: { l: 55, r: 16, t: 12, b: 48 },
+              }}
+            />
           )}
         </div>
       </PanelCard>

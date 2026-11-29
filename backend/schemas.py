@@ -380,3 +380,48 @@ class ExperimentCompareResponse(BaseModel):
     scopes_present: List[str]
     scope_mismatch_warning: Optional[str] = None
     experiments: List[ExperimentAutopsyRecord]
+
+
+class BatchSweepRequest(BaseModel):
+    """Strict batch surrogate sensitivity sweep request (max 100 synthetic items per call)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: List[TransactionSimulationInput] = Field(..., min_length=1, max_length=100)
+    labels: Optional[List[str]] = Field(default=None, max_length=100)
+
+    @field_validator("labels")
+    @classmethod
+    def _validate_labels(cls, v: Optional[List[str]], info: Any) -> Optional[List[str]]:
+        if v is None:
+            return None
+        items = info.data.get("items") or []
+        if len(v) != len(items):
+            raise ValueError(f"labels length ({len(v)}) must match items length ({len(items)})")
+        return v
+
+
+class BatchSweepItemResult(BaseModel):
+    index: int
+    label: str
+    blended_probability: float
+    lgb_surrogate_prob: float
+    spline_gam_prob: float
+    fold_min_prob: float
+    fold_max_prob: float
+    fold_std: float
+    risk_tier: str
+
+
+class BatchSweepResponse(BaseModel):
+    is_surrogate_simulation: bool = True
+    simulation_notice: str
+    total_items: int
+    mean_probability: float
+    min_probability: float
+    max_probability: float
+    above_top_1_pct_count: int
+    above_f1_optimal_count: int
+    above_safe_buffer_count: int
+    latency_ms: float
+    results: List[BatchSweepItemResult]

@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from collections import OrderedDict, deque
 import hmac
 import ipaddress
 import os
-import threading
 import time
-from typing import Any, Deque, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -39,8 +37,12 @@ from backend.db import (
     query_track12_summary,
     query_track_group,
 )
+from backend.rate_limit import InMemorySlidingWindowRateLimiter, RedisSlidingWindowRateLimiter
 from backend.recourse_solver import solve_counterfactual_recourse
 from backend.schemas import (
+    BatchSweepItemResult,
+    BatchSweepRequest,
+    BatchSweepResponse,
     CounterfactualRecourseRequest,
     CounterfactualRecourseResponse,
     CounterfactualValidationResponse,
@@ -52,71 +54,63 @@ from backend.schemas import (
     TransactionScoreResponse,
     TransactionSimulationInput,
 )
-from backend.surrogate_scorer import get_surrogate_engine
+from backend.surrogate_scorer import SurrogateEngine, get_surrogate_engine
+from backend.telemetry import NexusMetricsRegistry
 
 
-class SlidingWindowRateLimiter:
-    """Bounded, thread-safe in-memory per-IP 60-second sliding-window request limiter with deterministic LRU eviction."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._buckets: OrderedDict[str, Deque[float]] = OrderedDict()
-
-    def reset(self) -> None:
-        with self._lock:
-            self._buckets.clear()
-
-    def bucket_count(self) -> int:
-        with self._lock:
-            return len(self._buckets)
-
-    def allow(self, client_key: str, limit_per_min: int, max_clients: int = 10000) -> bool:
-        if limit_per_min <= 0:
-            return True
-        max_clients = max(1, max_clients)
-        now = time.monotonic()
-        cutoff = now - 60.0
-        with self._lock:
-            while self._buckets:
-                _, oldest_q = next(iter(self._buckets.items()))
-                if not oldest_q or oldest_q[-1] < cutoff:
-                    self._buckets.popitem(last=False)
-                else:
-                    break
-
-            q = self._buckets.get(client_key)
-            if q is not None:
-                while q and q[0] < cutoff:
-                    q.popleft()
-                if not q:
-                    self._buckets.pop(client_key, None)
-                    q = None
-
-            if q is None:
-                while len(self._buckets) >= max_clients:
-                    self._buckets.popitem(last=False)
-                q = deque()
-                self._buckets[client_key] = q
-            else:
-                self._buckets.move_to_end(client_key)
-
-            if len(q) >= limit_per_min:
-                return False
-            q.append(now)
-            return True
-
-
-_RATE_LIMITER = SlidingWindowRateLimiter()
+_RATE_LIMITER = InMemorySlidingWindowRateLimiter()
+_METRICS = NexusMetricsRegistry()
+_REDIS_URL_CACHED: str = ""
+_REDIS_LIMITER: Optional[RedisSlidingWindowRateLimiter] = None
+_RATE_LIMIT_SCOPE: str = "single-process-in-memory-bounded"
 
 
 def reset_rate_limiter() -> None:
     """Clear in-memory rate-limit counters cleanly between isolated tests."""
+    global _REDIS_URL_CACHED, _REDIS_LIMITER, _RATE_LIMIT_SCOPE
     _RATE_LIMITER.reset()
+    _REDIS_URL_CACHED = ""
+    _REDIS_LIMITER = None
+    _RATE_LIMIT_SCOPE = "single-process-in-memory-bounded"
+
+
+def reset_telemetry() -> None:
+    """Clear Prometheus counters cleanly between isolated tests."""
+    _METRICS.reset()
 
 
 def rate_limiter_bucket_count() -> int:
-    """Return active tracked client IP count inside the single-process rate limiter."""
+    """Return active tracked client IP count inside the in-process rate limiter."""
     return _RATE_LIMITER.bucket_count()
+
+
+def _check_rate_limit(client_host: str, limit_per_min: int, max_clients: int) -> tuple[bool, str]:
+    """Enforce optional Redis shared sliding window when NEXUS_REDIS_URL is configured, or bounded local LRU."""
+    global _REDIS_URL_CACHED, _REDIS_LIMITER, _RATE_LIMIT_SCOPE
+    redis_url = os.environ.get("NEXUS_REDIS_URL", "").strip()
+    if redis_url:
+        if redis_url != _REDIS_URL_CACHED or _REDIS_LIMITER is None:
+            try:
+                _REDIS_LIMITER = RedisSlidingWindowRateLimiter(redis_url)
+                _REDIS_URL_CACHED = redis_url
+            except ValueError:
+                _REDIS_LIMITER = None
+                _RATE_LIMIT_SCOPE = "single-process-in-memory-bounded"
+        if _REDIS_LIMITER is not None:
+            try:
+                allowed = _REDIS_LIMITER.allow(client_host, limit_per_min)
+                _RATE_LIMIT_SCOPE = "redis-shared"
+                return allowed, "redis"
+            except Exception:
+                fail_closed = os.environ.get("NEXUS_REDIS_FAIL_CLOSED", "0").strip() == "1"
+                if fail_closed:
+                    _RATE_LIMIT_SCOPE = "redis-fail-closed"
+                    return False, "redis-error"
+                _RATE_LIMIT_SCOPE = "redis-degraded-memory-fallback"
+                return _RATE_LIMITER.allow(client_host, limit_per_min, max_clients=max_clients), "memory-fallback"
+
+    _RATE_LIMIT_SCOPE = "single-process-in-memory-bounded"
+    return _RATE_LIMITER.allow(client_host, limit_per_min, max_clients=max_clients), "memory"
 
 
 def _is_auth_protected_request(request: Request) -> bool:
@@ -195,11 +189,22 @@ app.add_middleware(
 
 @app.middleware("http")
 async def nexus_security_middleware(request: Request, call_next: Any) -> Response:
-    """Enforce bounded sliding-window rate limiting, global /api/* NEXUS_API_KEY auth, and defensive headers."""
+    """Enforce bounded/Redis rate limiting, global /api/* auth, Prometheus telemetry, and security headers."""
+    t0 = time.perf_counter()
     client_host = _extract_client_ip(request)
     limit_per_min = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
     max_clients = int(os.environ.get("NEXUS_RATE_LIMIT_MAX_CLIENTS", "10000"))
-    if not _RATE_LIMITER.allow(client_host, limit_per_min, max_clients=max_clients):
+
+    def _route_label(req: Request, fallback: str = "unmatched") -> str:
+        route_obj = req.scope.get("route")
+        if route_obj is not None and hasattr(route_obj, "path"):
+            return str(route_obj.path)
+        return fallback
+
+    allowed, limiter_backend = _check_rate_limit(client_host, limit_per_min, max_clients)
+    _METRICS.inc_rate_limit(limiter_backend, "allowed" if allowed else "blocked")
+    if not allowed:
+        _METRICS.observe_http(request.method, _route_label(request, "rate_limited"), 429, time.perf_counter() - t0)
         return JSONResponse(
             status_code=429,
             content={"detail": "Rate limit exceeded. Retry after 60 seconds."},
@@ -214,6 +219,8 @@ async def nexus_security_middleware(request: Request, call_next: Any) -> Respons
     if expected_key and _is_auth_protected_request(request):
         supplied_key = request.headers.get("X-NEXUS-API-Key", "")
         if not hmac.compare_digest(supplied_key, expected_key):
+            _METRICS.inc_auth_rejection()
+            _METRICS.observe_http(request.method, _route_label(request, "auth_rejected"), 401, time.perf_counter() - t0)
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Valid X-NEXUS-API-Key header required for protected endpoints."},
@@ -224,6 +231,7 @@ async def nexus_security_middleware(request: Request, call_next: Any) -> Respons
             )
 
     response = await call_next(request)
+    _METRICS.observe_http(request.method, _route_label(request), response.status_code, time.perf_counter() - t0)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -236,10 +244,16 @@ async def nexus_security_middleware(request: Request, call_next: Any) -> Respons
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
-    """Return service health, unified DuckDB/Parquet OLAP readiness, auth status, and privacy guardrails."""
+    """Return service health, unified DuckDB/Parquet readiness, worker telemetry, and rate-limiter scope."""
     auth_enabled = bool(os.environ.get("NEXUS_API_KEY", "").strip())
     rate_limit = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "300"))
     max_clients = int(os.environ.get("NEXUS_RATE_LIMIT_MAX_CLIENTS", "10000"))
+    redis_configured = bool(os.environ.get("NEXUS_REDIS_URL", "").strip())
+    scope = (
+        _RATE_LIMIT_SCOPE
+        if (redis_configured and _RATE_LIMIT_SCOPE != "single-process-in-memory-bounded")
+        else ("redis-configured-pending-traffic" if redis_configured else "single-process-in-memory-bounded")
+    )
     return {
         "status": "ok",
         "version": "2.1.0",
@@ -252,8 +266,23 @@ def health() -> Dict[str, Any]:
         "auth_enabled": auth_enabled,
         "rate_limit_per_min": rate_limit,
         "rate_limit_max_clients": max_clients,
-        "rate_limiter_scope": "single-process-in-memory-bounded",
+        "rate_limiter_scope": scope,
+        "redis_configured": redis_configured,
+        "prometheus_enabled": True,
+        "worker_pid": os.getpid(),
+        "batch_sweep_max_items": 100,
     }
+
+
+@app.get("/api/metrics")
+def prometheus_metrics() -> Response:
+    """Expose Prometheus 0.0.4 text telemetry (protected when NEXUS_API_KEY is enabled)."""
+    body = _METRICS.render_prometheus(
+        duckdb_ready=DUCKDB_PATH.exists(),
+        active_buckets=_RATE_LIMITER.bucket_count(),
+        limiter_scope=_RATE_LIMIT_SCOPE,
+    )
+    return Response(content=body, media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @app.get("/api/overview")
@@ -467,13 +496,57 @@ def simulate_threshold(req: ThresholdSimulationRequest) -> ThresholdSimulationRe
 @app.post("/api/score", response_model=TransactionScoreResponse)
 def score_transaction(payload: TransactionSimulationInput) -> TransactionScoreResponse:
     """Score a single synthetic transaction via isolated LightGBM + Spline-GAM surrogate & return TreeSHAP."""
+    _METRICS.inc_surrogate_score("score")
     engine = get_surrogate_engine()
     return engine.score(payload)
+
+
+@app.post("/api/score/sweep", response_model=BatchSweepResponse)
+def score_transaction_sweep(req: BatchSweepRequest) -> BatchSweepResponse:
+    """Vectorized batch surrogate sensitivity sweep (up to 100 synthetic scenarios per request)."""
+    t0 = time.perf_counter()
+    engine = get_surrogate_engine()
+    p_blend, p_lgb, p_gam, fold_blends = engine._predict_probs_batch(req.items)
+    _METRICS.inc_surrogate_score("sweep", items=len(req.items))
+
+    labels = req.labels or [f"scenario_{i}" for i in range(len(req.items))]
+    results: List[BatchSweepItemResult] = []
+    for i, (lbl, pb, pl, pg, fb_row) in enumerate(zip(labels, p_blend, p_lgb, p_gam, fold_blends)):
+        fb_arr = np.asarray(fb_row, dtype=np.float64)
+        results.append(
+            BatchSweepItemResult(
+                index=i,
+                label=str(lbl),
+                blended_probability=round(float(pb), 6),
+                lgb_surrogate_prob=round(float(pl), 6),
+                spline_gam_prob=round(float(pg), 6),
+                fold_min_prob=round(float(np.min(fb_arr)), 6),
+                fold_max_prob=round(float(np.max(fb_arr)), 6),
+                fold_std=round(float(np.std(fb_arr)), 6),
+                risk_tier=SurrogateEngine._tier_of(float(pb)),
+            )
+        )
+
+    probs_f = np.asarray(p_blend, dtype=np.float64)
+    return BatchSweepResponse(
+        is_surrogate_simulation=True,
+        simulation_notice=str(engine.meta["simulation_disclaimer"]),
+        total_items=len(results),
+        mean_probability=round(float(np.mean(probs_f)), 6),
+        min_probability=round(float(np.min(probs_f)), 6),
+        max_probability=round(float(np.max(probs_f)), 6),
+        above_top_1_pct_count=int(np.sum(probs_f >= 0.37622)),
+        above_f1_optimal_count=int(np.sum(probs_f >= 0.26817)),
+        above_safe_buffer_count=int(np.sum(probs_f >= 0.1656)),
+        latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+        results=results,
+    )
 
 
 @app.post("/api/counterfactual", response_model=CounterfactualRecourseResponse)
 def counterfactual_recourse(req: CounterfactualRecourseRequest) -> CounterfactualRecourseResponse:
     """Compute minimal policy-constrained counterfactual recourse paths re-scored via SurrogateEngine."""
+    _METRICS.inc_surrogate_score("counterfactual")
     engine = get_surrogate_engine()
     return solve_counterfactual_recourse(engine, req, discordance_lookup=lookup_surrogate_discordance)
 

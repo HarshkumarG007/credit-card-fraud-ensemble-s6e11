@@ -21,6 +21,9 @@ export interface HealthResponse {
   duckdb_ready?: boolean;
   duckdb_unified?: boolean;
   surrogate_ready: boolean;
+  rate_limiter_scope?: string;
+  prometheus_enabled?: boolean;
+  worker_pid?: number;
 }
 
 export interface ThresholdSummaryPoint {
@@ -894,4 +897,30 @@ export interface ExperimentCompareResponse {
   scopes_present: string[];
   scope_mismatch_warning: string | null;
   experiments: ExperimentAutopsyRecord[];
+}
+
+export interface BatchSweepItemResult {
+  index: number;
+  label: string;
+  blended_probability: number;
+  lgb_surrogate_prob: number;
+  spline_gam_prob: number;
+  fold_min_prob: number;
+  fold_max_prob: number;
+  fold_std: number;
+  risk_tier: string;
+}
+
+export interface BatchSweepResponse {
+  is_surrogate_simulation: boolean;
+  simulation_notice: string;
+  total_items: number;
+  mean_probability: number;
+  min_probability: number;
+  max_probability: number;
+  above_top_1_pct_count: number;
+  above_f1_optimal_count: number;
+  above_safe_buffer_count: number;
+  latency_ms: number;
+  results: BatchSweepItemResult[];
 }

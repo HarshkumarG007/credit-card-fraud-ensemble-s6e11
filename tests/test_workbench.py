@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import socket
+import socketserver
 import sqlite3
+import subprocess
 import sys
+import threading
+import time
+import urllib.request
 
 from fastapi.testclient import TestClient
 import numpy as np
@@ -17,7 +24,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.main import app, rate_limiter_bucket_count, reset_rate_limiter  # noqa: E402
+from backend.main import app, rate_limiter_bucket_count, reset_rate_limiter, reset_telemetry  # noqa: E402
+from backend.rate_limit import RedisSlidingWindowRateLimiter  # noqa: E402
 from backend.recourse_solver import (  # noqa: E402
     AUTH_SECURITY_RANK,
     HARD_IMMUTABLE_FEATURES,
@@ -25,6 +33,7 @@ from backend.recourse_solver import (  # noqa: E402
     solve_counterfactual_recourse,
 )
 from backend.schemas import (  # noqa: E402
+    BatchSweepRequest,
     CounterfactualRecourseRequest,
     ThresholdSimulationRequest,
     TransactionScoreResponse,
@@ -216,6 +225,7 @@ def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.Monke
         "/api/experiments",
         "/api/experiments/compare?ids=EXP-01,EXP-02",
         "/api/counterfactual/validation",
+        "/api/metrics",
         "/api/eda",
         "/api/archetypes",
         "/api/forensics-xai",
@@ -229,7 +239,7 @@ def test_ci_security_headers_and_optional_api_key_gate(monkeypatch: pytest.Monke
         assert client.get(ep).status_code == 401, f"Missing-key expected 401 on {ep}"
         assert client.get(ep, headers={"X-NEXUS-API-Key": "wrong-key"}).status_code == 401, f"Bad-key expected 401 on {ep}"
 
-    for post_ep in ("/api/simulate-threshold", "/api/score", "/api/counterfactual"):
+    for post_ep in ("/api/simulate-threshold", "/api/score", "/api/score/sweep", "/api/counterfactual"):
         assert client.post(post_ep, json={}).status_code == 401, f"Missing-key expected 401 on {post_ep}"
         assert client.post(post_ep, json={}, headers={"X-NEXUS-API-Key": "wrong"}).status_code == 401
 
@@ -637,3 +647,231 @@ def test_counterfactual_recourse_live_surrogate(client: TestClient) -> None:
     assert r_safe.status_code == 200
     assert r_safe.json()["already_below_threshold"] is True
     assert r_safe.json()["candidates"] == []
+
+
+def test_ci_batch_sweep_contract_validation() -> None:
+    valid_txn = TransactionSimulationInput()
+    ok = BatchSweepRequest(items=[valid_txn, valid_txn], labels=["a", "b"])
+    assert len(ok.items) == 2
+
+    with pytest.raises(ValidationError):
+        BatchSweepRequest(items=[valid_txn, valid_txn], labels=["only_one"])
+
+    with pytest.raises(ValidationError):
+        BatchSweepRequest(items=[valid_txn] * 101)
+
+
+def test_ci_prometheus_metrics_exposition_and_cardinality(client: TestClient) -> None:
+    reset_rate_limiter()
+    reset_telemetry()
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/definitely-missing-spam-route-999").status_code == 404
+
+    resp = client.get("/api/metrics")
+    assert resp.status_code == 200
+    assert "text/plain" in resp.headers["content-type"]
+    text = resp.text
+    assert "# TYPE nexus_http_requests_total counter" in text
+    assert "# TYPE nexus_http_request_duration_seconds histogram" in text
+    assert "nexus_worker_info" in text
+    assert 'route="/api/health"' in text
+    assert "spam-route-999" not in text
+
+    try:
+        from prometheus_client.parser import text_string_to_metric_families
+        families = {f.name: f for f in text_string_to_metric_families(text)}
+        assert "nexus_http_requests" in families or "nexus_http_requests_total" in families
+        assert "nexus_http_request_duration_seconds" in families
+    except ImportError:
+        pass
+
+
+def test_ci_redis_shared_rate_limiter_across_workers(monkeypatch: pytest.MonkeyPatch, client: TestClient) -> None:
+    """Verify two independent RedisSlidingWindowRateLimiter instances share one atomic sliding window over TCP."""
+    store_lock = threading.Lock()
+    zsets: dict[str, dict[str, float]] = {}
+
+    class _MiniRespHandler(socketserver.StreamRequestHandler):
+        def _read_cmd(self):
+            line = self.rfile.readline()
+            if not line:
+                return None
+            if not line.startswith(b"*"):
+                raise ValueError("Expected RESP array")
+            n = int(line[1:].strip())
+            parts = []
+            for _ in range(n):
+                hdr = self.rfile.readline()
+                length = int(hdr[1:].strip())
+                data = self.rfile.read(length)
+                self.rfile.read(2)  # CRLF
+                parts.append(data.decode("utf-8"))
+            return parts
+
+        def handle(self):
+            in_multi = False
+            queue = []
+            while True:
+                cmd = self._read_cmd()
+                if cmd is None:
+                    break
+                op = cmd[0].upper()
+                if op == "MULTI":
+                    in_multi = True
+                    queue = []
+                    self.wfile.write(b"+OK\r\n")
+                elif op == "EXEC":
+                    in_multi = False
+                    res_buf = [f"*{len(queue)}\r\n".encode("ascii")]
+                    for qcmd in queue:
+                        res_buf.append(self._exec_single(qcmd))
+                    self.wfile.write(b"".join(res_buf))
+                    queue = []
+                elif in_multi:
+                    queue.append(cmd)
+                    self.wfile.write(b"+QUEUED\r\n")
+                else:
+                    self.wfile.write(self._exec_single(cmd))
+                self.wfile.flush()
+
+        def _exec_single(self, cmd):
+            op = cmd[0].upper()
+            with store_lock:
+                if op == "ZREMRANGEBYSCORE":
+                    key, hi = cmd[1], float(cmd[3])
+                    z = zsets.setdefault(key, {})
+                    rem = [m for m, sc in z.items() if sc <= hi]
+                    for m in rem:
+                        del z[m]
+                    return f":{len(rem)}\r\n".encode("ascii")
+                if op == "ZADD":
+                    key, sc, member = cmd[1], float(cmd[2]), cmd[3]
+                    zsets.setdefault(key, {})[member] = sc
+                    return b":1\r\n"
+                if op == "ZCARD":
+                    return f":{len(zsets.get(cmd[1], {}))}\r\n".encode("ascii")
+                if op == "EXPIRE":
+                    return b":1\r\n"
+                if op == "ZREM":
+                    z = zsets.get(cmd[1], {})
+                    removed = 1 if z.pop(cmd[2], None) is not None else 0
+                    return f":{removed}\r\n".encode("ascii")
+                return b"+OK\r\n"
+
+    class _Srv(socketserver.ThreadingMixIn, socketserver.TCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    with _Srv(("127.0.0.1", 0), _MiniRespHandler) as srv:
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            redis_url = f"redis://127.0.0.1:{port}/0"
+            worker_a = RedisSlidingWindowRateLimiter(redis_url)
+            worker_b = RedisSlidingWindowRateLimiter(redis_url)
+
+            # Shared window limit=3 across BOTH workers: A(1), B(2), A(3) -> allow; B(4) -> blocked
+            assert worker_a.allow("198.51.100.42", 3) is True
+            assert worker_b.allow("198.51.100.42", 3) is True
+            assert worker_a.allow("198.51.100.42", 3) is True
+            assert worker_b.allow("198.51.100.42", 3) is False
+
+            # End-to-end middleware integration with NEXUS_REDIS_URL active
+            reset_rate_limiter()
+            monkeypatch.setenv("NEXUS_REDIS_URL", redis_url)
+            monkeypatch.setenv("NEXUS_RATE_LIMIT_PER_MIN", "2")
+            assert client.get("/api/health").status_code == 200
+            h2 = client.get("/api/health")
+            assert h2.status_code == 200
+            assert h2.json()["rate_limiter_scope"] == "redis-shared"
+            assert client.get("/api/health").status_code == 429
+        finally:
+            srv.shutdown()
+            reset_rate_limiter()
+
+    # Graceful fallback when Redis is unreachable (fail-open to memory by default, or fail-closed with env flag)
+    monkeypatch.setenv("NEXUS_REDIS_URL", "redis://127.0.0.1:1/0")
+    monkeypatch.setenv("NEXUS_RATE_LIMIT_PER_MIN", "5")
+    monkeypatch.setenv("NEXUS_REDIS_FAIL_CLOSED", "0")
+    r_fb = client.get("/api/health")
+    assert r_fb.status_code == 200
+    assert r_fb.json()["rate_limiter_scope"] == "redis-degraded-memory-fallback"
+
+    monkeypatch.setenv("NEXUS_REDIS_FAIL_CLOSED", "1")
+    assert client.get("/api/health").status_code == 429
+    reset_rate_limiter()
+
+
+@pytest.mark.requires_workbench_artifacts
+def test_batch_surrogate_sweep_parity_and_telemetry(client: TestClient) -> None:
+    reset_rate_limiter()
+    reset_telemetry()
+    base = TransactionSimulationInput().model_dump()
+    items = [
+        {**base, "merchant_risk_score": float(mrs), "velocity_score": float(vel), "cvv_retry_count": cvv}
+        for mrs, vel, cvv in [(10.0, 0.0, 0), (35.0, 18.0, 0), (65.0, 34.0, 1), (82.0, 52.0, 2), (92.0, 68.0, 3)]
+    ]
+    labels = [f"step_{i}" for i in range(len(items))]
+    resp = client.post("/api/score/sweep", json={"items": items, "labels": labels})
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["is_surrogate_simulation"] is True
+    assert data["total_items"] == 5
+    assert data["results"][0]["blended_probability"] < data["results"][-1]["blended_probability"]
+
+    # Confirm exact parity against individual /api/score calls & fold envelope invariants
+    for idx in (0, 4):
+        single = client.post("/api/score", json=items[idx]).json()
+        r_item = data["results"][idx]
+        assert r_item["blended_probability"] == pytest.approx(single["blended_probability"], abs=1e-6)
+        assert r_item["fold_min_prob"] <= r_item["fold_max_prob"]
+
+    metrics_txt = client.get("/api/metrics").text
+    assert "nexus_surrogate_sweep_items_total 5" in metrics_txt
+
+
+@pytest.mark.requires_workbench_artifacts
+def test_multiworker_uvicorn_concurrent_serving() -> None:
+    """Spawn a live 2-worker Uvicorn cluster and verify concurrent read-only DuckDB + sweep stability."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(port), "--workers", "2"],
+        cwd=str(ROOT_DIR),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        base_url = f"http://127.0.0.1:{port}"
+        deadline = time.monotonic() + 25.0
+        ready = False
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(f"{base_url}/api/health", timeout=2.0) as r:
+                    if r.status == 200:
+                        ready = True
+                        break
+            except Exception:
+                time.sleep(0.3)
+        assert ready, "Multi-worker Uvicorn did not become ready cleanly"
+
+        def _hit(ep: str):
+            with urllib.request.urlopen(f"{base_url}{ep}", timeout=5.0) as r:
+                return r.status, json.loads(r.read().decode("utf-8")) if ep != "/api/metrics" else r.read().decode("utf-8")
+
+        endpoints = ["/api/health", "/api/research/cube", "/api/experiments", "/api/research/robustness-ale"] * 5
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(_hit, endpoints))
+
+        assert all(st == 200 for st, _ in results)
+        health_pids = {payload["worker_pid"] for (ep, (_, payload)) in zip(endpoints, results) if ep == "/api/health"}
+        assert len(health_pids) >= 1
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()

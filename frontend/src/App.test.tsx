@@ -22,6 +22,9 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       raw_data_exposed: false,
       duckdb_ready: true,
       duckdb_unified: true,
+      rate_limiter_scope: "single-process-in-memory-bounded",
+      prometheus_enabled: true,
+      worker_pid: 1001,
       surrogate_ready: true,
     });
     vi.spyOn(api, "overview").mockResolvedValue({
@@ -258,6 +261,31 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       top_contributors: [{ feature: "cvv_retry_count", value: "2", shap_logit: 3.96 }],
       surrogate_oof_auc: 0.948053,
       slot1_benchmark_oof_auc: 0.949422,
+    });
+    vi.spyOn(api, "scoreSweep").mockResolvedValue({
+      is_surrogate_simulation: true,
+      simulation_notice: "Sweep simulation",
+      total_items: 11,
+      mean_probability: 0.42,
+      min_probability: 0.05,
+      max_probability: 0.95,
+      above_top_1_pct_count: 5,
+      above_f1_optimal_count: 7,
+      above_safe_buffer_count: 8,
+      latency_ms: 8.5,
+      results: [
+        {
+          index: 0,
+          label: "merchant_risk_score=5",
+          blended_probability: 0.05,
+          lgb_surrogate_prob: 0.04,
+          spline_gam_prob: 0.08,
+          fold_min_prob: 0.03,
+          fold_max_prob: 0.07,
+          fold_std: 0.01,
+          risk_tier: "Low Risk",
+        },
+      ],
     });
     vi.spyOn(api, "experiments").mockResolvedValue({
       engine: "DuckDB Read-Only OLAP over Parquet (experiments_autopsy)",
@@ -613,6 +641,12 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       expect(screen.getByText(/Path #1 \(2 edits\)/i)).toBeTruthy();
       expect(screen.getByText(/Non-Causal Caveat:/i)).toBeTruthy();
       expect(screen.getAllByText(/5\/5 folds < thr/i).length).toBeGreaterThan(0);
+    });
+
+    // Execute vectorized batch sensitivity sweep
+    fireEvent.click(screen.getByRole("button", { name: /Run Sensitivity Sweep/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/11 scenarios in 8\.5 ms/i)).toBeTruthy();
     });
   });
 });
