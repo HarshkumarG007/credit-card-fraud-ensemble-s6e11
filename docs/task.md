@@ -43,7 +43,8 @@
 - [x] **N1 (`2026-11-30`, Mock-Only Contract + Prototype Foundation):** Froze Draft 2020-12 schemas (`manifest` + `discovery` + `20` tables in `nexus/contracts/tables/`), OpenAPI 3.1 contract (`22` paths), strict mock bundle + fail-closed `export_gate.py` (`0` violations), protected-path + AST guard + contract/security pytest (`21/21`), clean-room CI `.github/workflows/nexus.yml`, and `nexus/web/` design system + 2D mock prototype.
 - [ ] **N2 (`2026-12-01+`, Post-Freeze Research Engine):** Read-only `common/` stats/IO helpers, `hypotheses.yaml`, Waves 1–3 (`T01..T12`), staging Slot 1 blend OOF derivation, clean bundle export (`n >= 50`).
 - [x] **N3 (`2026-11-30`, Pre-Freeze Mock-Backed Clean-Room API):** Implemented `nexus/api/` (`BundleStore` fail-closed integrity + in-memory DuckDB SQL views, all `22` OpenAPI `3.1` endpoints, `POST /simulate` `SIMULATION`, `POST /report/export`, bounded LRU throttling + headers + `503` tamper/missing handlers, `startup = 225 ms`, `p95 = 2.87 ms`, `33/33` pytest passing on `nexus/mock/bundle/`; post-freeze switch to `nexus/artifacts/bundle` via `NEXUS_BUNDLE_DIR`).
-- [ ] **N4–N6 (`Post-Freeze`, Full Real-Bundle Frontend Integration, 3D R3F9 Polish, QA & Release):** Switch API/Web from mock bundle to `nexus/artifacts/bundle` after `G-N2`, Plotly + R3F9 scenes, axe/Lighthouse/Playwright verification, `G-N6` release checklist.
+- [x] **N4a Pre-Freeze Mock UI (`2026-11-30`):** Extended `nexus/web/` with `PruningCurveSvg`, `CorrelationHeatmapSvg`, `FeatureNetwork2DSvg`, `TerrainDensityHeatmapSvg`, model/subgroup calibration selectors, client-side histogram cost-ratio threshold simulator, side-by-side discovery comparison, Markdown download, and `?mode=api` client wired to N3 `/api/v1/simulate` + `/api/v1/report/export` (`0` competition reads).
+- [ ] **N4b–N6 (`Post-Freeze`, Full Real-Bundle Connection, 3D R3F9 Polish, QA & Release):** Switch API/Web from mock bundle to `nexus/artifacts/bundle` after `G-N2`, add lazy R3F9 3D scenes behind 2D fallbacks, axe/Lighthouse/Playwright verification, `G-N6` release checklist.
 
 ---
 
@@ -75,7 +76,7 @@
 
 ### M6 — Final Submissions & Post-Deadline Retrospective
 - [x] **M6-1..M6-3 & M6-5:** Candidate pool frozen, Final A (`submission.csv`, `0.949422`) & Final B (`submission_rank_blend.csv`, `0.949371`, `r = 0.999283`) validated, Slot 1 deterministic reconstruction verified (`22.68s`), and all 12 docs finalized.
-- [x] **M6-4 (Participant Check):** Submissions uploaded to Kaggle (`0.94960` Best `#1,700`, `0.94958` Latest); participant confirms final two slot checkboxes on Kaggle Submissions page before `2026-11-30 23:59 UTC`.
+- [ ] **M6-4 (Participant Check):** All candidate uploads verified on Kaggle (`V4=0.94960`, `V5=0.94958`, `V7=0.94939`, `V6=0.94904`; current rank `#1,825`); participant marks `2/2` checkboxes (`V5` + `V7`) on Kaggle Submissions UI before `2026-11-30 23:59 UTC`.
 - [ ] **M6-6 Retrospective (after `2026-11-30 23:59 UTC`):** Record final Private LB score/rank and CV–Private gap in `memory.md` after competition reveal.
 
 ---
