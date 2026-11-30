@@ -19,6 +19,7 @@ COPY nexus/contracts /app/nexus/contracts
 COPY nexus/research/export_gate.py /app/nexus/research/export_gate.py
 COPY nexus/api /app/nexus/api
 COPY nexus/artifacts/bundle /app/nexus/artifacts/bundle
+COPY nexus/registry /app/nexus/registry
 
 RUN chown -R nexususer:nexusgrp /app/nexus
 

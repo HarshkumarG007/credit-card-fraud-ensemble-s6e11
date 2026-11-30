@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -21,6 +22,9 @@ from .routers import actions, research
 from .schemas import HealthResponse
 from .security import BoundedSlidingWindowRateLimiter, NexusSecurityMiddleware
 from .settings import Settings, get_settings
+from .v2 import router as v2_router
+from .v2.audit import PredictionAuditBuffer
+from .v2.provenance import build_registry_context
 
 logger = logging.getLogger("nexus.api.main")
 
@@ -32,6 +36,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.bundle_store = None
         app.state.bundle_error = None
+        app.state.registry_ctx = build_registry_context(cfg)
+        app.state.audit_buffer = PredictionAuditBuffer(maxlen=250)
         try:
             app.state.bundle_store = BundleStore(
                 cfg.bundle_dir,
@@ -66,8 +72,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit_per_min=cfg.rate_limit_per_min,
         max_clients=cfg.rate_limit_max_clients,
     )
-    # Register NexusSecurityMiddleware FIRST so CORSMiddleware added second wraps OUTERMOST
-    # and injects CORS headers onto 400/413/429/304/500 responses too (WB-04/GB-03).
+    # Register GZipMiddleware first (innermost), then NexusSecurityMiddleware (middle),
+    # then CORSMiddleware (outermost) so gzipped bodies retain security/provenance & CORS headers.
+    app.add_middleware(GZipMiddleware, minimum_size=512)
     app.add_middleware(
         NexusSecurityMiddleware,
         max_request_bytes=cfg.max_request_bytes,
@@ -124,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(research.router, prefix="/api/v1")
     app.include_router(actions.router, prefix="/api/v1")
+    app.include_router(v2_router.router, prefix="/api/v2")
     return app
 
 

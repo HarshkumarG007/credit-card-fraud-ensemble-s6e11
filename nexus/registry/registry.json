@@ -1,0 +1,623 @@
+{
+  "registry_version": "2.2.0",
+  "dataset_version": "s6e11-v1",
+  "dataset_input_hashes": {
+    "train_csv": "87eaa10b8d17a7e4f657b8da1c66242431338bdd8b6ad45861521ac0c0e9fbd5",
+    "test_csv": "10f516959020357b565abaaa4fd25baae97fc2f536d0805695bb7cc15c1660f0",
+    "external_csv": "4e32b1ad4880cae452d1f2e5aa53224d38eb913c185455c00a3759df5eb3da61"
+  },
+  "clean_room_bundle_version": "1.0.0",
+  "clean_room_bundle_generated_at": "2026-11-30T15:08:36.027176+00:00",
+  "clean_room_bundle_manifest_sha256": "1d97f6c19fdbb211f19b6404058bf7245601f7ed3d828ebb1e2670205f696132",
+  "git_commit": "ff001a5",
+  "full_ensemble_status": {
+    "mode": "FULL_ENSEMBLE",
+    "available": false,
+    "data_status": "UNAVAILABLE",
+    "reason": "No serialized Level-1 model checkpoints (.cbm/.ubj/.pt) exist on disk for the 45-model stack; only aligned OOF predictions and audited metrics exist."
+  },
+  "surrogate_modes": {
+    "ADDITIVE_BINNED_GAM": {
+      "available_in_clean_room": true,
+      "oof_roc_auc": 0.942682,
+      "data_status": "SIMULATED"
+    },
+    "SURROGATE_LGBM_GAM": {
+      "available_in_workbench": true,
+      "oof_roc_auc": 0.948053,
+      "data_status": "SIMULATED"
+    }
+  },
+  "clean_room_artifacts": [
+    {
+      "path": "nexus/artifacts/bundle/manifest.json",
+      "group": "clean_room_bundle",
+      "sha256": "1d97f6c19fdbb211f19b6404058bf7245601f7ed3d828ebb1e2670205f696132",
+      "bytes": 5758,
+      "modified_at": "2026-11-30T17:28:58.224855+00:00",
+      "rows": 20,
+      "status": "VERIFIED",
+      "description": "Clean-room research bundle integrity manifest"
+    },
+    {
+      "path": "nexus/artifacts/bundle/uncertainty.json",
+      "group": "clean_room_bundle",
+      "sha256": "cc0f8efdb8abc98f2d378df33facabea794249223c12a23ec7a891e79bef9e00",
+      "bytes": 714,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 4,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/models.json",
+      "group": "clean_room_bundle",
+      "sha256": "2971a3f63b083dbe7b1b072adc82cd0310611f6c2cd35086caa3ee68631e5253",
+      "bytes": 7166,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 45,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/model_graph.json",
+      "group": "clean_room_bundle",
+      "sha256": "c040ef853a800b946a1edee95576e359f2aaa616926c73569e2eb45b4d1d1c17",
+      "bytes": 30225,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 0,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (meta)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/corr_matrix.json",
+      "group": "clean_room_bundle",
+      "sha256": "7beb3555de8ea45b99c3c8892c74f55123c0c68768be93b93103bf0d939454ff",
+      "bytes": 29031,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 0,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (meta)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/ensemble.json",
+      "group": "clean_room_bundle",
+      "sha256": "5da2da9db132dd9ca0fe7c9d545e52f79d907020c66b4a601df1c264c69a9600",
+      "bytes": 3199,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 0,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (meta)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/features.json",
+      "group": "clean_room_bundle",
+      "sha256": "8371aaf4fb2dde0ed86d4bc45278b878feb877148c5546616be1e69f98818483",
+      "bytes": 3458,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 24,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/codebooks.json",
+      "group": "clean_room_bundle",
+      "sha256": "7f5d76cbbc901b7478c33c90a98c9d043f4c56ac46378ce3080c98a2151b0726",
+      "bytes": 2044,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 13,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/shift.json",
+      "group": "clean_room_bundle",
+      "sha256": "898da6d3a458e2d5aa34a7e812e1257d8dde45f1bfc4f05e171b9995ac9ea064",
+      "bytes": 320,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 2,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/interactions.json",
+      "group": "clean_room_bundle",
+      "sha256": "4a0b0fbfe7322ba4479e095e6ad5039b4944389088fd3caf6007dfba99337f1c",
+      "bytes": 12108,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 66,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/archetypes.json",
+      "group": "clean_room_bundle",
+      "sha256": "199169754a0b79c9385f4926c655cd03db37f938c4258a66519a03cfce8a6f50",
+      "bytes": 560,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 5,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/terrain.json",
+      "group": "clean_room_bundle",
+      "sha256": "bbb0e435abbf8b51fe30072f6ab0e7fe6c94860c771af7dcf772bd053dd6fbcd",
+      "bytes": 11097,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 100,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/hard_segments.json",
+      "group": "clean_room_bundle",
+      "sha256": "adf84c9a53a67af8d8a0dddb1963cc24ac421aa4d564126548344a7a2385fefb",
+      "bytes": 2276,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 16,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/calibration.json",
+      "group": "clean_room_bundle",
+      "sha256": "29f2293a93724a356cc3cb8e2ecb6a040284b1abb0ebce9bf7148c1bac3ede8a",
+      "bytes": 32392,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 175,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/score_hist.json",
+      "group": "clean_room_bundle",
+      "sha256": "523e56e0ea3bc9a462255ead7d5ce68c8df9cac0e3aa09a9a5dd8db476fb0bc4",
+      "bytes": 20830,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 200,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (meta)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/operating.json",
+      "group": "clean_room_bundle",
+      "sha256": "d37443b9b7f3ff8d85ff7db10f93d99793b86635c40185093ead5dc4a6317b11",
+      "bytes": 882,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 5,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/validity.json",
+      "group": "clean_room_bundle",
+      "sha256": "2a04feb127b4d69cf35f4adf903ac4afad49a565c91fc68fc24f1d1d1e7be6a7",
+      "bytes": 765,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 4,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/rejected.json",
+      "group": "clean_room_bundle",
+      "sha256": "a5fdb4dc99204ee6152e30100c44a90d39c8ff2e35a2d87971fefeddbc3f4a1d",
+      "bytes": 872,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 4,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/simulator.json",
+      "group": "clean_room_bundle",
+      "sha256": "6b5f314e7da5208e2bdcbd16f86e05f2fba1f8d6b273bf6d36095f1c2222ec4a",
+      "bytes": 25454,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 158,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/shap_summary.json",
+      "group": "clean_room_bundle",
+      "sha256": "529d950048f37d31fa8d4ca9d578c582a5bd3df413acb63e27181c574a8e8902",
+      "bytes": 2807,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 24,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (cell)"
+    },
+    {
+      "path": "nexus/artifacts/bundle/discoveries.json",
+      "group": "clean_room_bundle",
+      "sha256": "c08c240a7e4a68733ff52cd0c8859a09be854bbee6b3b94fb32a911ade3507a8",
+      "bytes": 19748,
+      "modified_at": "2026-11-30T17:20:57.514701+00:00",
+      "rows": 12,
+      "status": "VERIFIED",
+      "description": "Verified clean-room bundle table (meta)"
+    }
+  ],
+  "model_cards": [
+    {
+      "model_id": "Slot1_F1_Pruned_RankLogit",
+      "display_name": "Slot 1 \u2014 Strict Nested Pruned Rank-Logit Ensemble (C=0.10)",
+      "model_version": "s6e11-slot1-v1.0",
+      "family": "Multi-Family Meta-Ensemble (LGBM + XGB + CatBoost + Spline-GAM + Neural + TabM)",
+      "training_methodology": "Stratified 5-fold outer CV (seed=42) with Spearman r>0.999 clone pruning inside each outer training fold and logistic-regression meta-stacking over within-partition rank features.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/final_imbalanced_diagnostics.json + reports/nested_stack_manifest.json",
+      "oof_roc_auc": 0.949422,
+      "oof_pr_auc": 0.526712,
+      "oof_logloss": 0.044623,
+      "brier_score": 0.010799,
+      "calibration": {
+        "ece_quantile15": 0.000386,
+        "cal_slope": 0.999137,
+        "cal_intercept": -0.001936,
+        "strict_nested_oof_auc": 0.949421
+      },
+      "fold_roc_aucs": null,
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": "FULL_ENSEMBLE",
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "Level-1 model checkpoints (.cbm/.ubj/.pt) are not serialized on disk; only aligned OOF predictions and diagnostic reports exist.",
+        "Cannot execute live inference under FULL_ENSEMBLE mode; live API calls stay explicitly UNAVAILABLE until Phase 4 serialization.",
+        "Trained on Kaggle Synthetic Playground S6E11 benchmark, not live banking production feeds."
+      ]
+    },
+    {
+      "model_id": "lgb_vd_3seed",
+      "display_name": "Best Single Model \u2014 LightGBM View D (3-Seed Average)",
+      "model_version": "s6e11-lgb-vd-3seed-v1.0",
+      "family": "LightGBM",
+      "training_methodology": "Stratified 5-fold CV (seed=42) over fold-isolated View D features averaged across 3 random seeds.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/final_imbalanced_diagnostics.json",
+      "oof_roc_auc": 0.948878,
+      "oof_pr_auc": 0.524819,
+      "oof_logloss": 0.044712,
+      "brier_score": 0.01081,
+      "calibration": {
+        "ece_quantile15": 0.000143,
+        "cal_slope": 1.001037,
+        "cal_intercept": 0.007122
+      },
+      "fold_roc_aucs": null,
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": null,
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "No saved LightGBM View D model weights exist in the deployment bundle."
+      ]
+    },
+    {
+      "model_id": "SURROGATE_LGBM_GAM",
+      "display_name": "Interactive Surrogate \u2014 0.80 LightGBM + 0.20 Spline-GAM (24 Raw Features)",
+      "model_version": "nexus-surrogate-v1.0",
+      "family": "Hybrid GBDT + Penalized B-Spline GAM",
+      "training_methodology": "5-fold blend of raw-feature LightGBM boosters (lgb_fold_0..4.txt) and numpy B-Spline GAM coefficients (gam_coef_fold_0..4.npy) fit strictly on 24 raw features without target encodings.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "artifacts/surrogate/surrogate_meta.json + reports/counterfactual_validation.json",
+      "oof_roc_auc": 0.948053,
+      "oof_pr_auc": 0.517559,
+      "oof_logloss": 0.04513,
+      "brier_score": 0.010911,
+      "calibration": {
+        "ece_quantile15": 0.000393,
+        "spearman_vs_slot1": 0.982247,
+        "mae_vs_slot1": 0.002988
+      },
+      "fold_roc_aucs": null,
+      "checkpoint_availability": "WORKBENCH_ARTIFACT_BUNDLE",
+      "live_inference_mode": "SURROGATE_LGBM_GAM",
+      "approval_status": "APPROVED_SIMULATION_ONLY",
+      "reproducibility_status": "LIVE_WEIGHTS_SERIALIZED_PICKLE_FREE",
+      "data_status": "SIMULATED",
+      "limitations": [
+        "Approximates Slot 1 on 24 raw features only (MAE=0.002988 vs Slot 1 across 699,960 OOF rows; Spearman rho=0.982247).",
+        "For hypothetical interactive simulation & TreeSHAP explainability only; NOT a substitute for the 45-model ensemble.",
+        "Requires the pickle-free artifacts/surrogate/ runtime bundle (~15.75 MiB); unavailable in minimal clean-room-only containers."
+      ]
+    },
+    {
+      "model_id": "ADDITIVE_BINNED_GAM",
+      "display_name": "Clean-Room Surrogate \u2014 5-Fold 24-Feature Binned Additive Logit Table",
+      "model_version": "nexus-cleanroom-gam-v1.0",
+      "family": "Generalized Additive Model (10-Bin)",
+      "training_methodology": "5-fold binned additive log-odds model across 24 raw features persisted as verifiable SHA-256 JSON bin tables (n >= 50 per bin).",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "nexus/artifacts/bundle/simulator.json",
+      "oof_roc_auc": 0.942682,
+      "oof_pr_auc": null,
+      "oof_logloss": null,
+      "brier_score": null,
+      "calibration": null,
+      "fold_roc_aucs": null,
+      "checkpoint_availability": "AVAILABLE_IN_CLEAN_ROOM_BUNDLE",
+      "live_inference_mode": "ADDITIVE_BINNED_GAM",
+      "approval_status": "APPROVED_SIMULATION_ONLY",
+      "reproducibility_status": "SELF_CONTAINED_JSON_TABLE_VERIFIED",
+      "data_status": "SIMULATED",
+      "limitations": [
+        "Univariate additive bin table ignores cross-feature interactions; OOF AUC is 0.942682 vs 0.949422 Slot 1.",
+        "Outputs reflect synthetic scenario exploration, not production fraud decisions."
+      ]
+    },
+    {
+      "model_id": "lgb_vd",
+      "display_name": "LightGBM View D (Single 5-Fold Baseline Reference)",
+      "model_version": "s6e11-lgb-vd-v1.0",
+      "family": "LightGBM",
+      "training_methodology": "Stratified 5-fold CV (seed=42) over View D feature matrix.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/lgb_vd_metrics.json",
+      "oof_roc_auc": 0.94879,
+      "oof_pr_auc": null,
+      "oof_logloss": 0.044719,
+      "brier_score": null,
+      "calibration": null,
+      "fold_roc_aucs": [
+        0.947597,
+        0.949942,
+        0.953624,
+        0.948798,
+        0.944398
+      ],
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": null,
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "Fold checkpoints not serialized; historical OOF verification only."
+      ]
+    },
+    {
+      "model_id": "xgb_lg4_vd",
+      "display_name": "XGBoost View D (Deep GPU Lossguide Depth-4)",
+      "model_version": "s6e11-xgb-vd-v1.0",
+      "family": "XGBoost",
+      "training_methodology": "Stratified 5-fold CV with lossguide depth/leaves regularization over View D.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/xgb_lg4_vd_metrics.json",
+      "oof_roc_auc": 0.948701,
+      "oof_pr_auc": null,
+      "oof_logloss": 0.044794,
+      "brier_score": null,
+      "calibration": null,
+      "fold_roc_aucs": [
+        0.947562,
+        0.949775,
+        0.953521,
+        0.94857,
+        0.944485
+      ],
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": null,
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "Fold checkpoints not serialized; historical OOF verification only."
+      ]
+    },
+    {
+      "model_id": "cat_vd",
+      "display_name": "CatBoost View D",
+      "model_version": "s6e11-cat-vd-v1.0",
+      "family": "CatBoost",
+      "training_methodology": "Stratified 5-fold CatBoost ordered boosting over View D features.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/cat_vd_metrics.json",
+      "oof_roc_auc": 0.947354,
+      "oof_pr_auc": null,
+      "oof_logloss": 0.045274,
+      "brier_score": null,
+      "calibration": null,
+      "fold_roc_aucs": [
+        0.946012,
+        0.948369,
+        0.952929,
+        0.947842,
+        0.942154
+      ],
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": null,
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "Fold checkpoints not serialized; historical OOF verification only."
+      ]
+    },
+    {
+      "model_id": "spline_gam_vd_v2",
+      "display_name": "Spline-GAM View D (24-Knot Penalized Product Spline)",
+      "model_version": "s6e11-spline-gam-vd-v2",
+      "family": "Spline-GAM",
+      "training_methodology": "Stratified 5-fold L2 logistic regression over 24-knot B-splines and interactions on View D.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/spline_gam_vd_v2_metrics.json",
+      "oof_roc_auc": 0.948122,
+      "oof_pr_auc": null,
+      "oof_logloss": 0.045031,
+      "brier_score": null,
+      "calibration": null,
+      "fold_roc_aucs": [
+        0.946679,
+        0.949505,
+        0.953364,
+        0.948127,
+        0.943203
+      ],
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": null,
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "Fold weights not serialized separately; raw-feature counterpart runs as 20% component in SURROGATE_LGBM_GAM."
+      ]
+    },
+    {
+      "model_id": "nn_emb_ve",
+      "display_name": "Entity-Embedding SwiGLU MLP (View E) \u2014 Calibrated",
+      "model_version": "s6e11-nn-emb-ve-v1.0",
+      "family": "Neural-Emb",
+      "training_methodology": "5-fold Entity-Embedding SwiGLU MLP on GPU with fold-wise Brent prior logit calibration.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/nn_emb_ve_metrics.json",
+      "oof_roc_auc": 0.946834,
+      "oof_pr_auc": null,
+      "oof_logloss": 0.047069,
+      "brier_score": null,
+      "calibration": {
+        "raw_oof_auc": 0.946582,
+        "raw_oof_logloss": 0.047407,
+        "cal_oof_mean": 0.0167,
+        "test_brentq_delta": -5.633535
+      },
+      "fold_roc_aucs": [
+        0.94611,
+        0.947668,
+        0.952352,
+        0.946932,
+        0.941105
+      ],
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": null,
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "Raw neural outputs exhibited prior-shift overprediction before Brent calibration.",
+        "PyTorch checkpoints are not serialized in runtime bundle."
+      ]
+    },
+    {
+      "model_id": "tabm_ple",
+      "display_name": "TabM-Mini Piecewise-Linear-Encoding Rank Ensemble",
+      "model_version": "s6e11-tabm-ple-v1.0",
+      "family": "TabM",
+      "training_methodology": "5-fold TabM-Mini with quantile PLE encodings and within-fold Brent prior alignment.",
+      "dataset_version": "s6e11-v1",
+      "metrics_source": "reports/tabm_calibration_metrics.json",
+      "oof_roc_auc": 0.946589,
+      "oof_pr_auc": null,
+      "oof_logloss": 0.047163,
+      "brier_score": null,
+      "calibration": {
+        "raw_auc": 0.944983,
+        "zp_brentq_auc": 0.94631,
+        "cal_oof_mean": 0.0167
+      },
+      "fold_roc_aucs": [
+        0.944943,
+        0.948631,
+        0.95133,
+        0.946803,
+        0.941239
+      ],
+      "checkpoint_availability": "UNAVAILABLE",
+      "live_inference_mode": null,
+      "approval_status": "APPROVED_RESEARCH_BENCHMARK_ONLY",
+      "reproducibility_status": "HISTORICAL_OOF_VERIFIED_CHECKPOINT_UNAVAILABLE",
+      "data_status": "REAL",
+      "limitations": [
+        "Strongest single model under zero-velocity regime in research audit; checkpoint weights not serialized."
+      ]
+    }
+  ],
+  "historical_data_quality": {
+    "classification": "HISTORICAL_BENCHMARK_SUMMARY",
+    "is_live_scan": false,
+    "disclosure": "Metrics below record offline audit measurements run on the frozen competition datasets at bundle build time; live runtime validation runs separately on deployed bundle/DuckDB tables and caller-submitted batches.",
+    "measured_at": "2026-11-30T15:08:36.027176+00:00",
+    "dataset_version": "s6e11-v1",
+    "datasets": {
+      "train": {
+        "rows": 699960,
+        "positives": 11689,
+        "fraud_rate": 0.0167,
+        "sha256": "87eaa10b8d17a7e4f657b8da1c66242431338bdd8b6ad45861521ac0c0e9fbd5",
+        "exact_24col_duplicates": 0
+      },
+      "test": {
+        "rows": 299984,
+        "sha256": "10f516959020357b565abaaa4fd25baae97fc2f536d0805695bb7cc15c1660f0",
+        "exact_24col_duplicates": 0,
+        "exact_24col_overlap_with_train": 0
+      },
+      "external_seed": {
+        "rows": 20000,
+        "positives": 339,
+        "fraud_rate": 0.01695,
+        "sha256": "4e32b1ad4880cae452d1f2e5aa53224d38eb913c185455c00a3759df5eb3da61",
+        "exact_24col_overlap_with_train": 0
+      }
+    },
+    "exact_schema_24_col_match": true,
+    "top8_partial_projection_overlap": {
+      "top8_dup_rate_pct": 25.9,
+      "top8_test_in_train_pct": 41.15,
+      "top8_train_in_orig_pct": 2.09
+    },
+    "shift_controls": [
+      {
+        "n": 120000,
+        "comparison": "train_vs_test",
+        "adversarial_auc": 0.500144,
+        "label": "near-random shift control"
+      },
+      {
+        "n": 40000,
+        "comparison": "train_vs_external",
+        "adversarial_auc": 0.88703,
+        "label": "external source covariate shift"
+      }
+    ],
+    "leakage_audits": [
+      {
+        "n": 120000,
+        "check": "adversarial_auc",
+        "value": 0.500144,
+        "status": "pass",
+        "note": "5-fold train vs test adversarial ROC-AUC near chance"
+      },
+      {
+        "n": 699960,
+        "check": "duplicate_24col",
+        "value": 0,
+        "status": "pass",
+        "note": "exact 24-feature row duplicates inside train.csv"
+      },
+      {
+        "n": 699960,
+        "check": "id_target_spearman",
+        "value": -0.000644,
+        "status": "pass",
+        "note": "row identifier carries negligible correlation with fraud"
+      },
+      {
+        "n": 139992,
+        "check": "leakage_permutation_max_delta",
+        "value": 0.0,
+        "status": "pass",
+        "note": "fold-0 validation prediction delta under outer-label flip"
+      }
+    ],
+    "statistical_audit_scope_counts": {
+      "5fold_oof": 24,
+      "cross_domain_transfer": 5,
+      "fold0_probe": 35
+    }
+  }
+}

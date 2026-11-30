@@ -62,8 +62,11 @@ def _md_safe(val: Any) -> str:
     )
 
 
-@router.post("/simulate", response_model=SimulationResponse, dependencies=[StrictJsonDep])
-def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationResponse:
+def compute_binned_gam_score(
+    features: dict[str, float],
+    store: Any,
+) -> tuple[float, float, float, list[SimulationContribution]]:
+    """Evaluate verified aggregate Spline-GAM bin tables on caller-supplied synthetic inputs."""
     sim_table = store.get_table("simulator")
     rows_by_feature = store.simulator_bins
 
@@ -75,7 +78,7 @@ def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationRespons
         )
     contributions: list[SimulationContribution] = []
 
-    for feat, val in req.features.items():
+    for feat, val in features.items():
         if not math.isfinite(val):
             raise HTTPException(
                 status_code=422,
@@ -126,12 +129,18 @@ def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationRespons
 
     score = 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, total_logit))))
     percentile = store.score_percentile(score)
+    return round(score, 6), percentile, float(sim_table["surrogate_oof_auc"]), contributions
+
+
+@router.post("/simulate", response_model=SimulationResponse, dependencies=[StrictJsonDep])
+def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationResponse:
+    score, percentile, surr_auc, contributions = compute_binned_gam_score(req.features, store)
 
     return SimulationResponse(
         label="SIMULATION",
         model="transparent additive surrogate (not the 45-model stack)",
-        surrogate_oof_auc=float(sim_table["surrogate_oof_auc"]),
-        score=round(score, 6),
+        surrogate_oof_auc=surr_auc,
+        score=score,
         percentile=percentile,
         contributions=contributions,
         notes=[

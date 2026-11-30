@@ -61,8 +61,8 @@ def _project_discovery(rec: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-@router.get("/overview")
-def get_overview(store: BundleDep) -> dict[str, Any]:
+def build_overview_payload(store: BundleStore) -> dict[str, Any]:
+    """Compute aggregate overview KPIs, progression, and discovery counts from verified DuckDB tables."""
     unc = store.query_dicts("SELECT name, oof_auc FROM uncertainty_tbl ORDER BY oof_auc DESC")
     ens = store.get_table("ensemble")
     disc_counts = {"Validated": 0, "Exploratory": 0, "Rejected": 0, "Inconclusive": 0}
@@ -96,6 +96,11 @@ def get_overview(store: BundleDep) -> dict[str, Any]:
         "progression": progression,
         "discovery_counts": disc_counts,
     }
+
+
+@router.get("/overview")
+def get_overview(store: BundleDep) -> dict[str, Any]:
+    return build_overview_payload(store)
 
 
 @router.get("/uncertainty")

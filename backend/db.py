@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -14,20 +16,74 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 PARQUET_DIR = ROOT_DIR / "artifacts" / "parquet"
 DUCKDB_PATH = Path(__file__).resolve().parent / "data" / "workbench.duckdb"
 
+_DB_LOCK = threading.RLock()
+_DB_CONN: Optional[duckdb.DuckDBPyConnection] = None
+_DB_SIG: Optional[tuple[str, int]] = None
+_QUERY_CACHE: "OrderedDict[tuple[str, str, int, tuple[Any, ...]], List[Dict[str, Any]]]" = OrderedDict()
+_QUERY_CACHE_MAX = 128
+
+
+def reset_db_cache() -> None:
+    """Close pooled read-only DuckDB connection and clear bounded LRU query cache cleanly."""
+    global _DB_CONN, _DB_SIG
+    with _DB_LOCK:
+        if _DB_CONN is not None:
+            try:
+                _DB_CONN.close()
+            except Exception:
+                pass
+            _DB_CONN = None
+        _DB_SIG = None
+        _QUERY_CACHE.clear()
+
+
+def duckdb_cache_stats() -> Dict[str, Any]:
+    with _DB_LOCK:
+        return {
+            "connected": _DB_CONN is not None,
+            "query_cache_entries": len(_QUERY_CACHE),
+            "query_cache_max": _QUERY_CACHE_MAX,
+        }
+
 
 def _get_duckdb() -> duckdb.DuckDBPyConnection:
-    if not DUCKDB_PATH.exists():
+    global _DB_CONN, _DB_SIG
+    db_file = Path(DUCKDB_PATH)
+    if not db_file.exists():
         raise FileNotFoundError(
-            f"Missing DuckDB OLAP store at {DUCKDB_PATH}. Run python src/research/build_nexus_v21_olap.py first."
+            f"Missing DuckDB OLAP store at {db_file}. Run python src/research/build_nexus_v21_olap.py first."
         )
-    return duckdb.connect(str(DUCKDB_PATH), read_only=True)
+    sig = (str(db_file.resolve()), int(db_file.stat().st_mtime_ns))
+    if _DB_CONN is not None and _DB_SIG == sig:
+        return _DB_CONN
+    if _DB_CONN is not None:
+        try:
+            _DB_CONN.close()
+        except Exception:
+            pass
+    _DB_CONN = duckdb.connect(str(db_file), read_only=True)
+    _DB_SIG = sig
+    _QUERY_CACHE.clear()
+    return _DB_CONN
 
 
 def _query_dicts(sql: str, params: Optional[List[Any]] = None) -> List[Dict[str, Any]]:
-    with _get_duckdb() as dcon:
-        cur = dcon.execute(sql, params or [])
+    norm_params = tuple(params or [])
+    with _DB_LOCK:
+        dcon = _get_duckdb()
+        assert _DB_SIG is not None
+        cache_key = (_DB_SIG[0], sql, _DB_SIG[1], norm_params)
+        cached = _QUERY_CACHE.get(cache_key)
+        if cached is not None:
+            _QUERY_CACHE.move_to_end(cache_key)
+            return [dict(r) for r in cached]
+        cur = dcon.execute(sql, list(norm_params))
         cols = [c[0] for c in cur.description]
-        return [dict(zip(cols, row)) for row in cur.fetchall()]
+        rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+        _QUERY_CACHE[cache_key] = [dict(r) for r in rows]
+        if len(_QUERY_CACHE) > _QUERY_CACHE_MAX:
+            _QUERY_CACHE.popitem(last=False)
+        return rows
 
 
 def _query_scalar(scope: str, key: str) -> Any:
@@ -162,40 +218,37 @@ def query_olap_cube(
         params.append(bool(is_velocity_zero))
 
     where_sql = " AND ".join(where_clauses)
-    with _get_duckdb() as dcon:
-        summary_row = dcon.execute(
-            f"""
-            SELECT
-                COALESCE(SUM(row_count), 0) AS total_rows,
-                COALESCE(SUM(fraud_count), 0) AS total_frauds,
-                ROUND(100.0 * COALESCE(SUM(fraud_count), 0) / NULLIF(SUM(row_count), 0), 4) AS empirical_fraud_pct,
-                ROUND(COALESCE(SUM(total_amount_usd), 0), 2) AS total_volume_usd,
-                ROUND(COALESCE(SUM(fraud_dollars), 0), 2) AS fraud_exposure_usd,
-                ROUND(
-                    SUM(mean_slot1_pred_pct * row_count) / NULLIF(SUM(row_count), 0),
-                    4
-                ) AS slot1_mean_pred_pct
-            FROM olap_segment_cubes
-            WHERE {where_sql}
-            """,
-            params,
-        ).fetchone()
+    summary_dict = _query_dicts(
+        f"""
+        SELECT
+            COALESCE(SUM(row_count), 0) AS total_rows,
+            COALESCE(SUM(fraud_count), 0) AS total_frauds,
+            ROUND(100.0 * COALESCE(SUM(fraud_count), 0) / NULLIF(SUM(row_count), 0), 4) AS empirical_fraud_pct,
+            ROUND(COALESCE(SUM(total_amount_usd), 0), 2) AS total_volume_usd,
+            ROUND(COALESCE(SUM(fraud_dollars), 0), 2) AS fraud_exposure_usd,
+            ROUND(
+                SUM(mean_slot1_pred_pct * row_count) / NULLIF(SUM(row_count), 0),
+                4
+            ) AS slot1_mean_pred_pct
+        FROM olap_segment_cubes
+        WHERE {where_sql}
+        """,
+        params,
+    )[0]
 
-        seg_cur = dcon.execute(
-            f"""
-            SELECT
-                merchant_category, auth_method, active_flags_bucket, is_velocity_zero,
-                row_count, fraud_count, fraud_rate_pct, wilson_ci_low_pct, wilson_ci_high_pct,
-                fraud_dollars, mean_slot1_pred_pct, pred_vs_emp_ratio
-            FROM olap_segment_cubes
-            WHERE {where_sql}
-            ORDER BY fraud_dollars DESC, row_count DESC
-            LIMIT ?
-            """,
-            [*params, int(limit)],
-        )
-        s_cols = [c[0] for c in seg_cur.description]
-        segments = [dict(zip(s_cols, r)) for r in seg_cur.fetchall()]
+    segments = _query_dicts(
+        f"""
+        SELECT
+            merchant_category, auth_method, active_flags_bucket, is_velocity_zero,
+            row_count, fraud_count, fraud_rate_pct, wilson_ci_low_pct, wilson_ci_high_pct,
+            fraud_dollars, mean_slot1_pred_pct, pred_vs_emp_ratio
+        FROM olap_segment_cubes
+        WHERE {where_sql}
+        ORDER BY fraud_dollars DESC, row_count DESC
+        LIMIT ?
+        """,
+        [*params, int(limit)],
+    )
 
     return {
         "engine": "DuckDB Read-Only OLAP over Parquet",
@@ -206,12 +259,12 @@ def query_olap_cube(
             "is_velocity_zero": is_velocity_zero,
         },
         "summary": {
-            "total_rows": int(summary_row[0] or 0),
-            "total_frauds": int(summary_row[1] or 0),
-            "empirical_fraud_pct": float(summary_row[2] or 0.0),
-            "total_volume_usd": float(summary_row[3] or 0.0),
-            "fraud_exposure_usd": float(summary_row[4] or 0.0),
-            "slot1_mean_pred_pct": float(summary_row[5] or 0.0),
+            "total_rows": int(summary_dict["total_rows"] or 0),
+            "total_frauds": int(summary_dict["total_frauds"] or 0),
+            "empirical_fraud_pct": float(summary_dict["empirical_fraud_pct"] or 0.0),
+            "total_volume_usd": float(summary_dict["total_volume_usd"] or 0.0),
+            "fraud_exposure_usd": float(summary_dict["fraud_exposure_usd"] or 0.0),
+            "slot1_mean_pred_pct": float(summary_dict["slot1_mean_pred_pct"] or 0.0),
         },
         "segments": segments,
     }
@@ -225,77 +278,68 @@ def query_experiments_autopsy(
     limit: int = 100,
 ) -> Dict[str, Any]:
     """Query unified DuckDB/Parquet Experiment Autopsy Ledger with full scope/decision separation."""
-    with _get_duckdb() as dcon:
-        total_experiments = int(dcon.execute("SELECT COUNT(*) FROM experiments_autopsy").fetchone()[0])
-        scope_counts = {
-            str(r[0]): int(r[1])
-            for r in dcon.execute(
-                "SELECT eval_scope, COUNT(*) FROM experiments_autopsy GROUP BY eval_scope ORDER BY eval_scope"
-            ).fetchall()
-        }
-        decision_counts = {
-            str(r[0]): int(r[1])
-            for r in dcon.execute(
-                "SELECT decision, COUNT(*) FROM experiments_autopsy GROUP BY decision ORDER BY decision"
-            ).fetchall()
-        }
-        track_stages = [
-            str(r[0])
-            for r in dcon.execute("SELECT DISTINCT track_stage FROM experiments_autopsy ORDER BY track_stage").fetchall()
-        ]
-        source_files = [
-            str(r[0])
-            for r in dcon.execute("SELECT DISTINCT source_file FROM experiments_autopsy ORDER BY source_file").fetchall()
-        ]
-
-        where_clauses = ["1=1"]
-        params: List[Any] = []
-        if eval_scope:
-            where_clauses.append("eval_scope = ?")
-            params.append(eval_scope)
-        if decision:
-            where_clauses.append("LOWER(decision) = ?")
-            params.append(decision.lower())
-        if track_stage:
-            where_clauses.append("track_stage = ?")
-            params.append(track_stage)
-        if search:
-            q = f"%{search.strip().lower()}%"
-            where_clauses.append(
-                "(LOWER(experiment_name) LIKE ? OR LOWER(hypothesis) LIKE ? OR LOWER(decision_cause) LIKE ? OR LOWER(source_file) LIKE ?)"
-            )
-            params.extend([q, q, q, q])
-
-        where_sql = " AND ".join(where_clauses)
-        cur = dcon.execute(
-            f"""
-            SELECT
-                experiment_id, source_file, track_stage, experiment_name, hypothesis, change_summary,
-                eval_scope, baseline_ref, baseline_auc, candidate_auc, metric_delta,
-                candidate_logloss, n_cols, runtime_sec, linked_test_id, linked_discovery_id,
-                decision, decision_cause, top_signals_json
-            FROM experiments_autopsy
-            WHERE {where_sql}
-            ORDER BY CAST(REPLACE(experiment_id, 'EXP-', '') AS INTEGER) ASC
-            LIMIT ?
-            """,
-            [*params, int(limit)],
+    total_experiments = int(_query_dicts("SELECT COUNT(*) AS cnt FROM experiments_autopsy")[0]["cnt"])
+    scope_counts = {
+        str(r["eval_scope"]): int(r["cnt"])
+        for r in _query_dicts(
+            "SELECT eval_scope, COUNT(*) AS cnt FROM experiments_autopsy GROUP BY eval_scope ORDER BY eval_scope"
         )
-        cols = [c[0] for c in cur.description]
-        exp_rows: List[Dict[str, Any]] = []
-        for raw_row in cur.fetchall():
-            item = dict(zip(cols, raw_row))
-            item["top_signals"] = json.loads(item.pop("top_signals_json"))
-            exp_rows.append(item)
+    }
+    decision_counts = {
+        str(r["decision"]): int(r["cnt"])
+        for r in _query_dicts(
+            "SELECT decision, COUNT(*) AS cnt FROM experiments_autopsy GROUP BY decision ORDER BY decision"
+        )
+    }
+    track_stages = [
+        str(r["track_stage"])
+        for r in _query_dicts("SELECT DISTINCT track_stage FROM experiments_autopsy ORDER BY track_stage")
+    ]
+    source_files = [
+        str(r["source_file"])
+        for r in _query_dicts("SELECT DISTINCT source_file FROM experiments_autopsy ORDER BY source_file")
+    ]
 
-        err_cur = dcon.execute("SELECT * FROM error_subgroups_audit ORDER BY rank ASC")
-        e_cols = [c[0] for c in err_cur.description]
-        error_subgroups = [dict(zip(e_cols, r)) for r in err_cur.fetchall()]
+    where_clauses = ["1=1"]
+    params: List[Any] = []
+    if eval_scope:
+        where_clauses.append("eval_scope = ?")
+        params.append(eval_scope)
+    if decision:
+        where_clauses.append("LOWER(decision) = ?")
+        params.append(decision.lower())
+    if track_stage:
+        where_clauses.append("track_stage = ?")
+        params.append(track_stage)
+    if search:
+        q = f"%{search.strip().lower()}%"
+        where_clauses.append(
+            "(LOWER(experiment_name) LIKE ? OR LOWER(hypothesis) LIKE ? OR LOWER(decision_cause) LIKE ? OR LOWER(source_file) LIKE ?)"
+        )
+        params.extend([q, q, q, q])
 
-        res_row = dcon.execute(
-            "SELECT value_json FROM analytical_scalars WHERE scope = 'experiments' AND key = 'residual_audit_summary' LIMIT 1"
-        ).fetchone()
-        residual_summary = json.loads(res_row[0]) if res_row else {}
+    where_sql = " AND ".join(where_clauses)
+    raw_rows = _query_dicts(
+        f"""
+        SELECT
+            experiment_id, source_file, track_stage, experiment_name, hypothesis, change_summary,
+            eval_scope, baseline_ref, baseline_auc, candidate_auc, metric_delta,
+            candidate_logloss, n_cols, runtime_sec, linked_test_id, linked_discovery_id,
+            decision, decision_cause, top_signals_json
+        FROM experiments_autopsy
+        WHERE {where_sql}
+        ORDER BY CAST(REPLACE(experiment_id, 'EXP-', '') AS INTEGER) ASC
+        LIMIT ?
+        """,
+        [*params, int(limit)],
+    )
+    exp_rows: List[Dict[str, Any]] = []
+    for item in raw_rows:
+        item["top_signals"] = json.loads(item.pop("top_signals_json"))
+        exp_rows.append(item)
+
+    error_subgroups = _query_dicts("SELECT * FROM error_subgroups_audit ORDER BY rank ASC")
+    residual_summary = _query_scalar("experiments", "residual_audit_summary")
 
     return {
         "engine": "DuckDB Read-Only OLAP over Parquet (experiments_autopsy)",

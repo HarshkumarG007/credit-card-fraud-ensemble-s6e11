@@ -207,39 +207,63 @@ interface ApiFeatureDetail {
   shap_summary?: ShapSummaryRow[];
 }
 
-export async function fetchApiBundleSnapshot(
+function emptyPartialBundle(manifest: BundleManifest | null): PartialNexusBundle {
+  return {
+    manifest,
+    overview: null,
+    uncertainty: null,
+    discoveries: null,
+    features: null,
+    interactions: null,
+    codebooks: null,
+    models: null,
+    modelGraph: null,
+    corrMatrix: null,
+    ensemble: null,
+    archetypes: null,
+    terrain: null,
+    hardSegments: null,
+    calibration: null,
+    scoreHist: null,
+    operating: null,
+    validity: null,
+    rejected: null,
+    shift: null,
+    shapSummary: null,
+    simulator: null,
+  };
+}
+
+function buildManifest(health: ApiHealthPayload | null | undefined, isMock: boolean): BundleManifest | null {
+  if (!health) return null;
+  return {
+    bundle_version: health.bundle_version,
+    is_mock: isMock,
+    generated_at: "",
+    git_commit: "",
+    input_hashes: { train_csv: "", test_csv: "", external_csv: "" },
+    tables: [],
+    discoveries: [],
+    gate: { passed: true, version: health.gate_version, checks: [] },
+  };
+}
+
+export async function fetchCoreBundleSnapshot(
   base = getApiBaseUrl(),
   signal?: AbortSignal,
   health?: ApiHealthPayload | null
 ): Promise<ApiBundleSnapshotResult> {
+  // Phase 2E cold-start reduction: fetch only the 4 core analytical slices at boot (+ health = 5 calls vs 27).
   const settled = await Promise.allSettled([
     fetchJsonWithMeta<OverviewData>(`${base}/overview`, "Overview fetch failed", signal),
     fetchJsonWithMeta<{ candidates: UncertaintyRow[] }>(`${base}/uncertainty`, "Uncertainty fetch failed", signal),
     fetchJsonWithMeta<{ items: DiscoveryRecord[] }>(`${base}/discoveries?limit=100`, "Discoveries fetch failed", signal),
-    fetchJsonWithMeta<{ features: FeatureRow[] }>(`${base}/features`, "Features fetch failed", signal),
-    fetchJsonWithMeta<{ edges: FeatureInteractionEdge[] }>(`${base}/features/graph`, "Feature graph fetch failed", signal),
-    fetchJsonWithMeta<{ models: ModelRow[] }>(`${base}/models`, "Models fetch failed", signal),
-    fetchJsonWithMeta<{ nodes: ModelRow[]; edges: ModelGraphEdge[] }>(`${base}/models/graph`, "Model graph fetch failed", signal),
-    fetchJsonWithMeta<{ model_names: string[]; matrix: number[][] }>(`${base}/models/correlations`, "Correlations fetch failed", signal),
     fetchJsonWithMeta<NexusBundleData["ensemble"]>(`${base}/ensemble`, "Ensemble fetch failed", signal),
-    fetchJsonWithMeta<{ clusters: ArchetypeRow[] }>(`${base}/archetypes`, "Archetypes fetch failed", signal),
-    fetchJsonWithMeta<{ grid: TerrainCellRow[] }>(`${base}/archetypes/terrain`, "Terrain fetch failed", signal),
-    fetchJsonWithMeta<{ segments: HardSegmentRow[] }>(`${base}/errors/segments`, "Hard segments fetch failed", signal),
-    fetchJsonWithMeta<{ curves: CalibrationPointRow[] }>(`${base}/calibration`, "Calibration fetch failed", signal),
-    fetchJsonWithMeta<{
-      fraud: { bin_low: number; bin_high: number; count: number }[];
-      non_fraud: { bin_low: number; bin_high: number; count: number }[];
-    }>(`${base}/operating/histograms`, "Histograms fetch failed", signal),
-    fetchJsonWithMeta<{ tiers: OperatingTierRow[] }>(`${base}/operating/tiers`, "Tiers fetch failed", signal),
-    fetchJsonWithMeta<{
-      leakage_audits: ValidityAuditRow[];
-      rejected: RejectedExperimentRow[];
-    }>(`${base}/validity`, "Validity fetch failed", signal),
   ]);
 
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
-  let failedCount = settled.filter((r) => r.status === "rejected").length;
+  const failedCount = settled.filter((r) => r.status === "rejected").length;
   const pick = <T,>(idx: number): HttpResult<T> | null =>
     settled[idx].status === "fulfilled" ? (settled[idx] as PromiseFulfilledResult<HttpResult<T>>).value : null;
   const errOf = (idx: number): string | undefined => {
@@ -251,89 +275,15 @@ export async function fetchApiBundleSnapshot(
   const ov = pick<OverviewData>(0);
   const unc = pick<{ candidates: UncertaintyRow[] }>(1);
   const disc = pick<{ items: DiscoveryRecord[] }>(2);
-  const feats = pick<{ features: FeatureRow[] }>(3);
-  const fgraph = pick<{ edges: FeatureInteractionEdge[] }>(4);
-  const mods = pick<{ models: ModelRow[] }>(5);
-  const mgraph = pick<{ nodes: ModelRow[]; edges: ModelGraphEdge[] }>(6);
-  const corr = pick<{ model_names: string[]; matrix: number[][] }>(7);
-  const ens = pick<NexusBundleData["ensemble"]>(8);
-  const arch = pick<{ clusters: ArchetypeRow[] }>(9);
-  const terr = pick<{ grid: TerrainCellRow[] }>(10);
-  const hseg = pick<{ segments: HardSegmentRow[] }>(11);
-  const cal = pick<{ curves: CalibrationPointRow[] }>(12);
-  const hist = pick<{
-    fraud: { bin_low: number; bin_high: number; count: number }[];
-    non_fraud: { bin_low: number; bin_high: number; count: number }[];
-  }>(13);
-  const tiers = pick<{ tiers: OperatingTierRow[] }>(14);
-  const val = pick<{
-    leakage_audits: ValidityAuditRow[];
-    rejected: RejectedExperimentRow[];
-  }>(15);
+  const ens = pick<NexusBundleData["ensemble"]>(3);
 
-  const headerIsMock =
-    [ov, unc, disc, feats, mods, ens, arch, cal].find((x) => x?.isMockHeader !== null)?.isMockHeader ?? null;
+  const headerIsMock = [ov, unc, disc, ens].find((x) => x?.isMockHeader !== null)?.isMockHeader ?? null;
   const resolvedIsMock = health?.is_mock ?? headerIsMock ?? false;
   const okStatus: DataStatus = resolvedIsMock ? "DEMO" : "DERIVED";
-
-  const featureList = feats?.data.features ?? [];
-  const numericNames = featureList
-    .filter((f) => f.type === "numeric" || f.type_ === "numeric")
-    .map((f) => f.name);
-  const topDetailNames = (numericNames.length >= 6 ? numericNames : featureList.map((f) => f.name)).slice(0, 10);
-
-  let featSettled: PromiseSettledResult<HttpResult<ApiFeatureDetail>>[] = [];
-  if (topDetailNames.length > 0) {
-    featSettled = await Promise.allSettled(
-      topDetailNames.map((fn) =>
-        fetchJsonWithMeta<ApiFeatureDetail>(`${base}/features/${encodeURIComponent(fn)}`, `Feature ${fn}`, signal)
-      )
-    );
-    failedCount += featSettled.filter((r) => r.status === "rejected").length;
-  }
-
-  const simRows: SimulatorBinRow[] = [];
-  const cbRows: CodebookRow[] = [];
-  const shapRows: ShapSummaryRow[] = [];
-  let shiftRows: ShiftRow[] | null = null;
-  for (let i = 0; i < topDetailNames.length; i += 1) {
-    const res = featSettled[i];
-    if (res.status === "fulfilled") {
-      const detail = res.value.data;
-      if (i < 6) {
-        for (const b of detail.bins) {
-          simRows.push({ ...b, feature: detail.name });
-        }
-      }
-      if (detail.codebook) {
-        cbRows.push({ feature: detail.name, ...detail.codebook });
-      }
-      if (detail.shap_summary && detail.shap_summary.length > 0) {
-        shapRows.push(...detail.shap_summary);
-      }
-      if (!shiftRows && detail.shift && detail.shift.length > 0) {
-        shiftRows = detail.shift;
-      }
-    }
-  }
-  shapRows.sort((a, b) => a.rank - b.rank);
-
-  const manifest: BundleManifest | null = health
-    ? {
-        bundle_version: health.bundle_version,
-        is_mock: resolvedIsMock,
-        generated_at: "",
-        git_commit: "",
-        input_hashes: { train_csv: "", test_csv: "", external_csv: "" },
-        tables: [],
-        discoveries: [],
-        gate: { passed: true, version: health.gate_version, checks: [] },
-      }
-    : null;
+  const manifest = buildManifest(health, resolvedIsMock);
 
   const errors: SectionErrorMap = {};
   const statuses: SectionStatusMap = {};
-
   const recordStatus = (key: keyof SectionErrorMap, ok: boolean, errMsg?: string) => {
     if (ok) {
       statuses[key] = okStatus;
@@ -347,77 +297,230 @@ export async function fetchApiBundleSnapshot(
   recordStatus("overview", ov !== null, errOf(0));
   recordStatus("uncertainty", unc !== null, errOf(1));
   recordStatus("discoveries", disc !== null, errOf(2));
-  recordStatus("features", feats !== null, errOf(3));
-  recordStatus("interactions", fgraph !== null, errOf(4));
-  recordStatus("models", mods !== null, errOf(5));
-  recordStatus("modelGraph", mgraph !== null, errOf(6));
-  recordStatus("corrMatrix", corr !== null, errOf(7));
-  recordStatus("ensemble", ens !== null, errOf(8));
-  recordStatus("archetypes", arch !== null, errOf(9));
-  recordStatus("terrain", terr !== null, errOf(10));
-  recordStatus("hardSegments", hseg !== null, errOf(11));
-  recordStatus("calibration", cal !== null, errOf(12));
-  recordStatus("scoreHist", hist !== null, errOf(13));
-  recordStatus("operating", tiers !== null, errOf(14));
-  recordStatus("validity", val !== null, errOf(15));
-  recordStatus("rejected", val !== null, errOf(15));
-  const detailErr = errOf(3) ?? "Feature detail endpoint failed.";
-  recordStatus("codebooks", cbRows.length > 0, detailErr);
-  recordStatus("shapSummary", shapRows.length > 0, detailErr);
-  recordStatus("shift", shiftRows !== null && shiftRows.length > 0, detailErr);
-  recordStatus("simulator", simRows.length > 0, detailErr);
+  recordStatus("ensemble", ens !== null, errOf(3));
 
-  const normalizedDiscoveries: DiscoveryRecord[] | null = disc
+  const bundle = emptyPartialBundle(manifest);
+  bundle.overview = ov ? ov.data : null;
+  bundle.uncertainty = unc ? { rows: unc.data.candidates } : null;
+  bundle.discoveries = disc
     ? disc.data.items.map((rec) => ({
         ...rec,
         discovery_id: rec.id ?? rec.discovery_id,
       }))
     : null;
+  bundle.ensemble = ens ? ens.data : null;
 
-  const normalizedHistRows = hist
-    ? {
-        rows: [
-          ...hist.data.fraud.map((r) => ({ ...r, class: "fraud" })),
-          ...hist.data.non_fraud.map((r) => ({ ...r, class: "non_fraud" })),
-        ],
-      }
-    : null;
+  return { failedCount, errors, statuses, bundle };
+}
 
-  return {
-    failedCount,
-    errors,
-    statuses,
-    bundle: {
-      manifest,
-      overview: ov ? ov.data : null,
-      uncertainty: unc ? { rows: unc.data.candidates } : null,
-      discoveries: normalizedDiscoveries,
-      features: feats ? { rows: feats.data.features } : null,
-      interactions: fgraph ? { rows: fgraph.data.edges } : null,
-      codebooks: cbRows.length > 0 ? { rows: cbRows } : null,
-      models: mods ? { rows: mods.data.models } : null,
-      modelGraph: mgraph ? mgraph.data : null,
-      corrMatrix: corr ? corr.data : null,
-      ensemble: ens ? ens.data : null,
-      archetypes: arch ? { rows: arch.data.clusters } : null,
-      terrain: terr ? { rows: terr.data.grid } : null,
-      hardSegments: hseg ? { rows: hseg.data.segments } : null,
-      calibration: cal ? { rows: cal.data.curves } : null,
-      scoreHist: normalizedHistRows,
-      operating: tiers ? { rows: tiers.data.tiers } : null,
-      validity: val ? { rows: val.data.leakage_audits } : null,
-      rejected: val ? { rows: val.data.rejected } : null,
-      shift: shiftRows ? { rows: shiftRows } : null,
-      shapSummary: shapRows.length > 0 ? { rows: shapRows } : null,
-      simulator:
-        simRows.length > 0
-          ? {
-              model: "transparent additive surrogate (not the 45-model stack)",
-              surrogate_oof_auc: Number.NaN,
-              intercept: 0,
-              rows: simRows,
-            }
-          : null,
-    },
+export function routeNeedsHydration(
+  route: string,
+  bundle: PartialNexusBundle | null,
+  errors: SectionErrorMap = {}
+): boolean {
+  if (!bundle) return false;
+  const need = (k: keyof PartialNexusBundle) => !bundle[k] && !errors[k];
+  switch (route) {
+    case "/lab/models":
+      return need("models") || need("modelGraph") || need("corrMatrix");
+    case "/lab/features":
+      return need("features") || need("interactions") || need("codebooks") || need("shapSummary");
+    case "/lab/archetypes":
+      return need("archetypes") || need("terrain");
+    case "/lab/errors":
+      return need("hardSegments");
+    case "/lab/calibration":
+      return need("calibration");
+    case "/lab/operating":
+      return need("operating") || need("scoreHist");
+    case "/lab/validity":
+      return need("validity") || need("rejected") || need("shift");
+    case "/sim":
+      return need("simulator");
+    default:
+      return false;
+  }
+}
+
+export interface RouteBundlePatch {
+  bundlePatch: Partial<PartialNexusBundle>;
+  errorsPatch: SectionErrorMap;
+  statusesPatch: SectionStatusMap;
+  failedCount: number;
+}
+
+export async function fetchRouteBundlePatch(
+  route: string,
+  base = getApiBaseUrl(),
+  signal?: AbortSignal,
+  health?: ApiHealthPayload | null
+): Promise<RouteBundlePatch> {
+  const isMock = Boolean(health?.is_mock);
+  const okStatus: DataStatus = isMock ? "DEMO" : "DERIVED";
+  const bundlePatch: Partial<PartialNexusBundle> = {};
+  const errorsPatch: SectionErrorMap = {};
+  const statusesPatch: SectionStatusMap = {};
+  let failedCount = 0;
+
+  const mark = <K extends keyof PartialNexusBundle>(
+    key: K,
+    settled: PromiseSettledResult<unknown>,
+    extract: (val: any) => PartialNexusBundle[K]
+  ) => {
+    if (settled.status === "fulfilled") {
+      bundlePatch[key] = extract(settled.value);
+      statusesPatch[key] = okStatus;
+    } else {
+      failedCount += 1;
+      bundlePatch[key] = null as PartialNexusBundle[K];
+      statusesPatch[key] = "UNAVAILABLE";
+      errorsPatch[key] = settled.reason instanceof Error ? settled.reason.message : "Endpoint request failed";
+    }
   };
+
+  if (route === "/lab/models") {
+    const [m, g, c] = await Promise.allSettled([
+      fetchJsonWithMeta<{ models: ModelRow[] }>(`${base}/models`, "Models fetch failed", signal),
+      fetchJsonWithMeta<{ nodes: ModelRow[]; edges: ModelGraphEdge[] }>(`${base}/models/graph`, "Model graph failed", signal),
+      fetchJsonWithMeta<{ model_names: string[]; matrix: number[][] }>(`${base}/models/correlations`, "Correlations failed", signal),
+    ]);
+    mark("models", m, (r) => ({ rows: r.data.models }));
+    mark("modelGraph", g, (r) => r.data);
+    mark("corrMatrix", c, (r) => r.data);
+  } else if (route === "/lab/features" || route === "/sim" || route === "/lab/validity") {
+    const reqs: Promise<HttpResult<unknown>>[] = [
+      fetchJsonWithMeta<{ features: FeatureRow[] }>(`${base}/features`, "Features fetch failed", signal),
+    ];
+    if (route === "/lab/features") {
+      reqs.push(fetchJsonWithMeta<{ edges: FeatureInteractionEdge[] }>(`${base}/features/graph`, "Feature graph failed", signal));
+    } else if (route === "/lab/validity") {
+      reqs.push(
+        fetchJsonWithMeta<{ leakage_audits: ValidityAuditRow[]; rejected: RejectedExperimentRow[] }>(
+          `${base}/validity`,
+          "Validity fetch failed",
+          signal
+        )
+      );
+    }
+    const settled = await Promise.allSettled(reqs);
+    const featRes = settled[0];
+    if (route === "/lab/features") {
+      mark("features", featRes, (r) => ({ rows: r.data.features }));
+      mark("interactions", settled[1], (r) => ({ rows: r.data.edges }));
+    } else if (route === "/lab/validity") {
+      mark("validity", settled[1], (r) => ({ rows: r.data.leakage_audits }));
+      mark("rejected", settled[1], (r) => ({ rows: r.data.rejected }));
+    }
+
+    const featureList =
+      featRes.status === "fulfilled"
+        ? ((featRes.value as HttpResult<{ features: FeatureRow[] }>).data.features ?? [])
+        : [];
+    const numericNames = featureList
+      .filter((f) => f.type === "numeric" || f.type_ === "numeric")
+      .map((f) => f.name);
+    const detailNames =
+      route === "/lab/validity"
+        ? featureList.slice(0, 1).map((f) => f.name)
+        : (numericNames.length >= 6 ? numericNames : featureList.map((f) => f.name)).slice(0, route === "/sim" ? 6 : 10);
+
+    if (detailNames.length > 0) {
+      const details = await Promise.allSettled(
+        detailNames.map((fn) =>
+          fetchJsonWithMeta<ApiFeatureDetail>(`${base}/features/${encodeURIComponent(fn)}`, `Feature ${fn}`, signal)
+        )
+      );
+      const simRows: SimulatorBinRow[] = [];
+      const cbRows: CodebookRow[] = [];
+      const shapRows: ShapSummaryRow[] = [];
+      let shiftRows: ShiftRow[] | null = null;
+      for (let i = 0; i < details.length; i += 1) {
+        const res = details[i];
+        if (res.status === "fulfilled") {
+          const detail = res.value.data;
+          if (i < 6) {
+            for (const b of detail.bins) simRows.push({ ...b, feature: detail.name });
+          }
+          if (detail.codebook) cbRows.push({ feature: detail.name, ...detail.codebook });
+          if (detail.shap_summary?.length) shapRows.push(...detail.shap_summary);
+          if (!shiftRows && detail.shift?.length) shiftRows = detail.shift;
+        } else {
+          failedCount += 1;
+        }
+      }
+      shapRows.sort((a, b) => a.rank - b.rank);
+      if (route === "/lab/features") {
+        bundlePatch.codebooks = cbRows.length > 0 ? { rows: cbRows } : null;
+        statusesPatch.codebooks = cbRows.length > 0 ? okStatus : "UNAVAILABLE";
+        bundlePatch.shapSummary = shapRows.length > 0 ? { rows: shapRows } : null;
+        statusesPatch.shapSummary = shapRows.length > 0 ? okStatus : "UNAVAILABLE";
+      }
+      if (route === "/lab/validity") {
+        bundlePatch.shift = shiftRows && shiftRows.length > 0 ? { rows: shiftRows } : null;
+        statusesPatch.shift = bundlePatch.shift ? okStatus : "UNAVAILABLE";
+      }
+      if (route === "/sim") {
+        bundlePatch.simulator =
+          simRows.length > 0
+            ? {
+                model: "transparent additive surrogate (not the 45-model stack)",
+                surrogate_oof_auc: Number.NaN,
+                intercept: 0,
+                rows: simRows,
+              }
+            : null;
+        statusesPatch.simulator = bundlePatch.simulator ? okStatus : "UNAVAILABLE";
+        if (!bundlePatch.simulator) {
+          errorsPatch.simulator = "Simulator feature bin ranges unavailable from API.";
+        }
+      }
+    } else if (route === "/sim") {
+      failedCount += 1;
+      bundlePatch.simulator = null;
+      statusesPatch.simulator = "UNAVAILABLE";
+      errorsPatch.simulator = "Features catalog unavailable for simulator.";
+    }
+  } else if (route === "/lab/archetypes") {
+    const [a, t] = await Promise.allSettled([
+      fetchJsonWithMeta<{ clusters: ArchetypeRow[] }>(`${base}/archetypes`, "Archetypes failed", signal),
+      fetchJsonWithMeta<{ grid: TerrainCellRow[] }>(`${base}/archetypes/terrain`, "Terrain failed", signal),
+    ]);
+    mark("archetypes", a, (r) => ({ rows: r.data.clusters }));
+    mark("terrain", t, (r) => ({ rows: r.data.grid }));
+  } else if (route === "/lab/errors") {
+    const [h] = await Promise.allSettled([
+      fetchJsonWithMeta<{ segments: HardSegmentRow[] }>(`${base}/errors/segments`, "Hard segments failed", signal),
+    ]);
+    mark("hardSegments", h, (r) => ({ rows: r.data.segments }));
+  } else if (route === "/lab/calibration") {
+    const [c] = await Promise.allSettled([
+      fetchJsonWithMeta<{ curves: CalibrationPointRow[] }>(`${base}/calibration`, "Calibration failed", signal),
+    ]);
+    mark("calibration", c, (r) => ({ rows: r.data.curves }));
+  } else if (route === "/lab/operating") {
+    const [hist, tiers] = await Promise.allSettled([
+      fetchJsonWithMeta<{
+        fraud: { bin_low: number; bin_high: number; count: number }[];
+        non_fraud: { bin_low: number; bin_high: number; count: number }[];
+      }>(`${base}/operating/histograms`, "Histograms failed", signal),
+      fetchJsonWithMeta<{ tiers: OperatingTierRow[] }>(`${base}/operating/tiers`, "Tiers failed", signal),
+    ]);
+    mark("scoreHist", hist, (r) => ({
+      rows: [
+        ...r.data.fraud.map((x: { bin_low: number; bin_high: number; count: number }) => ({ ...x, class: "fraud" })),
+        ...r.data.non_fraud.map((x: { bin_low: number; bin_high: number; count: number }) => ({ ...x, class: "non_fraud" })),
+      ],
+    }));
+    mark("operating", tiers, (r) => ({ rows: r.data.tiers }));
+  }
+
+  return { bundlePatch, errorsPatch, statusesPatch, failedCount };
+}
+
+export async function fetchApiBundleSnapshot(
+  base = getApiBaseUrl(),
+  signal?: AbortSignal,
+  health?: ApiHealthPayload | null
+): Promise<ApiBundleSnapshotResult> {
+  return fetchCoreBundleSnapshot(base, signal, health);
 }

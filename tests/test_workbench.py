@@ -26,6 +26,10 @@ if str(ROOT_DIR) not in sys.path:
 
 from backend.main import app, rate_limiter_bucket_count, reset_rate_limiter, reset_telemetry  # noqa: E402
 from backend.rate_limit import RedisSlidingWindowRateLimiter  # noqa: E402
+from backend.v2.audit import WorkbenchAuditBuffer  # noqa: E402
+from backend.v2.router import reset_v2_audit  # noqa: E402
+from backend.v2.service import verify_runtime_artifacts  # noqa: E402
+from backend import db as wb_db  # noqa: E402
 from backend.recourse_solver import (  # noqa: E402
     AUTH_SECURITY_RANK,
     HARD_IMMUTABLE_FEATURES,
@@ -946,3 +950,141 @@ def test_milestone5_codebook_and_family_rescue_endpoints(client: TestClient) -> 
     assert len(cov_144) == 6
     nn_row = next(c for c in cov_144 if c["family"] == "Neural-Emb")
     assert nn_row["unique_solo_rescues"] > 50 and nn_row["rescued_vs_lgb"] > 100
+
+
+def test_ci_v2_registry_and_audit_ring_buffer_contracts(tmp_path: Path) -> None:
+    """CI-safe Phase 2 tests: 250-entry audit ring buffer, STALE/CORRUPTED checks, FULL_ENSEMBLE 503."""
+    reset_rate_limiter()
+    reset_v2_audit()
+
+    buf = WorkbenchAuditBuffer(maxlen=250)
+    for i in range(260):
+        buf.record(
+            requested_mode="SURROGATE_LGBM_GAM",
+            executed_mode="SURROGATE_LGBM_GAM",
+            model_version="surrogate-v1.0",
+            validation_status="VALID",
+            fraud_probability=0.05 + (i % 10) * 0.01,
+            risk_category="LOW",
+            data_status="SIMULATED",
+            explanation_available=True,
+            latency_ms=1.5,
+        )
+    total, entries = buf.snapshot(limit=250)
+    assert total == 260
+    assert len(entries) == 250
+
+    # Verify temporary manifest tampering & staleness detection cleanly
+    probe = tmp_path / "probe.json"
+    probe.write_text('{"ok": true}\n', encoding="utf-8")
+    manifest_p = tmp_path / "provenance.json"
+    manifest_p.write_text(
+        json.dumps(
+            {
+                "manifest_version": "2.2.0",
+                "dataset_version": "s6e11-v1",
+                "clean_room_bundle_manifest_sha256": "mismatch",
+                "generated_at": "2020-01-01T00:00:00+00:00",
+                "workbench_artifacts": [
+                    {
+                        "path": probe.relative_to(ROOT_DIR).as_posix() if probe.is_relative_to(ROOT_DIR) else "missing_nonexistent_file.bin",
+                        "group": "test",
+                        "sha256": "0" * 64,
+                    }
+                ],
+                "clean_room_artifacts": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    ver_stale = verify_runtime_artifacts(manifest_path=manifest_p, stale_after_hours=1.0)
+    assert ver_stale["is_stale"] is True
+    assert ver_stale["missing_count"] >= 1
+    assert ver_stale["integrity"] == "CORRUPTED"
+
+    with TestClient(app) as tc:
+        r_ens = tc.post("/api/v2/score", json={"mode": "FULL_ENSEMBLE"})
+        assert r_ens.status_code == 503
+        assert r_ens.headers.get("x-data-status") == "UNAVAILABLE"
+
+        mc = tc.get("/api/v2/governance/model-cards")
+        assert mc.status_code == 200
+        cards = mc.json()["cards"]
+        assert len(cards) == 10
+        assert any(c["model_id"] == "Slot1_F1_Pruned_RankLogit" and c["checkpoint_availability"] == "UNAVAILABLE" for c in cards)
+
+
+@pytest.mark.requires_workbench_artifacts
+def test_workbench_v2_provenance_governance_quality_score_and_audit(client: TestClient) -> None:
+    """Verify full Workbench /api/v2/* routes, SHA-256 verification, surrogate score audit, GZip & cache."""
+    reset_rate_limiter()
+    reset_v2_audit()
+
+    vh = client.get("/api/v2/health")
+    assert vh.status_code == 200, vh.text
+    vhj = vh.json()
+    assert vhj["status"] == "ok"
+    assert vhj["artifact_integrity"] == "VERIFIED"
+    assert vhj["full_ensemble_ready"] is False
+    assert vhj["full_ensemble_status"] == "UNAVAILABLE"
+    assert vhj["provenance"]["data_status"] == "REAL"
+
+    vp = client.get("/api/v2/provenance")
+    assert vp.status_code == 200
+    vpj = vp.json()
+    assert vpj["artifact_integrity"] == "VERIFIED"
+    assert vpj["corrupted_count"] == 0 and vpj["missing_count"] == 0
+    assert vpj["verified_count"] >= 50
+
+    vm = client.get("/api/v2/models", params={"limit": 10, "offset": 0})
+    assert vm.status_code == 200
+    assert vm.json()["total"] == 45 and len(vm.json()["items"]) == 10
+
+    dq = client.get("/api/v2/governance/data-quality")
+    assert dq.status_code == 200
+    dqj = dq.json()
+    assert len(dqj["live_checks"]) >= 3
+    assert all(c["is_live_computation"] is True for c in dqj["live_checks"])
+    assert dqj["historical_benchmarks"]["is_live_scan"] is False
+
+    val_res = client.post(
+        "/api/v2/data-quality/validate",
+        json={
+            "records": [
+                {"amount_usd": 120.0, "velocity_score": 12.0},
+                {"amount_usd": 120.0, "velocity_score": 12.0},
+                {"amount_usd": None, "velocity_score": -5.0, "extra_field": 1},
+            ]
+        },
+    )
+    assert val_res.status_code == 200
+    vj = val_res.json()
+    assert vj["exact_duplicate_rows"] == 1
+    assert vj["unknown_features"] == ["extra_field"]
+
+    sc = client.post("/api/v2/score", json={"mode": "SURROGATE_LGBM_GAM", "transaction": {"amount_usd": 250.0, "velocity_score": 30.0}})
+    assert sc.status_code == 200, sc.text
+    sj = sc.json()
+    assert sj["mode"] == "SURROGATE_LGBM_GAM"
+    assert sj["data_status"] == "SIMULATED"
+    assert sj["explanation_available"] is True
+    assert len(sj["top_contributors"]) == 12
+    assert sj["provenance"]["data_status"] == "SIMULATED"
+
+    r_ens = client.post("/api/v2/score", json={"mode": "FULL_ENSEMBLE"})
+    assert r_ens.status_code == 503
+    assert r_ens.headers.get("x-data-status") == "UNAVAILABLE"
+
+    aud = client.get("/api/v2/audit/predictions")
+    assert aud.status_code == 200
+    aj = aud.json()
+    assert aj["storage_scope"] == "in_memory_ephemeral_session_only"
+    assert aj["total_recorded_lifetime"] >= 2
+    assert "amount_usd" not in aud.text
+
+    # Verify DuckDB cache stats & GZip response encoding
+    client.get("/api/overview")
+    client.get("/api/overview")
+    assert wb_db.duckdb_cache_stats()["query_cache_entries"] >= 2
+    gz = client.get("/api/v2/provenance", headers={"Accept-Encoding": "gzip"})
+    assert gz.headers.get("content-encoding") == "gzip"

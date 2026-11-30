@@ -1,0 +1,92 @@
+openapi: "3.1.0"
+info:
+  title: NEXUS Fraud Intelligence API v2
+  version: "2.2.0"
+  description: |
+    Provenance-first read-only research, model governance, live data quality,
+    and explicitly bounded simulation API for NEXUS v2.2.
+paths:
+  /health:
+    get:
+      summary: Service health, artifact integrity summary, memory footprint, and provenance
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable
+  /manifest:
+    get:
+      summary: Verified clean-room bundle manifest, SHA-256 digests, and dataset hashes
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable
+  /provenance:
+    get:
+      summary: Live SHA-256 verification status across all artifacts and execution modes
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable
+  /overview:
+    get:
+      summary: Dataset KPIs, headline metrics, progression, and available inference modes
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable
+  /models:
+    get:
+      summary: Paginated Level-1 model library with explicit ensemble checkpoint status
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable
+  /governance/model-cards:
+    get:
+      summary: Verified research model cards distinguishing historical OOF vs live weights
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable
+  /governance/data-quality:
+    get:
+      summary: Live computed DuckDB/bundle QA checks plus clearly separated historical baselines
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable
+  /data-quality/validate:
+    post:
+      summary: Compute live missingness, duplicates, bounds, and PSI checks on caller batch
+      responses:
+        "200":
+          description: OK
+        "422":
+          description: Validation error
+        "503":
+          description: Unavailable
+  /score:
+    post:
+      summary: Explicitly bounded simulation scoring (refuses unavailable FULL_ENSEMBLE cleanly)
+      responses:
+        "200":
+          description: Simulation scored
+        "422":
+          description: Validation error
+        "503":
+          description: Requested mode unavailable
+  /audit/predictions:
+    get:
+      summary: Ephemeral 250-entry session ring buffer of prediction metadata (zero PII)
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable

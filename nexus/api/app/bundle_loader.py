@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 from bisect import bisect_right
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -77,6 +78,8 @@ class BundleStore:
         self.simulator_bins: dict[str, list[dict[str, Any]]] = {}
         self.score_hist_cdf: tuple[list[float], list[float], float] = ([], [], 0.0)
         self.discoveries_by_id: dict[str, dict[str, Any]] = {}
+        self._query_cache: OrderedDict[tuple[str, tuple[Any, ...]], list[dict[str, Any]]] = OrderedDict()
+        self._query_cache_max = 128
         self._conn = duckdb.connect(":memory:")
         self._load_and_verify()
 
@@ -230,17 +233,32 @@ class BundleStore:
             return self.tables[name]
 
     def query_dicts(self, sql: str, params: list[Any] | tuple[Any, ...] = ()) -> list[dict[str, Any]]:
-        """Execute parameterized read-only SQL over DuckDB analytical tables."""
+        """Execute parameterized read-only SQL over DuckDB analytical tables with bounded LRU caching."""
+        param_key = tuple(params)
+        cache_key = (sql, param_key)
         with self.lock:
             if self._closed:
                 raise BundleIntegrityError("Bundle store is closed.")
+            cached = self._query_cache.get(cache_key)
+            if cached is not None:
+                self._query_cache.move_to_end(cache_key)
+                return [dict(row) for row in cached]
             cur = self._conn.cursor()
             try:
                 cur.execute(sql, params)
                 cols = [desc[0] for desc in cur.description]
-                return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
+                rows = [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
             finally:
                 cur.close()
+            self._query_cache[cache_key] = [dict(row) for row in rows]
+            if len(self._query_cache) > self._query_cache_max:
+                self._query_cache.popitem(last=False)
+            return rows
+
+    @property
+    def query_cache_size(self) -> int:
+        with self.lock:
+            return len(self._query_cache)
 
     def close(self) -> None:
         with self.lock:

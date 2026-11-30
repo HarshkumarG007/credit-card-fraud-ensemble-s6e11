@@ -791,4 +791,35 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     });
     expect(screen.getByRole("button", { name: /Retry Simulation/i })).toBeTruthy();
   });
+
+  it("defers heavy environment API requests until route activation (Phase 2E lazy hydration)", async () => {
+    const expSpy = vi.spyOn(api, "experiments");
+    const cfSpy = vi.spyOn(api, "counterfactualValidation");
+    const aleSpy = vi.spyOn(api, "robustnessAle");
+    const cbSpy = vi.spyOn(api, "codebookInspector");
+    const frSpy = vi.spyOn(api, "familyRescueMatrix");
+    const thSpy = vi.spyOn(api, "thresholds");
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText(/Beyond the visible signal\./i)).toBeTruthy();
+    });
+
+    // Boot Env 00 executes only 4 core endpoints; heavy env slices remain uncalled
+    expect(expSpy).not.toHaveBeenCalled();
+    expect(cfSpy).not.toHaveBeenCalled();
+    expect(aleSpy).not.toHaveBeenCalled();
+    expect(cbSpy).not.toHaveBeenCalled();
+    expect(frSpy).not.toHaveBeenCalled();
+    expect(thSpy).not.toHaveBeenCalled();
+
+    // Navigating to Experiment Autopsy lazily fetches experiments once
+    fireEvent.click(screen.getByRole("button", { name: /ENTER INTELLIGENCE CENTER/i }));
+    const nav = within(await screen.findByRole("navigation", { name: "NEXUS Environments" }));
+    fireEvent.click(nav.getByRole("button", { name: /07.*Autopsy Lab/i }));
+    await waitFor(() => {
+      expect(expSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(cfSpy).not.toHaveBeenCalled();
+  });
 });

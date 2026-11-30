@@ -1,16 +1,9 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { api } from "./api";
 import { CommandDock } from "./components/CommandDock";
-import { ArchetypeFailureView } from "./views/ArchetypeFailureView";
 import { CinematicEntryView } from "./views/CinematicEntryView";
-import { CommandCenterView } from "./views/CommandCenterView";
-import { DatasetForensicsView } from "./views/DatasetForensicsView";
-import { DiscoveryEngineView } from "./views/DiscoveryEngineView";
-import { EnsembleRoiView } from "./views/EnsembleRoiView";
-import { ExperimentAutopsyView } from "./views/ExperimentAutopsyView";
-import { SimulationSandboxView } from "./views/SimulationSandboxView";
 import type {
   ArchetypesResponse,
   CodebookInspectorResponse,
@@ -31,23 +24,58 @@ import type {
   TransactionSimulationInput,
 } from "./types";
 
+const CommandCenterView = lazy(() =>
+  import("./views/CommandCenterView").then((m) => ({ default: m.CommandCenterView })),
+);
+const DiscoveryEngineView = lazy(() =>
+  import("./views/DiscoveryEngineView").then((m) => ({ default: m.DiscoveryEngineView })),
+);
+const ExperimentAutopsyView = lazy(() =>
+  import("./views/ExperimentAutopsyView").then((m) => ({ default: m.ExperimentAutopsyView })),
+);
+const DatasetForensicsView = lazy(() =>
+  import("./views/DatasetForensicsView").then((m) => ({ default: m.DatasetForensicsView })),
+);
+const ArchetypeFailureView = lazy(() =>
+  import("./views/ArchetypeFailureView").then((m) => ({ default: m.ArchetypeFailureView })),
+);
+const EnsembleRoiView = lazy(() =>
+  import("./views/EnsembleRoiView").then((m) => ({ default: m.EnsembleRoiView })),
+);
+const SimulationSandboxView = lazy(() =>
+  import("./views/SimulationSandboxView").then((m) => ({ default: m.SimulationSandboxView })),
+);
+
 interface NexusDataState {
   health: HealthResponse | null;
   overview: OverviewResponse;
   spatial: SpatialResponse;
-  discoveries: DiscoveriesResponse;
-  experiments: ExperimentsAutopsyResponse;
-  cfValidation: CounterfactualValidationResponse;
-  robustnessAle: RobustnessAleResponse;
-  codebook: CodebookInspectorResponse;
-  familyRescue: FamilyRescueMatrixResponse;
-  eda: EdaResponse;
   archetypes: ArchetypesResponse;
-  forensics: ForensicsXaiResponse;
-  thresholds: ThresholdsResponse;
+  discoveries?: DiscoveriesResponse;
+  experiments?: ExperimentsAutopsyResponse;
+  cfValidation?: CounterfactualValidationResponse;
+  robustnessAle?: RobustnessAleResponse;
+  codebook?: CodebookInspectorResponse;
+  familyRescue?: FamilyRescueMatrixResponse;
+  eda?: EdaResponse;
+  forensics?: ForensicsXaiResponse;
+  thresholds?: ThresholdsResponse;
 }
 
 const BOOKMARKS_KEY = "nexus_bookmarked_discoveries_v1";
+
+type LazySliceKey = keyof Omit<NexusDataState, "health" | "overview" | "spatial" | "archetypes">;
+
+const ENV_REQUIRED_SLICES: Record<NexusEnvironment, LazySliceKey[]> = {
+  entry: [],
+  command: ["discoveries", "forensics"],
+  discoveries: ["discoveries", "eda", "forensics"],
+  autopsy: ["discoveries", "experiments"],
+  dataset: ["discoveries", "eda", "robustnessAle", "codebook"],
+  archetypes: ["discoveries", "eda", "forensics", "robustnessAle"],
+  ensemble: ["discoveries", "forensics", "thresholds", "familyRescue"],
+  sandbox: ["discoveries", "cfValidation"],
+};
 
 export function App() {
   const [activeEnv, setActiveEnv] = useState<NexusEnvironment>("entry");
@@ -71,6 +99,8 @@ export function App() {
 
   const [state, setState] = useState<NexusDataState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [envError, setEnvError] = useState<string | null>(null);
+  const loadingSlicesRef = useRef<Set<LazySliceKey>>(new Set());
   const [sandboxPreset, setSandboxPreset] = useState<{
     input: TransactionSimulationInput;
     label: string;
@@ -96,24 +126,16 @@ export function App() {
 
   useEffect(() => {
     let active = true;
+    // Phase 2E cold-start reduction: boot Env 00 on 4 core endpoints instead of 13 upfront
     Promise.all([
       api.health(),
       api.overview(),
       api.spatial(),
-      api.discoveries(),
-      api.experiments(),
-      api.counterfactualValidation(),
-      api.robustnessAle(),
-      api.codebookInspector(),
-      api.familyRescueMatrix(),
-      api.eda(),
       api.archetypes(),
-      api.forensicsXai(),
-      api.thresholds(),
     ])
-      .then(([health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, codebook, familyRescue, eda, archetypes, forensics, thresholds]) => {
+      .then(([health, overview, spatial, archetypes]) => {
         if (active) {
-          setState({ health, overview, spatial, discoveries, experiments, cfValidation, robustnessAle, codebook, familyRescue, eda, archetypes, forensics, thresholds });
+          setState({ health, overview, spatial, archetypes });
         }
       })
       .catch((err) => {
@@ -125,6 +147,68 @@ export function App() {
       active = false;
     };
   }, []);
+
+  const ensureEnvSlices = useCallback(
+    (env: NexusEnvironment) => {
+      if (!state) return;
+      const needed = ENV_REQUIRED_SLICES[env];
+      const missing = needed.filter(
+        (key) => state[key] === undefined && !loadingSlicesRef.current.has(key),
+      );
+      if (missing.length === 0) return;
+
+      missing.forEach((k) => loadingSlicesRef.current.add(k));
+      setEnvError(null);
+
+      const fetchSlice = async (key: LazySliceKey): Promise<[LazySliceKey, unknown]> => {
+        switch (key) {
+          case "discoveries":
+            return [key, await api.discoveries()];
+          case "experiments":
+            return [key, await api.experiments()];
+          case "cfValidation":
+            return [key, await api.counterfactualValidation()];
+          case "robustnessAle":
+            return [key, await api.robustnessAle()];
+          case "codebook":
+            return [key, await api.codebookInspector()];
+          case "familyRescue":
+            return [key, await api.familyRescueMatrix()];
+          case "eda":
+            return [key, await api.eda()];
+          case "forensics":
+            return [key, await api.forensicsXai()];
+          case "thresholds":
+            return [key, await api.thresholds()];
+        }
+      };
+
+      void Promise.all(missing.map(fetchSlice))
+        .then((pairs) => {
+          setState((prev) => {
+            if (!prev) return prev;
+            const patch: Partial<NexusDataState> = {};
+            for (const [k, val] of pairs) {
+              (patch as Record<string, unknown>)[k] = val;
+            }
+            return { ...prev, ...patch };
+          });
+        })
+        .catch((err) => {
+          setEnvError(err instanceof Error ? err.message : `Failed to load ${env} data slices.`);
+        })
+        .finally(() => {
+          missing.forEach((k) => loadingSlicesRef.current.delete(k));
+        });
+    },
+    [state],
+  );
+
+  useEffect(() => {
+    if (!envError) {
+      ensureEnvSlices(activeEnv);
+    }
+  }, [activeEnv, envError, ensureEnvSlices]);
 
   const handleToggleBookmark = (id: string) => {
     setBookmarks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -188,113 +272,145 @@ export function App() {
             onCycleMotion={cycleMotion}
             health={state.health}
             bookmarkCount={bookmarks.length}
-            discoveries={state.discoveries.discoveries}
+            discoveries={state.discoveries?.discoveries ?? []}
             onJumpDiscovery={handleJumpDiscovery}
           />
         )}
 
         <main className={activeEnv === "entry" ? "" : "mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8"}>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeEnv}
-              initial={motionMode === "full" ? { opacity: 0, y: 10 } : false}
-              animate={{ opacity: 1, y: 0 }}
-              exit={motionMode === "full" ? { opacity: 0, y: -6 } : undefined}
-              transition={{ duration: 0.18 }}
-            >
-              {activeEnv === "entry" && (
-                <CinematicEntryView
-                  overview={state.overview}
-                  spatial={state.spatial}
-                  archetypes={state.archetypes}
-                  health={state.health}
-                  theme={theme}
-                  onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-                  motionMode={motionMode}
-                  onCycleMotion={cycleMotion}
-                  onEnterEnv={setActiveEnv}
-                />
-              )}
+          {envError && (
+            <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
+              <span>Environment data UNAVAILABLE: {envError}</span>
+              <button
+                type="button"
+                onClick={() => ensureEnvSlices(activeEnv)}
+                className="rounded-md border border-rose-400/50 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-200"
+              >
+                Retry Slice Load
+              </button>
+            </div>
+          )}
+          <Suspense
+            fallback={
+              <div className="flex min-h-[40vh] flex-col items-center justify-center">
+                <Loader2 className="h-7 w-7 animate-spin text-cyan-400" />
+                <p className="mono-num nx-muted mt-2 text-xs">Loading research environment...</p>
+              </div>
+            }
+          >
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeEnv}
+                initial={motionMode === "full" ? { opacity: 0, y: 10 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                exit={motionMode === "full" ? { opacity: 0, y: -6 } : undefined}
+                transition={{ duration: 0.18 }}
+              >
+                {activeEnv === "entry" && (
+                  <CinematicEntryView
+                    overview={state.overview}
+                    spatial={state.spatial}
+                    archetypes={state.archetypes}
+                    health={state.health}
+                    theme={theme}
+                    onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+                    motionMode={motionMode}
+                    onCycleMotion={cycleMotion}
+                    onEnterEnv={setActiveEnv}
+                  />
+                )}
 
-              {activeEnv === "command" && (
-                <CommandCenterView
-                  overview={state.overview}
-                  discoveries={state.discoveries}
-                  spatial={state.spatial}
-                  forensics={state.forensics}
-                  motionMode={motionMode}
-                  onJumpDiscovery={handleJumpDiscovery}
-                  onSelectEnv={setActiveEnv}
-                />
-              )}
+                {activeEnv !== "entry" &&
+                  ENV_REQUIRED_SLICES[activeEnv].some((k) => state[k] === undefined) &&
+                  !envError && (
+                    <div className="flex min-h-[38vh] flex-col items-center justify-center">
+                      <Loader2 className="h-7 w-7 animate-spin text-cyan-400" />
+                      <p className="mono-num nx-muted mt-2 text-xs">
+                        Hydrating DuckDB analytical slices for {activeEnv}...
+                      </p>
+                    </div>
+                  )}
 
-              {activeEnv === "discoveries" && (
-                <DiscoveryEngineView
-                  discoveries={state.discoveries}
-                  eda={state.eda}
-                  archetypes={state.archetypes}
-                  forensics={state.forensics}
-                  theme={theme}
-                  bookmarks={bookmarks}
-                  onToggleBookmark={handleToggleBookmark}
-                  focusedId={focusedDiscoveryId}
-                  onFocusDiscovery={setFocusedDiscoveryId}
-                />
-              )}
+                {activeEnv === "command" && state.discoveries && state.forensics && (
+                  <CommandCenterView
+                    overview={state.overview}
+                    discoveries={state.discoveries}
+                    spatial={state.spatial}
+                    forensics={state.forensics}
+                    motionMode={motionMode}
+                    onJumpDiscovery={handleJumpDiscovery}
+                    onSelectEnv={setActiveEnv}
+                  />
+                )}
 
-              {activeEnv === "autopsy" && (
-                <ExperimentAutopsyView
-                  data={state.experiments}
-                  theme={theme}
-                  onJumpDiscovery={handleJumpDiscovery}
-                />
-              )}
+                {activeEnv === "discoveries" && state.discoveries && state.eda && state.forensics && (
+                  <DiscoveryEngineView
+                    discoveries={state.discoveries}
+                    eda={state.eda}
+                    archetypes={state.archetypes}
+                    forensics={state.forensics}
+                    theme={theme}
+                    bookmarks={bookmarks}
+                    onToggleBookmark={handleToggleBookmark}
+                    focusedId={focusedDiscoveryId}
+                    onFocusDiscovery={setFocusedDiscoveryId}
+                  />
+                )}
 
-              {activeEnv === "dataset" && (
-                <DatasetForensicsView
-                  eda={state.eda}
-                  spatial={state.spatial}
-                  overview={state.overview}
-                  robustnessAle={state.robustnessAle}
-                  codebook={state.codebook}
-                  motionMode={motionMode}
-                  theme={theme}
-                />
-              )}
+                {activeEnv === "autopsy" && state.experiments && (
+                  <ExperimentAutopsyView
+                    data={state.experiments}
+                    theme={theme}
+                    onJumpDiscovery={handleJumpDiscovery}
+                  />
+                )}
 
-              {activeEnv === "archetypes" && (
-                <ArchetypeFailureView
-                  archetypes={state.archetypes}
-                  eda={state.eda}
-                  forensics={state.forensics}
-                  spatial={state.spatial}
-                  robustnessAle={state.robustnessAle}
-                  motionMode={motionMode}
-                  theme={theme}
-                  onLoadInSandbox={handleLoadInSandbox}
-                />
-              )}
+                {activeEnv === "dataset" && state.eda && state.robustnessAle && state.codebook && (
+                  <DatasetForensicsView
+                    eda={state.eda}
+                    spatial={state.spatial}
+                    overview={state.overview}
+                    robustnessAle={state.robustnessAle}
+                    codebook={state.codebook}
+                    motionMode={motionMode}
+                    theme={theme}
+                  />
+                )}
 
-              {activeEnv === "ensemble" && (
-                <EnsembleRoiView
-                  forensics={state.forensics}
-                  thresholds={state.thresholds}
-                  familyRescue={state.familyRescue}
-                  theme={theme}
-                />
-              )}
+                {activeEnv === "archetypes" && state.eda && state.forensics && state.robustnessAle && (
+                  <ArchetypeFailureView
+                    archetypes={state.archetypes}
+                    eda={state.eda}
+                    forensics={state.forensics}
+                    spatial={state.spatial}
+                    robustnessAle={state.robustnessAle}
+                    motionMode={motionMode}
+                    theme={theme}
+                    onLoadInSandbox={handleLoadInSandbox}
+                  />
+                )}
 
-              {activeEnv === "sandbox" && (
-                <SimulationSandboxView
-                  overview={state.overview}
-                  archetypes={state.archetypes}
-                  cfValidation={state.cfValidation}
-                  initialPreset={sandboxPreset}
-                  theme={theme}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
+                {activeEnv === "ensemble" && state.forensics && state.thresholds && state.familyRescue && (
+                  <EnsembleRoiView
+                    forensics={state.forensics}
+                    thresholds={state.thresholds}
+                    familyRescue={state.familyRescue}
+                    theme={theme}
+                  />
+                )}
+
+                {activeEnv === "sandbox" && state.cfValidation && (
+                  <SimulationSandboxView
+                    overview={state.overview}
+                    archetypes={state.archetypes}
+                    cfValidation={state.cfValidation}
+                    initialPreset={sandboxPreset}
+                    theme={theme}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </Suspense>
         </main>
       </div>
     </MotionConfig>

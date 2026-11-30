@@ -128,10 +128,17 @@ class NexusSecurityMiddleware:
         hdrs = _set_header(hdrs, b"content-security-policy", _CSP_POLICY.encode("ascii"))
         hdrs = _set_header(hdrs, b"x-ratelimit-remaining", str(remaining).encode("ascii"))
 
+        no_store_get_paths = {
+            "/api/v1/health",
+            "/api/v2/health",
+            "/api/v2/provenance",
+            "/api/v2/governance/data-quality",
+            "/api/v2/audit/predictions",
+        }
         is_cacheable_bundle_get = (
             status in (200, 304)
             and method in ("GET", "HEAD")
-            and path != "/api/v1/health"
+            and path not in no_store_get_paths
         )
         cache_val = b"public, max-age=60" if is_cacheable_bundle_get else b"no-store"
         hdrs = _set_header(hdrs, b"cache-control", cache_val)
@@ -142,7 +149,7 @@ class NexusSecurityMiddleware:
             hdrs = _set_header(hdrs, b"x-bundle-is-mock", b"true" if store.is_mock else b"false")
             if store.is_mock:
                 data_status = b"DEMO"
-            elif path == "/api/v1/simulate" and status == 200:
+            elif path in ("/api/v1/simulate", "/api/v2/score") and status == 200:
                 data_status = b"SIMULATED"
             else:
                 data_status = b"DERIVED"
@@ -327,7 +334,13 @@ class NexusSecurityMiddleware:
                 if (
                     status == 200
                     and method in ("GET", "HEAD")
-                    and path != "/api/v1/health"
+                    and path not in {
+                        "/api/v1/health",
+                        "/api/v2/health",
+                        "/api/v2/provenance",
+                        "/api/v2/governance/data-quality",
+                        "/api/v2/audit/predictions",
+                    }
                     and _etag_matches(if_none_match, etag_value)
                 ):
                     convert_to_304 = True

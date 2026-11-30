@@ -34,20 +34,31 @@ def _make_client(rate_limit: int = 1000) -> TestClient:
 
 class TestOpenAPIMatchesContract:
     def test_openapi_matches_contract(self):
-        spec = yaml.safe_load((CONTRACTS / "openapi.yaml").read_text(encoding="utf-8"))
-        expected = {
+        spec_v1 = yaml.safe_load((CONTRACTS / "openapi.yaml").read_text(encoding="utf-8"))
+        expected_v1 = {
             f"/api/v1{path}": {m.upper() for m in ops if m.lower() in {"get", "post", "put", "delete", "patch"}}
-            for path, ops in spec["paths"].items()
+            for path, ops in spec_v1["paths"].items()
+        }
+        spec_v2 = yaml.safe_load((CONTRACTS / "openapi_v2.yaml").read_text(encoding="utf-8"))
+        expected_v2 = {
+            f"/api/v2{path}": {m.upper() for m in ops if m.lower() in {"get", "post", "put", "delete", "patch"}}
+            for path, ops in spec_v2["paths"].items()
         }
 
         with _make_client() as client:
             live_schema = client.app.openapi()
-        actual = {
+        actual_all = {
             path: {m.upper() for m in ops if m.lower() in {"get", "post", "put", "delete", "patch"}}
             for path, ops in live_schema["paths"].items()
         }
-        assert actual == expected, f"Mismatch:\nmissing={set(expected)-set(actual)}\nextra={set(actual)-set(expected)}"
-        assert len(actual) == 22
+        actual_v1 = {p: ops for p, ops in actual_all.items() if p.startswith("/api/v1/")}
+        actual_v2 = {p: ops for p, ops in actual_all.items() if p.startswith("/api/v2/")}
+
+        assert actual_v1 == expected_v1, f"v1 Mismatch:\nmissing={set(expected_v1)-set(actual_v1)}\nextra={set(actual_v1)-set(expected_v1)}"
+        assert len(actual_v1) == 22
+        assert actual_v2 == expected_v2, f"v2 Mismatch:\nmissing={set(expected_v2)-set(actual_v2)}\nextra={set(actual_v2)-set(expected_v2)}"
+        assert len(actual_v2) == 10
+        assert len(actual_all) == 32
 
 
 class TestEndpointsAndContracts:

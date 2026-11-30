@@ -1,2 +1,4 @@
 artifacts/bundle/*.json text eol=lf
 mock/bundle/*.json text eol=lf
+registry/*.json text eol=lf
+registry/checksums.sha256 text eol=lf

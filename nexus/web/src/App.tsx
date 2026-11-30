@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { BookOpen, Compass, Download, FlaskConical, Palette, ShieldCheck } from "lucide-react";
 import {
-  fetchApiBundleSnapshot,
   fetchApiHealth,
+  fetchCoreBundleSnapshot,
+  fetchRouteBundlePatch,
   getApiBaseUrl,
   postApiExportMarkdown,
   resolveDataMode,
+  routeNeedsHydration,
   type ApiHealthPayload,
 } from "./api/client";
 import type { NexusBundleData, PartialNexusBundle, SectionErrorMap, SectionStatusMap } from "./types/bundle";
@@ -86,6 +88,7 @@ export function App({
 
   const [exportedMd, setExportedMd] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [routeLoading, setRouteLoading] = useState<string | null>(null);
 
   const triggerReload = useCallback(() => setReloadTick((n) => n + 1), []);
 
@@ -142,7 +145,7 @@ export function App({
         setApiConnected(true);
         setApiHealth(health);
         setApiHealthError(null);
-        return fetchApiBundleSnapshot(apiBase, ctrl.signal, health);
+        return fetchCoreBundleSnapshot(apiBase, ctrl.signal, health);
       })
       .then((snap) => {
         if (ctrl.signal.aborted || !snap) return;
@@ -169,6 +172,30 @@ export function App({
 
     return () => ctrl.abort();
   }, [apiBase, effectiveMode, initialBundle, reloadTick]);
+
+  useEffect(() => {
+    if (!apiMode || initialBundle || loading || !apiConnected || !bundleState) return;
+    if (!routeNeedsHydration(route, bundleState, sectionErrors)) {
+      setRouteLoading(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    setRouteLoading(route);
+    fetchRouteBundlePatch(route, apiBase, ctrl.signal, apiHealth)
+      .then((patch) => {
+        if (ctrl.signal.aborted) return;
+        setBundleState((prev) => (prev ? { ...prev, ...patch.bundlePatch } : prev));
+        setSectionErrors((prev) => ({ ...prev, ...patch.errorsPatch }));
+        setSectionStatuses((prev) => ({ ...prev, ...patch.statusesPatch }));
+        setRouteLoading(null);
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) {
+          setRouteLoading(null);
+        }
+      });
+    return () => ctrl.abort();
+  }, [apiBase, apiConnected, apiHealth, apiMode, bundleState, initialBundle, loading, route, sectionErrors]);
 
   useEffect(() => {
     if (bookmarks.length === 0) {
@@ -286,6 +313,20 @@ export function App({
           reason={apiHealthError ?? "Could not reach verified NEXUS API."}
           onRetry={triggerReload}
         />
+      );
+    }
+
+    if (apiMode && routeLoading === route) {
+      return (
+        <WidgetCard
+          title="NEXUS // Loading Section Slice"
+          question="Hydrating verified endpoints on demand for this view."
+          source={`${apiBase}${route}`}
+        >
+          <div className="py-6 text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
+            Fetching verified analytical payload...
+          </div>
+        </WidgetCard>
       );
     }
 

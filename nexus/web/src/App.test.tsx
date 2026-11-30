@@ -154,4 +154,43 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
     expect(screen.queryByText("DEMO FIXTURE")).toBeNull();
     expect(screen.queryByText(/Explore the evidence from 699,960/i)).toBeNull();
   });
+
+  it("defers heavy lab API fetches at boot and hydrates lazily per route (Phase 2E)", async () => {
+    cleanup();
+    const calledUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      calledUrls.push(url);
+      const jsonResp = (payload: unknown) =>
+        new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { "Content-Type": "application/json", "X-Bundle-Is-Mock": "false", "X-Data-Status": "DERIVED" },
+        });
+      if (url.endsWith("/health")) {
+        return jsonResp({ status: "ok", bundle_version: "1.0.0", bundle_hash: "a".repeat(64), gate_version: "1.2.0", uptime_s: 0.1 });
+      }
+      if (url.endsWith("/overview")) return jsonResp(MOCK_BUNDLE.overview);
+      if (url.endsWith("/uncertainty")) return jsonResp({ candidates: MOCK_BUNDLE.uncertainty.rows });
+      if (url.includes("/discoveries")) return jsonResp({ items: MOCK_BUNDLE.discoveries, next_cursor: null });
+      if (url.endsWith("/ensemble")) return jsonResp(MOCK_BUNDLE.ensemble);
+      if (url.endsWith("/models")) return jsonResp({ models: MOCK_BUNDLE.models.rows });
+      if (url.endsWith("/models/graph")) return jsonResp(MOCK_BUNDLE.modelGraph);
+      if (url.endsWith("/models/correlations")) return jsonResp(MOCK_BUNDLE.corrMatrix);
+      return new Response("Not found", { status: 404 });
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText(/Explore the evidence from 699,960/i)).toBeTruthy();
+    });
+    expect(calledUrls.length).toBe(5);
+    expect(calledUrls.some((u) => u.includes("/models") || u.includes("/features"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Models$/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Strong Collinearity Pairs/i)).toBeTruthy();
+    });
+    expect(calledUrls.some((u) => u.endsWith("/models"))).toBe(true);
+    expect(calledUrls.some((u) => u.endsWith("/models/correlations"))).toBe(true);
+  });
 });

@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_BUNDLE_DIR = ROOT / "nexus" / "mock" / "bundle"
 REAL_BUNDLE_DIR = ROOT / "nexus" / "artifacts" / "bundle"
+DEFAULT_REGISTRY_DIR = ROOT / "nexus" / "registry"
 
 
 def _parse_bool(raw: str | None, default: bool = False) -> bool:
@@ -33,6 +34,8 @@ class Settings:
     bundle_dir: Path = DEFAULT_BUNDLE_DIR
     strict_startup: bool = False
     require_real_data: bool = False
+    registry_dir: Path = DEFAULT_REGISTRY_DIR
+    stale_after_hours: float | None = None
     cors_origins: tuple[str, ...] = (
         "http://127.0.0.1:4174",
         "http://127.0.0.1:5174",
@@ -102,6 +105,10 @@ def get_settings() -> Settings:
     require_real = _parse_bool(os.environ.get("NEXUS_REQUIRE_REAL_DATA"), default=False)
     default_dir = REAL_BUNDLE_DIR if require_real else DEFAULT_BUNDLE_DIR
     bundle_dir = Path(bundle_env).resolve() if bundle_env else default_dir
+    reg_env = os.environ.get("NEXUS_REGISTRY_DIR", "").strip()
+    registry_dir = Path(reg_env).resolve() if reg_env else DEFAULT_REGISTRY_DIR
+    stale_env = os.environ.get("NEXUS_STALE_AFTER_HOURS", "").strip()
+    stale_after_hours = float(stale_env) if stale_env else None
     strict = _parse_bool(os.environ.get("NEXUS_STRICT_STARTUP"), default=False)
     rate_limit = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "600"))
     cors_env = os.environ.get("NEXUS_CORS_ORIGINS", "").strip()
@@ -112,6 +119,8 @@ def get_settings() -> Settings:
         bundle_dir=bundle_dir,
         strict_startup=strict,
         require_real_data=require_real,
+        registry_dir=registry_dir,
+        stale_after_hours=stale_after_hours,
         cors_origins=cors,
         rate_limit_per_min=max(1, rate_limit),
     )

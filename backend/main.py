@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Literal, Optional
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.db import (
@@ -60,6 +61,7 @@ from backend.schemas import (
 )
 from backend.surrogate_scorer import SurrogateEngine, get_surrogate_engine
 from backend.telemetry import NexusMetricsRegistry
+from backend.v2.router import router as v2_router
 
 
 _RATE_LIMITER = InMemorySlidingWindowRateLimiter()
@@ -118,11 +120,11 @@ def _check_rate_limit(client_host: str, limit_per_min: int, max_clients: int) ->
 
 
 def _is_auth_protected_request(request: Request) -> bool:
-    """Protect all /api/* routes except /api/health (and CORS preflight OPTIONS) when auth is enabled."""
+    """Protect all /api/* routes except /api/health and /api/v2/health when auth is enabled."""
     if request.method == "OPTIONS":
         return False
     path = request.url.path.rstrip("/") or "/"
-    return path.startswith("/api/") and path != "/api/health"
+    return path.startswith("/api/") and path not in {"/api/health", "/api/v2/health"}
 
 
 def _parse_cors_origins() -> List[str]:
@@ -182,12 +184,14 @@ app = FastAPI(
     ),
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=512)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_parse_cors_origins(),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-NEXUS-API-Key"],
+    expose_headers=["X-Data-Status"],
 )
 
 
@@ -239,11 +243,21 @@ async def nexus_security_middleware(request: Request, call_next: Any) -> Respons
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if "x-data-status" not in response.headers:
+        if response.status_code == 503:
+            response.headers["X-Data-Status"] = "UNAVAILABLE"
+        elif request.url.path in {"/api/score", "/api/score/sweep", "/api/counterfactual", "/api/simulate-threshold", "/api/v2/score"} and response.status_code == 200:
+            response.headers["X-Data-Status"] = "SIMULATED"
+        elif request.url.path.startswith("/api/"):
+            response.headers["X-Data-Status"] = "DERIVED"
     if (
-        expected_key and request.url.path.startswith("/api/") and request.url.path.rstrip("/") != "/api/health"
-    ) or request.url.path.startswith("/api/score") or request.url.path.startswith("/api/counterfactual") or request.url.path.startswith("/api/simulate-threshold"):
+        expected_key and request.url.path.startswith("/api/") and request.url.path.rstrip("/") not in {"/api/health", "/api/v2/health"}
+    ) or request.url.path.startswith("/api/score") or request.url.path.startswith("/api/counterfactual") or request.url.path.startswith("/api/simulate-threshold") or request.url.path.startswith("/api/v2/score") or request.url.path.startswith("/api/v2/audit"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+app.include_router(v2_router)
 
 
 @app.get("/api/health")
