@@ -15,8 +15,13 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from sklearn.model_selection import StratifiedKFold
+
 import baseline  # noqa: E402
+from ensemble import run_strict_nested_stacking_protocol  # noqa: E402
 from features import _smoothed_woe_te  # noqa: E402
+from research.stats_helpers import calibration_profile, paired_fold_delta_summary  # noqa: E402
+from research.track_data_synth import compute_exact_24col_duplicates  # noqa: E402
 from utils import (  # noqa: E402
     DATA_DIR,
     OOF_DIR,
@@ -242,3 +247,117 @@ def test_kaggle_notebook_structure_and_syntax() -> None:
     assert "/kaggle/input/playground-series-s6e11" in full_src
     assert "credit_card_fraud_2026.csv" in full_src
     assert "validate_submission" in full_src
+
+
+def test_strict_nested_stacking_val_label_isolation_synthetic() -> None:
+    """Prove outer validation labels cannot influence universe filter, Spearman dedup, HPs, or weights."""
+    rng = np.random.default_rng(42)
+    n = 600
+    y = np.r_[np.ones(45, dtype=np.int32), np.zeros(n - 45, dtype=np.int32)]
+    rng.shuffle(y)
+    signal = np.where(y == 1, 0.72, 0.08)
+    m0 = np.clip(signal + rng.normal(0.0, 0.06, n), 1e-4, 1 - 1e-4)
+    m1 = np.clip(m0 + rng.normal(0.0, 0.002, n), 1e-4, 1 - 1e-4)
+    m2 = np.clip(signal + rng.normal(0.0, 0.08, n), 1e-4, 1 - 1e-4)
+    m3 = np.clip(rng.uniform(0.01, 0.5, n), 1e-4, 1 - 1e-4)
+    oof_mat = np.column_stack([m0, m1, m2, m3])
+    names = ["strong_a", "near_clone", "diverse_b", "noise_c"]
+    splits = list(StratifiedKFold(n_splits=3, shuffle=True, random_state=42).split(np.zeros(n), y))
+
+    man1, pred_tuned_1, pred_fixed_1 = run_strict_nested_stacking_protocol(
+        oof_mat,
+        y,
+        names,
+        splits,
+        r_cuts=(0.995, 0.98),
+        c_grid=(0.05, 0.25),
+        fixed_r_cut=0.995,
+        fixed_c=0.10,
+        min_rank_auc=0.70,
+        inner_splits=2,
+        seed=42,
+    )
+
+    # Corrupt validation labels strictly inside outer fold 0
+    y_corrupt = y.copy()
+    va0 = splits[0][1]
+    y_corrupt[va0] = 1 - y_corrupt[va0]
+    man2, pred_tuned_2, pred_fixed_2 = run_strict_nested_stacking_protocol(
+        oof_mat,
+        y_corrupt,
+        names,
+        splits,
+        r_cuts=(0.995, 0.98),
+        c_grid=(0.05, 0.25),
+        fixed_r_cut=0.995,
+        fixed_c=0.10,
+        min_rank_auc=0.70,
+        inner_splits=2,
+        seed=42,
+    )
+
+    f0_1, f0_2 = man1["fold_manifests"][0], man2["fold_manifests"][0]
+    assert f0_1["inner_selected_r_cut"] == f0_2["inner_selected_r_cut"]
+    assert f0_1["inner_selected_C"] == f0_2["inner_selected_C"]
+    assert f0_1["tuned_kept_models"] == f0_2["tuned_kept_models"]
+    assert f0_1["top_fold_weights"] == f0_2["top_fold_weights"]
+    assert float(np.max(np.abs(pred_tuned_1[va0] - pred_tuned_2[va0]))) == 0.0
+    assert float(np.max(np.abs(pred_fixed_1[va0] - pred_fixed_2[va0]))) == 0.0
+
+
+def test_dynamic_exact_duplicate_detection_synthetic() -> None:
+    """Verify ML-02 duplicate checker detects actual duplicates instead of returning hardcoded zeros."""
+    X_tr = pd.DataFrame({"a": [1.0, 2.0, 1.0, 3.0, 1.0], "b": ["x", "y", "x", "z", "x"]})
+    X_te = pd.DataFrame({"a": [1.0, 9.0, 1.0, 2.0], "b": ["x", "q", "x", "y"]})
+    dups = compute_exact_24col_duplicates(X_tr, X_te, ["a", "b"])
+    assert dups["exact_24col_dups_train"] == 2
+    assert dups["exact_24col_dups_test"] == 1
+    assert dups["exact_24col_test_in_train"] == 3
+
+
+def test_calibration_profile_separation_quantile_vs_fixed() -> None:
+    """Verify quantile & fixed-width ECE/Brier detect miscalibration while rank AUC stays monotone-invariant."""
+    rng = np.random.default_rng(7)
+    n = 4000
+    z = rng.normal(-3.5, 1.5, size=n)
+    p_true = 1.0 / (1.0 + np.exp(-z))
+    y = (rng.random(n) < p_true).astype(np.int32)
+    p_miscal = 1.0 / (1.0 + np.exp(-(z + 2.0)))
+
+    cal_good = calibration_profile(y, p_true, n_bins=15)
+    cal_bad = calibration_profile(y, p_miscal, n_bins=15)
+    assert abs(cal_good["roc_auc"] - cal_bad["roc_auc"]) < 1e-10
+    assert cal_bad["ece_quantile15"] > cal_good["ece_quantile15"] * 5.0
+    assert cal_bad["ece_fixed15"] > cal_good["ece_fixed15"] * 5.0
+    assert cal_bad["brier"] > cal_good["brier"]
+    assert abs(cal_bad["cal_intercept"]) > abs(cal_good["cal_intercept"]) + 1.0
+
+
+def test_m6_manifests_and_statistical_audit_artifacts() -> None:
+    """Verify committed M6 provenance, nested stacking, calibration separation, and BH-FDR manifests."""
+    paired = paired_fold_delta_summary([0.91, 0.92, 0.93, 0.90, 0.94], [0.90, 0.91, 0.92, 0.89, 0.93])
+    assert paired["wins"] == 5 and paired["mean_delta"] > 0.0 and paired["t_ci_95"][0] > 0.0
+
+    nested_man = json.loads((REP_DIR / "nested_stack_manifest.json").read_text(encoding="utf-8"))
+    assert nested_man["protocol_version"] == "2.2-M6-strict-nested"
+    assert len(nested_man["fold_manifests"]) == 5
+    assert 0.9490 < nested_man["strict_tuned_nested"]["oof_roc_auc"] < 0.9500
+    assert 0.9490 < nested_man["strict_fixed_hp_nested"]["oof_roc_auc"] < 0.9500
+
+    prov = json.loads((REP_DIR / "external_data_provenance.json").read_text(encoding="utf-8"))
+    assert prov["record_overlap_audit"]["dup24_train_in_orig"] == 0
+    assert prov["record_overlap_audit"]["dup24_test_in_orig"] == 0
+    assert len(prov["external_dataset"]["sha256"]) == 64
+    assert len(prov["competition_datasets"]["train_csv"]["sha256"]) == 64
+
+    diag = json.loads((REP_DIR / "final_imbalanced_diagnostics.json").read_text(encoding="utf-8"))
+    cal_cmp = diag["calibration_comparison"]
+    assert cal_cmp["slot1_ensemble"]["calibration_metrics"]["pooled_ece_fixed15"] > 0.0
+    assert len(cal_cmp["slot1_ensemble"]["fold_records"]) == 5
+
+    exp_audit = json.loads((REP_DIR / "experiment_statistical_audit.json").read_text(encoding="utf-8"))
+    assert exp_audit["n_paired_comparisons"] >= 10
+    assert exp_audit["autopsy_eval_scope_counts"]["fold0_probe"] >= 1
+    for rec in exp_audit["comparisons"]:
+        assert 0.0 <= rec["p_value"] <= 1.0
+        assert 0.0 <= rec["fdr_q_value"] <= 1.0

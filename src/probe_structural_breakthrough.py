@@ -1,3 +1,5 @@
+import argparse
+import hashlib
 import json
 import os
 import time
@@ -21,10 +23,14 @@ from sklearn.preprocessing import OneHotEncoder
 from build_view_d import CAT_COLS_VD, add_view_d_static_features, build_view_d_fold, load_oracle_arrays
 from tune_view_d_fold0 import EXACT_CODEBOOK_9
 from utils import (
+    BIN_FLAGS,
+    DATA_DIR,
     N_SPLITS,
     OOF_DIR,
+    RAW_CAT_COLS,
     REP_DIR,
     SEED,
+    find_original_data_path,
     free_mem,
     get_cv_splits,
     load_original_data,
@@ -112,11 +118,152 @@ def run_collision_audit(X_raw: pd.DataFrame, y: np.ndarray, X_test_raw: pd.DataF
         "dup24_test": te_dups_24,
         "dup24_test_in_train": te_in_tr_24,
         "dup24_train_in_orig": tr_in_or_24,
+        "dup24_test_in_orig": te_in_or_24,
         "top8_train_uniq": int(len(s8_tr)),
         "top8_dup_rate_pct": round(tr_dup_rate, 2),
         "top8_test_in_train_pct": round(cov_te_in_tr, 2),
         "top8_train_in_orig_pct": round(cov_tr_in_or, 2),
     }
+
+
+def _sha256_file(path) -> str:
+    """Compute hex SHA-256 digest using bounded 4 MiB streaming chunks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(4 * 1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _nearest_standardized_l2_vs_orig(
+    X_comp: pd.DataFrame,
+    X_orig: pd.DataFrame,
+    num_bin_cols: list[str],
+    sample_n: int = 5000,
+    seed: int = SEED,
+) -> dict:
+    """Compute exact minimum standardized L2 distance from a stratified sample to all 20k orig rows."""
+    rng = np.random.default_rng(seed)
+    idx = np.sort(rng.choice(len(X_comp), size=min(sample_n, len(X_comp)), replace=False))
+    comp_mat = X_comp.iloc[idx][num_bin_cols].astype(np.float64).values
+    orig_mat = X_orig[num_bin_cols].astype(np.float64).values
+    mu = orig_mat.mean(axis=0, keepdims=True)
+    sd = np.maximum(orig_mat.std(axis=0, keepdims=True), 1e-6)
+    z_comp = (comp_mat - mu) / sd
+    z_orig = (orig_mat - mu) / sd
+
+    orig_sq = np.sum(z_orig * z_orig, axis=1)
+    min_dists = np.empty(len(z_comp), dtype=np.float64)
+    for start in range(0, len(z_comp), 500):
+        blk = z_comp[start : start + 500]
+        blk_sq = np.sum(blk * blk, axis=1, keepdims=True)
+        dist_sq = np.maximum(blk_sq + orig_sq[None, :] - 2.0 * (blk @ z_orig.T), 0.0)
+        min_dists[start : start + len(blk)] = np.sqrt(np.min(dist_sq, axis=1))
+
+    return {
+        "sample_size": int(len(z_comp)),
+        "feature_count": int(len(num_bin_cols)),
+        "exact_zero_distance_count": int(np.sum(min_dists <= 1e-9)),
+        "min_l2": round(float(np.min(min_dists)), 6),
+        "p01_l2": round(float(np.quantile(min_dists, 0.01)), 6),
+        "p05_l2": round(float(np.quantile(min_dists, 0.05)), 6),
+        "median_l2": round(float(np.median(min_dists)), 6),
+    }
+
+
+def build_external_data_provenance(
+    X_raw: pd.DataFrame,
+    y: np.ndarray,
+    X_test_raw: pd.DataFrame,
+    features: list[str],
+    collision_res: dict | None = None,
+) -> dict:
+    """Audit SHA-256 fingerprints, schema parity, and exact/near-duplicate contamination vs external 20k data."""
+    t0 = time.time()
+    orig_path = find_original_data_path()
+    if orig_path is None:
+        raise FileNotFoundError("Original dataset credit_card_fraud_2026.csv not found")
+    orig_loaded = load_original_data(features)
+    assert orig_loaded is not None
+    X_orig, y_orig = orig_loaded
+
+    if collision_res is None:
+        collision_res = run_collision_audit(X_raw, y, X_test_raw, features)
+
+    num_bin_cols = [c for c in features if c not in RAW_CAT_COLS]
+    cat_parity = {
+        c: {
+            "orig_levels": int(X_orig[c].nunique()),
+            "comp_train_levels": int(X_raw[c].nunique()),
+            "unseen_in_orig": sorted(set(X_orig[c].astype(str).unique()) - set(X_raw[c].astype(str).unique())),
+        }
+        for c in RAW_CAT_COLS
+    }
+
+    provenance = {
+        "provenance_version": "2.2-M6",
+        "external_dataset": {
+            "name": "Credit Card Fraud Detection 2026 (S6E11 Base Reference)",
+            "path": str(orig_path.as_posix()),
+            "license": "CC0 / Public Kaggle Playground Series Seed Dataset",
+            "rows": int(len(X_orig)),
+            "positives": int(y_orig.sum()),
+            "fraud_rate": round(float(y_orig.mean()), 6),
+            "sha256": _sha256_file(orig_path),
+        },
+        "competition_datasets": {
+            "train_csv": {
+                "path": str((DATA_DIR / "train.csv").as_posix()),
+                "rows": int(len(X_raw)),
+                "positives": int(y.sum()),
+                "fraud_rate": round(float(y.mean()), 6),
+                "sha256": _sha256_file(DATA_DIR / "train.csv"),
+            },
+            "test_csv": {
+                "path": str((DATA_DIR / "test.csv").as_posix()),
+                "rows": int(len(X_test_raw)),
+                "sha256": _sha256_file(DATA_DIR / "test.csv"),
+            },
+            "sample_submission_csv": {
+                "path": str((DATA_DIR / "sample_submission.csv").as_posix()),
+                "sha256": _sha256_file(DATA_DIR / "sample_submission.csv"),
+            },
+        },
+        "record_overlap_audit": {
+            **collision_res,
+            "near_duplicate_std_l2_train_vs_orig": _nearest_standardized_l2_vs_orig(X_raw, X_orig, num_bin_cols, sample_n=5000),
+            "near_duplicate_std_l2_test_vs_orig": _nearest_standardized_l2_vs_orig(X_test_raw, X_orig, num_bin_cols, sample_n=5000),
+        },
+        "feature_mapping_and_parity": {
+            "exact_schema_24_col_match": list(X_orig.columns) == list(X_raw.columns) == list(features),
+            "categorical_parity": cat_parity,
+        },
+        "label_and_leakage_governance": {
+            "oracle_scripts": ["src/train_orig_oracle.py", "src/train_orig_oracle_v2.py"],
+            "training_rows_used": "Strictly external 20,000 rows (y_orig); competition train labels y NEVER enter oracle fits.",
+            "raw_appending_decision": "Rejected in ADR-0005 (-0.000220 OOF AUC) due to copula Frobenius divergence (0.22047) and balance-bin shift.",
+            "permitted_usage": "Permitted public external reference data per Kaggle Playground Series rules; strictly used as fixed pre-competition prior oracle logits.",
+        },
+        "runtime_sec": round(time.time() - t0, 2),
+    }
+    out_path = REP_DIR / "external_data_provenance.json"
+    out_path.write_text(json.dumps(provenance, indent=2), encoding="utf-8")
+
+    # Synchronize dup24_test_in_orig into structural_breakthrough_probe.json if present
+    sb_path = REP_DIR / "structural_breakthrough_probe.json"
+    if sb_path.exists():
+        sb = json.loads(sb_path.read_text(encoding="utf-8"))
+        sb["collision_audit"] = collision_res
+        sb_path.write_text(json.dumps(sb, indent=2), encoding="utf-8")
+
+    print(
+        f"[M6 External Provenance] dup24_train_in_orig={collision_res['dup24_train_in_orig']} | "
+        f"dup24_test_in_orig={collision_res['dup24_test_in_orig']} | "
+        f"min_std_l2_tr={provenance['record_overlap_audit']['near_duplicate_std_l2_train_vs_orig']['min_l2']} -> {out_path}",
+        flush=True,
+    )
+    free_mem(X_orig, y_orig)
+    return provenance
 
 
 def run_sparse_ohe_lr(
@@ -369,5 +516,21 @@ def main() -> None:
     print(f"\nSaved {out_json} in {payload['total_time_s']}s", flush=True)
 
 
+def run_provenance_audit_only() -> dict:
+    """Execute read-only exact/approximate overlap and SHA-256 provenance audit without GPU retraining."""
+    X_raw, y, X_test_raw, _, features = load_raw_data()
+    return build_external_data_provenance(X_raw, y, X_test_raw, features)
+
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Structural Breakthrough Probes & M6 External Data Provenance Audit")
+    parser.add_argument(
+        "--provenance-only",
+        action="store_true",
+        help="Run read-only external data SHA-256, exact 24-col, and near-duplicate L2 provenance audit only.",
+    )
+    args = parser.parse_args()
+    if args.provenance_only:
+        run_provenance_audit_only()
+    else:
+        main()

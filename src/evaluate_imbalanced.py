@@ -10,8 +10,9 @@ os.environ.setdefault("NUMEXPR_NUM_THREADS", "10")
 
 import numpy as np
 import pandas as pd
+import math
 from scipy.special import logit
-from scipy.stats import rankdata
+from scipy.stats import rankdata, t as student_t
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
@@ -22,7 +23,8 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from utils import DATA_DIR, OOF_DIR, REP_DIR, get_cv_splits
+from research.stats_helpers import calibration_profile, paired_fold_delta_summary
+from utils import DATA_DIR, OOF_DIR, REP_DIR, SEED, get_cv_splits
 
 warnings.filterwarnings("ignore")
 
@@ -103,6 +105,114 @@ def evaluate_imbalanced_predictions(
     }
 
 
+def _fold_summary_stats(values: list[float]) -> dict:
+    """Summarize fold-level distribution with mean, sample std, min, max, and 95% Student-t CI."""
+    arr = np.asarray(values, dtype=np.float64)
+    k = len(arr)
+    mean_v = float(np.mean(arr))
+    std_v = float(np.std(arr, ddof=1)) if k > 1 else 0.0
+    if k > 1 and std_v > 0.0:
+        half = float(student_t.ppf(0.975, df=k - 1)) * (std_v / math.sqrt(k))
+    else:
+        half = 0.0
+    return {
+        "mean": mean_v,
+        "std": std_v,
+        "min": float(np.min(arr)),
+        "max": float(np.max(arr)),
+        "t_ci_95": [mean_v - half, mean_v + half],
+    }
+
+
+def evaluate_fold_calibration_and_discrimination(
+    name: str,
+    y_true: np.ndarray,
+    y_score: np.ndarray,
+    splits: list,
+    *,
+    calibration_fit_scope: str,
+    n_bins: int = 15,
+) -> dict:
+    """Separate discrimination (ROC/PR-AUC) from probability quality (Brier/LogLoss/ECE) across folds."""
+    y_i = np.asarray(y_true, dtype=np.int32)
+    p_all = np.clip(np.asarray(y_score, dtype=np.float64), 1e-15, 1.0 - 1e-15)
+    pooled_cal = calibration_profile(y_i, p_all, n_bins=n_bins)
+
+    fold_records: list[dict] = []
+    for f_idx, (tr_idx, va_idx) in enumerate(splits):
+        y_va = y_i[va_idx]
+        p_va = p_all[va_idx]
+        cal_f = calibration_profile(y_va, p_va, n_bins=n_bins)
+        pr_auc_f = float(average_precision_score(y_va, p_va))
+        fold_records.append(
+            {
+                "fold": f_idx,
+                "n_tr": int(len(tr_idx)),
+                "n_va": int(len(va_idx)),
+                "pos_rate": float(y_va.mean()),
+                "pred_mean": cal_f["pred_mean"],
+                "roc_auc": cal_f["roc_auc"],
+                "pr_auc": pr_auc_f,
+                "brier": cal_f["brier"],
+                "logloss": cal_f["logloss"],
+                "ece_quantile15": cal_f["ece_quantile15"],
+                "mce_quantile15": cal_f["mce_quantile15"],
+                "ece_fixed15": cal_f["ece_fixed15"],
+                "mce_fixed15": cal_f["mce_fixed15"],
+                "cal_slope": cal_f["cal_slope"],
+                "cal_intercept": cal_f["cal_intercept"],
+            }
+        )
+
+    metric_keys = (
+        "roc_auc",
+        "pr_auc",
+        "brier",
+        "logloss",
+        "ece_quantile15",
+        "ece_fixed15",
+        "cal_slope",
+        "cal_intercept",
+    )
+    fold_summary = {
+        k: _fold_summary_stats([fr[k] for fr in fold_records])
+        for k in metric_keys
+    }
+
+    return {
+        "model": name,
+        "calibration_fit_scope": calibration_fit_scope,
+        "discrimination": {
+            "pooled_roc_auc": pooled_cal["roc_auc"],
+            "pooled_pr_auc": float(average_precision_score(y_i, p_all)),
+            "fold_roc_auc_summary": fold_summary["roc_auc"],
+            "fold_pr_auc_summary": fold_summary["pr_auc"],
+        },
+        "probability_quality": {
+            "pooled_brier": pooled_cal["brier"],
+            "pooled_brier_skill_score": pooled_cal["brier_skill_score"],
+            "pooled_logloss": pooled_cal["logloss"],
+            "fold_brier_summary": fold_summary["brier"],
+            "fold_logloss_summary": fold_summary["logloss"],
+        },
+        "calibration_metrics": {
+            "pooled_ece_quantile15": pooled_cal["ece_quantile15"],
+            "pooled_mce_quantile15": pooled_cal["mce_quantile15"],
+            "pooled_ece_fixed15": pooled_cal["ece_fixed15"],
+            "pooled_mce_fixed15": pooled_cal["mce_fixed15"],
+            "pooled_cal_slope": pooled_cal["cal_slope"],
+            "pooled_cal_intercept": pooled_cal["cal_intercept"],
+            "fold_ece_quantile15_summary": fold_summary["ece_quantile15"],
+            "fold_ece_fixed15_summary": fold_summary["ece_fixed15"],
+            "fold_cal_slope_summary": fold_summary["cal_slope"],
+            "fold_cal_intercept_summary": fold_summary["cal_intercept"],
+        },
+        "fold_records": fold_records,
+        "quantile_reliability_bins": pooled_cal["reliability_bins"],
+        "fixed_reliability_bins": pooled_cal["fixed_reliability_bins"],
+    }
+
+
 def reconstruct_slot1_oof(y: np.ndarray, splits: list) -> np.ndarray:
     """Deterministically reconstruct Slot 1 nested-CV OOF predictions (F1_Pruned_r0999_RankLogit_C0.10)."""
     results_path = REP_DIR / "item9_ensemble_results.json"
@@ -160,11 +270,45 @@ def main() -> None:
     res_slot1 = evaluate_imbalanced_predictions("F1_Pruned_r0999_RankLogit_C0.10", y, slot1_oof)
     res_single = evaluate_imbalanced_predictions("lgb_vd_3seed", y, lgb_3seed_oof)
 
+    cal_slot1 = evaluate_fold_calibration_and_discrimination(
+        "F1_Pruned_r0999_RankLogit_C0.10",
+        y,
+        slot1_oof,
+        splits,
+        calibration_fit_scope="LR meta-weights fit strictly on outer tr_idx; rankdata scaled per-partition predictors (no va_idx labels).",
+    )
+    cal_single = evaluate_fold_calibration_and_discrimination(
+        "lgb_vd_3seed",
+        y,
+        lgb_3seed_oof,
+        splits,
+        calibration_fit_scope="Equal logit-mean across 3 View-D LightGBM seeds fit on tr_idx (va_idx used for tree early stopping).",
+    )
+    res_slot1["calibration_audit"] = cal_slot1["calibration_metrics"]
+    res_single["calibration_audit"] = cal_single["calibration_metrics"]
+
+    calibration_models = {
+        "slot1_ensemble": cal_slot1,
+        "best_single_model": cal_single,
+    }
+    surr_oof_path = OOF_DIR.parent / "artifacts" / "surrogate" / "surrogate_oof.npy"
+    if surr_oof_path.exists():
+        surr_oof = np.load(surr_oof_path).astype(np.float64)
+        calibration_models["surrogate_model"] = evaluate_fold_calibration_and_discrimination(
+            "surrogate_0.80lgb_0.20gam",
+            y,
+            surr_oof,
+            splits,
+            calibration_fit_scope="0.80*logit(LGB_folds) + 0.20*logit(SplineGAM_folds) fit per tr_idx (zero global calibration fit).",
+        )
+
     for res in (res_slot1, res_single):
         print(
             f"\n=== [{res['model']}] ===\n"
             f"  ROC-AUC={res['roc_auc']:.6f} | PR-AUC={res['pr_auc']:.6f} ({res['pr_auc_lift_vs_random']:.1f}x prior) | "
-            f"Brier={res['brier_score']:.6f} | LogLoss={res['logloss']:.6f} | mean={res['pred_mean']:.6f}",
+            f"Brier={res['brier_score']:.6f} | LogLoss={res['logloss']:.6f} | "
+            f"ECEq15={res['calibration_audit']['pooled_ece_quantile15']:.6f} | "
+            f"ECEf15={res['calibration_audit']['pooled_ece_fixed15']:.6f} | mean={res['pred_mean']:.6f}",
             flush=True,
         )
         for tname, td in res["thresholds"].items():
@@ -175,9 +319,30 @@ def main() -> None:
                 flush=True,
             )
 
+    paired_slot1_vs_single = {
+        "roc_auc": paired_fold_delta_summary(
+            [r["roc_auc"] for r in cal_slot1["fold_records"]],
+            [r["roc_auc"] for r in cal_single["fold_records"]],
+            seed=SEED,
+        ),
+        "brier": paired_fold_delta_summary(
+            [r["brier"] for r in cal_slot1["fold_records"]],
+            [r["brier"] for r in cal_single["fold_records"]],
+            seed=SEED,
+        ),
+        "logloss": paired_fold_delta_summary(
+            [r["logloss"] for r in cal_slot1["fold_records"]],
+            [r["logloss"] for r in cal_single["fold_records"]],
+            seed=SEED,
+        ),
+    }
+
     payload = {
+        "protocol_version": "2.2-M6",
         "slot1_ensemble": res_slot1,
         "best_single_model": res_single,
+        "calibration_comparison": calibration_models,
+        "paired_slot1_vs_best_single": paired_slot1_vs_single,
         "runtime_sec": round(time.time() - t0, 2),
     }
     out_path = REP_DIR / "final_imbalanced_diagnostics.json"

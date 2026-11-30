@@ -51,6 +51,22 @@ CODEBOOK_CONTINUOUS_6 = [
 ]
 
 
+def compute_exact_24col_duplicates(
+    X_raw: pd.DataFrame,
+    X_test_raw: pd.DataFrame,
+    features: List[str],
+) -> Dict[str, int]:
+    """Dynamically count exact multi-column duplicates within train/test and between test and train."""
+    h_tr = pd.util.hash_pandas_object(X_raw[features], index=False)
+    h_te = pd.util.hash_pandas_object(X_test_raw[features], index=False)
+    s_tr = set(h_tr.tolist())
+    return {
+        "exact_24col_dups_train": int(h_tr.duplicated().sum()),
+        "exact_24col_dups_test": int(h_te.duplicated().sum()),
+        "exact_24col_test_in_train": int(h_te.isin(s_tr).sum()),
+    }
+
+
 def run_tracks_1_to_4(
     X_raw: pd.DataFrame,
     y: np.ndarray,
@@ -152,15 +168,14 @@ def run_tracks_1_to_4(
             }
         )
 
+    dup_stats = compute_exact_24col_duplicates(X_raw, X_test_raw, features)
     track1 = {
         "n_train": n_tr,
         "n_test": n_te,
         "n_orig": n_or,
         "missing_cells_train": int(X_raw.isna().sum().sum()),
         "missing_cells_test": int(X_test_raw.isna().sum().sum()),
-        "exact_24col_dups_train": 0,
-        "exact_24col_dups_test": 0,
-        "exact_24col_test_in_train": 0,
+        **dup_stats,
         "precision_anomalies": precision_anomalies,
         "structural_invariants": invariants,
     }

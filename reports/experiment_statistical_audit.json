@@ -1,0 +1,375 @@
+{
+  "audit_version": "2.2-M6",
+  "empirical_seed_noise_floor_ref": 7.3e-05,
+  "noise_floor_limitation": "epsilon=0.000073 represents observed View-C 3-seed std across LGB/XGB/Cat, NOT a formal hypothesis-test threshold. Paired fold t-tests, 95% Student-t/bootstrap CIs, and Benjamini-Hochberg FDR are reported below across 15 progression comparisons, while single-fold Fold-0 probes remain explicitly classified as non-confirmatory.",
+  "autopsy_eval_scope_counts": {
+    "5fold_oof": 24,
+    "cross_domain_transfer": 5,
+    "fold0_probe": 35
+  },
+  "fold0_exploratory_disclaimer": "35 Fold-0 probes in experiments_autopsy are single-split screening checks only (no cross-fold variance or FDR validity claimed).",
+  "fdr_method": "Benjamini-Hochberg",
+  "n_paired_comparisons": 15,
+  "comparisons": [
+    {
+      "comparison_id": "E01_Shallow_Tuning",
+      "stage": "Track 0-1",
+      "candidate": "lgb_L4_b1024",
+      "baseline": "baseline_lgb",
+      "description": "Raw tuned L4 b1024 vs starter baseline",
+      "full_oof_delta_auc": 0.002333,
+      "mean_fold_delta_auc": 0.002323,
+      "std_fold_delta_auc": 0.000481,
+      "fold_wins": "5/5",
+      "t_stat": 10.7915,
+      "p_value": 0.0004181754134660111,
+      "t_ci_95": [
+        0.001725,
+        0.002921
+      ],
+      "boot_ci_95": [
+        0.001968,
+        0.002722
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.0020908770673300557,
+      "fdr_significant_05": true
+    },
+    {
+      "comparison_id": "E02_ViewB_Features",
+      "stage": "View B",
+      "candidate": "lgb_view_b",
+      "baseline": "lgb_L4_b1024",
+      "description": "View B oracle+quantiles vs tuned raw L4",
+      "full_oof_delta_auc": 5.3e-05,
+      "mean_fold_delta_auc": 9.5e-05,
+      "std_fold_delta_auc": 0.000519,
+      "fold_wins": "3/5",
+      "t_stat": 0.4073,
+      "p_value": 0.7046305953236137,
+      "t_ci_95": [
+        -0.00055,
+        0.000739
+      ],
+      "boot_ci_95": [
+        -0.000314,
+        0.000447
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.7549613521324432,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E03_ViewC_Features",
+      "stage": "View C",
+      "candidate": "lgb_vc",
+      "baseline": "lgb_view_b",
+      "description": "View C pruned+groupby vs View B",
+      "full_oof_delta_auc": 0.000112,
+      "mean_fold_delta_auc": 0.000115,
+      "std_fold_delta_auc": 0.000305,
+      "fold_wins": "4/5",
+      "t_stat": 0.8454,
+      "p_value": 0.44547298429141813,
+      "t_ci_95": [
+        -0.000263,
+        0.000493
+      ],
+      "boot_ci_95": [
+        -0.000148,
+        0.000312
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.6074631603973883,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E04_ViewD_CodebookTE",
+      "stage": "View D",
+      "candidate": "lgb_vd",
+      "baseline": "lgb_vc",
+      "description": "View D exact codebook TE (m=10) vs View C",
+      "full_oof_delta_auc": 0.000563,
+      "mean_fold_delta_auc": 0.000566,
+      "std_fold_delta_auc": 0.000429,
+      "fold_wins": "4/5",
+      "t_stat": 2.9508,
+      "p_value": 0.04193467214623904,
+      "t_ci_95": [
+        3.3e-05,
+        0.001099
+      ],
+      "boot_ci_95": [
+        0.000188,
+        0.000856
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.08001080713145466,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E05_ViewDPlus_Ablation",
+      "stage": "View D+",
+      "candidate": "lgb_vdp",
+      "baseline": "lgb_vd",
+      "description": "View D+ extra counts vs View D on LightGBM",
+      "full_oof_delta_auc": 3.2e-05,
+      "mean_fold_delta_auc": 2.3e-05,
+      "std_fold_delta_auc": 6.9e-05,
+      "fold_wins": "4/5",
+      "t_stat": 0.7451,
+      "p_value": 0.49761835877074007,
+      "t_ci_95": [
+        -6.3e-05,
+        0.000109
+      ],
+      "boot_ci_95": [
+        -3.6e-05,
+        8e-05
+      ],
+      "exceeds_seed_noise_floor": false,
+      "fdr_q_value": 0.6220229484634251,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E06_ViewE_LGB_Transfer",
+      "stage": "View E",
+      "candidate": "lgb_ve",
+      "baseline": "lgb_vd",
+      "description": "View E orig v2 + 2-way TE vs View D on LightGBM",
+      "full_oof_delta_auc": -2.7e-05,
+      "mean_fold_delta_auc": -3.5e-05,
+      "std_fold_delta_auc": 0.000169,
+      "fold_wins": "2/5",
+      "t_stat": -0.4655,
+      "p_value": 0.6657807792782853,
+      "t_ci_95": [
+        -0.000245,
+        0.000175
+      ],
+      "boot_ci_95": [
+        -0.000167,
+        9.7e-05
+      ],
+      "exceeds_seed_noise_floor": false,
+      "fdr_q_value": 0.7549613521324432,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E07_LGB_3Seed_Bag",
+      "stage": "Multi-Seed",
+      "candidate": "lgb_vd_3seed",
+      "baseline": "lgb_vd",
+      "description": "3-seed logit bag vs single seed LightGBM View D",
+      "full_oof_delta_auc": 8.8e-05,
+      "mean_fold_delta_auc": 8e-05,
+      "std_fold_delta_auc": 9.1e-05,
+      "fold_wins": "4/5",
+      "t_stat": 1.9718,
+      "p_value": 0.11992387820775872,
+      "t_ci_95": [
+        -3.3e-05,
+        0.000193
+      ],
+      "boot_ci_95": [
+        1.1e-05,
+        0.000147
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.19987313034626453,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E08_XGB_ViewD_3Seed",
+      "stage": "Multi-Seed",
+      "candidate": "xgb_vd_3seed",
+      "baseline": "xgb_lg4_vc",
+      "description": "XGBoost View D 3-seed vs View C",
+      "full_oof_delta_auc": 0.000549,
+      "mean_fold_delta_auc": 0.000575,
+      "std_fold_delta_auc": 0.000412,
+      "fold_wins": "5/5",
+      "t_stat": 3.1212,
+      "p_value": 0.03548508088908814,
+      "t_ci_95": [
+        6.3e-05,
+        0.001086
+      ],
+      "boot_ci_95": [
+        0.000256,
+        0.000893
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.08001080713145466,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E09_Cat_ViewD_3Seed",
+      "stage": "Multi-Seed",
+      "candidate": "cat_vd_3seed",
+      "baseline": "cat_vc",
+      "description": "CatBoost View D 3-seed vs View C",
+      "full_oof_delta_auc": 0.000862,
+      "mean_fold_delta_auc": 0.000854,
+      "std_fold_delta_auc": 0.000651,
+      "fold_wins": "4/5",
+      "t_stat": 2.9333,
+      "p_value": 0.04267243047010915,
+      "t_ci_95": [
+        4.6e-05,
+        0.001662
+      ],
+      "boot_ci_95": [
+        0.000363,
+        0.001344
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.08001080713145466,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E10_Cat_ViewE_vs_ViewD",
+      "stage": "View E",
+      "candidate": "cat_ve_3seed",
+      "baseline": "cat_vd_3seed",
+      "description": "CatBoost View E 3-seed vs View D 3-seed",
+      "full_oof_delta_auc": -8.2e-05,
+      "mean_fold_delta_auc": -6e-05,
+      "std_fold_delta_auc": 0.000124,
+      "fold_wins": "1/5",
+      "t_stat": -1.0831,
+      "p_value": 0.33967889692411357,
+      "t_ci_95": [
+        -0.000214,
+        9.4e-05
+      ],
+      "boot_ci_95": [
+        -0.000171,
+        3e-06
+      ],
+      "exceeds_seed_noise_floor": false,
+      "fdr_q_value": 0.5095183453861704,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E11_SplineGAM_Upgrade",
+      "stage": "Spline-GAM",
+      "candidate": "spline_gam_vd_v2",
+      "baseline": "spline_gam",
+      "description": "Spline-GAM View D v2 vs raw Spline-GAM",
+      "full_oof_delta_auc": 0.002786,
+      "mean_fold_delta_auc": 0.002811,
+      "std_fold_delta_auc": 0.00056,
+      "fold_wins": "5/5",
+      "t_stat": 11.2185,
+      "p_value": 0.0003595466871866961,
+      "t_ci_95": [
+        0.002115,
+        0.003507
+      ],
+      "boot_ci_95": [
+        0.002384,
+        0.003226
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.0020908770673300557,
+      "fdr_significant_05": true
+    },
+    {
+      "comparison_id": "E12_Spline_ViewE",
+      "stage": "View E",
+      "candidate": "spline_gam_ve",
+      "baseline": "spline_gam_vd_v2",
+      "description": "Spline-GAM View E vs View D v2",
+      "full_oof_delta_auc": -4e-06,
+      "mean_fold_delta_auc": -6e-06,
+      "std_fold_delta_auc": 0.00013,
+      "fold_wins": "3/5",
+      "t_stat": -0.1086,
+      "p_value": 0.9187206646124823,
+      "t_ci_95": [
+        -0.000168,
+        0.000155
+      ],
+      "boot_ci_95": [
+        -0.000113,
+        8.9e-05
+      ],
+      "exceeds_seed_noise_floor": false,
+      "fdr_q_value": 0.9187206646124823,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E13_TabM_PLE_vs_PLR",
+      "stage": "TabM",
+      "candidate": "tabm_ple",
+      "baseline": "tabm_plr",
+      "description": "TabM piecewise-linear PLE vs PLR",
+      "full_oof_delta_auc": 0.001538,
+      "mean_fold_delta_auc": 0.001538,
+      "std_fold_delta_auc": 0.000929,
+      "fold_wins": "5/5",
+      "t_stat": 3.7045,
+      "p_value": 0.02075440297847427,
+      "t_ci_95": [
+        0.000385,
+        0.002691
+      ],
+      "boot_ci_95": [
+        0.000823,
+        0.002181
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.06226320893542281,
+      "fdr_significant_05": false
+    },
+    {
+      "comparison_id": "E14_EntityResMLP_ViewE",
+      "stage": "Neural",
+      "candidate": "nn_emb_ve",
+      "baseline": "nn",
+      "description": "EntityGatedResMLP View E + Brent vs raw MLP",
+      "full_oof_delta_auc": 0.006232,
+      "mean_fold_delta_auc": 0.005925,
+      "std_fold_delta_auc": 0.000746,
+      "fold_wins": "5/5",
+      "t_stat": 17.7707,
+      "p_value": 5.891467112673874e-05,
+      "t_ci_95": [
+        0.004999,
+        0.006851
+      ],
+      "boot_ci_95": [
+        0.005379,
+        0.006527
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.0008837200669010811,
+      "fdr_significant_05": true
+    },
+    {
+      "comparison_id": "E15_Slot1_Stacking",
+      "stage": "Stacking",
+      "candidate": "Slot1_Ensemble",
+      "baseline": "lgb_vd_3seed",
+      "description": "Slot 1 Rank-Logit (39 models) vs lgb_vd_3seed",
+      "full_oof_delta_auc": 0.000544,
+      "mean_fold_delta_auc": 0.000505,
+      "std_fold_delta_auc": 0.000188,
+      "fold_wins": "5/5",
+      "t_stat": 6.0128,
+      "p_value": 0.0038523077930127545,
+      "t_ci_95": [
+        0.000272,
+        0.000739
+      ],
+      "boot_ci_95": [
+        0.000354,
+        0.000649
+      ],
+      "exceeds_seed_noise_floor": true,
+      "fdr_q_value": 0.01444615422379783,
+      "fdr_significant_05": true
+    }
+  ]
+}

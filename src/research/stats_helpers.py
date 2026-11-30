@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import math
-from typing import Iterable, Tuple
+from typing import Iterable, Sequence, Tuple
 
 import numpy as np
 from scipy.special import expit, logit
-from scipy.stats import chi2_contingency, ks_2samp, mannwhitneyu, wasserstein_distance
+from scipy.stats import chi2_contingency, ks_2samp, mannwhitneyu, t as student_t, ttest_rel, wasserstein_distance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
@@ -196,27 +196,19 @@ def numeric_orig_vs_synth_metrics(orig_col: np.ndarray, synth_col: np.ndarray) -
     }
 
 
-def calibration_profile(y_true: np.ndarray, y_pred: np.ndarray, n_bins: int = 15) -> dict:
-    """Compute ECE, MCE, Brier, Brier Skill Score, LogLoss, logistic calibration slope/intercept, and reliability bins."""
-    y = np.asarray(y_true, dtype=np.int32)
-    p = np.clip(np.asarray(y_pred, dtype=np.float64), 1e-15, 1.0 - 1e-15)
-    base = float(y.mean())
-    brier = float(brier_score_loss(y, p))
-    brier_clim = base * (1.0 - base)
-    bss = float(1.0 - brier / brier_clim) if brier_clim > 0 else 0.0
-    ll = float(log_loss(y, p))
-    auc = float(roc_auc_score(y, p))
-
-    # Quantile reliability bins give balanced statistical resolution under 1.67% prior
-    edges = np.unique(np.quantile(p, np.linspace(0.0, 1.0, n_bins + 1)))
-    edges[0] = -np.inf
-    edges[-1] = np.inf
-    bin_ids = np.searchsorted(edges[1:-1], p, side="right")
+def _bin_calibration_stats(
+    y: np.ndarray, p: np.ndarray, edges: np.ndarray
+) -> Tuple[float, float, list[dict]]:
+    """Compute weighted ECE, MCE, and Wilson-CI reliability bins for monotonic bin edges."""
+    if len(edges) < 2:
+        return 0.0, 0.0, []
+    interior = edges[1:-1] if len(edges) > 2 else np.empty(0, dtype=np.float64)
+    bin_ids = np.searchsorted(interior, p, side="right")
     n_tot = float(len(y))
     ece = 0.0
     mce = 0.0
-    bins_out = []
-    for b in range(int(bin_ids.max()) + 1):
+    bins_out: list[dict] = []
+    for b in range(len(edges) - 1):
         mask = bin_ids == b
         cnt = int(mask.sum())
         if cnt == 0:
@@ -229,7 +221,9 @@ def calibration_profile(y_true: np.ndarray, y_pred: np.ndarray, n_bins: int = 15
         mce = max(mce, diff)
         bins_out.append(
             {
-                "bin": b,
+                "bin": len(bins_out),
+                "bin_low": None if np.isneginf(edges[b]) else float(edges[b]),
+                "bin_high": None if np.isposinf(edges[b + 1]) else float(edges[b + 1]),
                 "n": cnt,
                 "positives": pos,
                 "mean_pred": mean_p,
@@ -239,6 +233,32 @@ def calibration_profile(y_true: np.ndarray, y_pred: np.ndarray, n_bins: int = 15
                 "abs_error": float(diff),
             }
         )
+    return float(ece), float(mce), bins_out
+
+
+def calibration_profile(y_true: np.ndarray, y_pred: np.ndarray, n_bins: int = 15) -> dict:
+    """Compute quantile & fixed-width ECE/MCE, Brier, LogLoss, Cox slope/intercept, and reliability bins."""
+    y = np.asarray(y_true, dtype=np.int32)
+    p = np.clip(np.asarray(y_pred, dtype=np.float64), 1e-15, 1.0 - 1e-15)
+    base = float(y.mean())
+    brier = float(brier_score_loss(y, p))
+    brier_clim = base * (1.0 - base)
+    bss = float(1.0 - brier / brier_clim) if brier_clim > 0 else 0.0
+    ll = float(log_loss(y, p))
+    auc = float(roc_auc_score(y, p))
+
+    # Quantile reliability bins give balanced statistical resolution under 1.67% prior
+    q_edges = np.unique(np.quantile(p, np.linspace(0.0, 1.0, n_bins + 1)))
+    if len(q_edges) >= 2:
+        q_edges[0] = -np.inf
+        q_edges[-1] = np.inf
+    ece_q, mce_q, bins_q = _bin_calibration_stats(y, p, q_edges)
+
+    # Uniform probability-width bins assess probability calibration across tail deciles directly
+    f_edges = np.linspace(0.0, 1.0, n_bins + 1)
+    f_edges[0] = -np.inf
+    f_edges[-1] = np.inf
+    ece_f, mce_f, bins_f = _bin_calibration_stats(y, p, f_edges)
 
     # Cox logistic calibration intercept & slope: y ~ intercept + slope * logit(p)
     z = logit(np.clip(p, 1e-6, 1.0 - 1e-6)).reshape(-1, 1)
@@ -253,9 +273,63 @@ def calibration_profile(y_true: np.ndarray, y_pred: np.ndarray, n_bins: int = 15
         "brier_skill_score": bss,
         "logloss": ll,
         "pred_mean": float(p.mean()),
-        "ece_quantile15": float(ece),
-        "mce_quantile15": float(mce),
+        "ece_quantile15": ece_q,
+        "mce_quantile15": mce_q,
+        "ece_fixed15": ece_f,
+        "mce_fixed15": mce_f,
         "cal_slope": slope,
         "cal_intercept": intercept,
-        "reliability_bins": bins_out,
+        "reliability_bins": bins_q,
+        "fixed_reliability_bins": bins_f,
+    }
+
+
+def paired_fold_delta_summary(
+    cand_folds: Sequence[float],
+    base_folds: Sequence[float],
+    seed: int = 42,
+    n_boot: int = 2000,
+) -> dict:
+    """Compute paired fold-level delta mean, std, Student-t 95% CI, p-value, and bootstrap 95% CI."""
+    c_arr = np.asarray(cand_folds, dtype=np.float64)
+    b_arr = np.asarray(base_folds, dtype=np.float64)
+    if c_arr.shape != b_arr.shape or len(c_arr) == 0:
+        raise ValueError("cand_folds and base_folds must share equal non-empty shape")
+    deltas = c_arr - b_arr
+    k = len(deltas)
+    mean_d = float(np.mean(deltas))
+    std_d = float(np.std(deltas, ddof=1)) if k > 1 else 0.0
+    wins = int(np.sum(deltas > 0.0))
+
+    if k > 1 and std_d > 0.0:
+        se = std_d / math.sqrt(k)
+        t_crit = float(student_t.ppf(0.975, df=k - 1))
+        t_ci_low = mean_d - t_crit * se
+        t_ci_high = mean_d + t_crit * se
+        t_res = ttest_rel(c_arr, b_arr)
+        t_stat = float(t_res.statistic)
+        p_val = float(t_res.pvalue)
+    else:
+        t_ci_low = mean_d
+        t_ci_high = mean_d
+        t_stat = 0.0
+        p_val = 1.0 if mean_d == 0.0 else 0.0
+
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, k, size=(n_boot, k))
+    boot_means = deltas[idx].mean(axis=1)
+    boot_lo, boot_hi = [float(v) for v in np.quantile(boot_means, [0.025, 0.975])]
+
+    return {
+        "n_folds": k,
+        "cand_fold_scores": [float(v) for v in c_arr],
+        "base_fold_scores": [float(v) for v in b_arr],
+        "fold_deltas": [float(v) for v in deltas],
+        "mean_delta": mean_d,
+        "std_delta": std_d,
+        "wins": wins,
+        "t_stat": t_stat,
+        "p_value": p_val,
+        "t_ci_95": [float(t_ci_low), float(t_ci_high)],
+        "boot_ci_95": [boot_lo, boot_hi],
     }

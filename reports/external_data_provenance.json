@@ -1,0 +1,99 @@
+{
+  "provenance_version": "2.2-M6",
+  "external_dataset": {
+    "name": "Credit Card Fraud Detection 2026 (S6E11 Base Reference)",
+    "path": "playground-series-s6e11/External/credit_card_fraud_2026.csv",
+    "license": "CC0 / Public Kaggle Playground Series Seed Dataset",
+    "rows": 20000,
+    "positives": 339,
+    "fraud_rate": 0.01695,
+    "sha256": "4e32b1ad4880cae452d1f2e5aa53224d38eb913c185455c00a3759df5eb3da61"
+  },
+  "competition_datasets": {
+    "train_csv": {
+      "path": "playground-series-s6e11/train.csv",
+      "rows": 699960,
+      "positives": 11689,
+      "fraud_rate": 0.0167,
+      "sha256": "87eaa10b8d17a7e4f657b8da1c66242431338bdd8b6ad45861521ac0c0e9fbd5"
+    },
+    "test_csv": {
+      "path": "playground-series-s6e11/test.csv",
+      "rows": 299984,
+      "sha256": "10f516959020357b565abaaa4fd25baae97fc2f536d0805695bb7cc15c1660f0"
+    },
+    "sample_submission_csv": {
+      "path": "playground-series-s6e11/sample_submission.csv",
+      "sha256": "13fc6ed8b73de5329884ec490f2a0b750cf29a7cda772b78cfa0cf486f6f35fa"
+    }
+  },
+  "record_overlap_audit": {
+    "dup24_train": 0,
+    "dup24_test": 0,
+    "dup24_test_in_train": 0,
+    "dup24_train_in_orig": 0,
+    "dup24_test_in_orig": 0,
+    "top8_train_uniq": 518661,
+    "top8_dup_rate_pct": 25.9,
+    "top8_test_in_train_pct": 41.15,
+    "top8_train_in_orig_pct": 2.09,
+    "near_duplicate_std_l2_train_vs_orig": {
+      "sample_size": 5000,
+      "feature_count": 19,
+      "exact_zero_distance_count": 0,
+      "min_l2": 0.468996,
+      "p01_l2": 0.708099,
+      "p05_l2": 0.829216,
+      "median_l2": 1.188702
+    },
+    "near_duplicate_std_l2_test_vs_orig": {
+      "sample_size": 5000,
+      "feature_count": 19,
+      "exact_zero_distance_count": 0,
+      "min_l2": 0.372611,
+      "p01_l2": 0.692726,
+      "p05_l2": 0.833459,
+      "median_l2": 1.193841
+    }
+  },
+  "feature_mapping_and_parity": {
+    "exact_schema_24_col_match": true,
+    "categorical_parity": {
+      "merchant_category": {
+        "orig_levels": 12,
+        "comp_train_levels": 12,
+        "unseen_in_orig": []
+      },
+      "card_type": {
+        "orig_levels": 5,
+        "comp_train_levels": 5,
+        "unseen_in_orig": []
+      },
+      "auth_method": {
+        "orig_levels": 5,
+        "comp_train_levels": 5,
+        "unseen_in_orig": []
+      },
+      "channel": {
+        "orig_levels": 5,
+        "comp_train_levels": 5,
+        "unseen_in_orig": []
+      },
+      "device_type": {
+        "orig_levels": 8,
+        "comp_train_levels": 8,
+        "unseen_in_orig": []
+      }
+    }
+  },
+  "label_and_leakage_governance": {
+    "oracle_scripts": [
+      "src/train_orig_oracle.py",
+      "src/train_orig_oracle_v2.py"
+    ],
+    "training_rows_used": "Strictly external 20,000 rows (y_orig); competition train labels y NEVER enter oracle fits.",
+    "raw_appending_decision": "Rejected in ADR-0005 (-0.000220 OOF AUC) due to copula Frobenius divergence (0.22047) and balance-bin shift.",
+    "permitted_usage": "Permitted public external reference data per Kaggle Playground Series rules; strictly used as fixed pre-competition prior oracle logits."
+  },
+  "runtime_sec": 4.87
+}

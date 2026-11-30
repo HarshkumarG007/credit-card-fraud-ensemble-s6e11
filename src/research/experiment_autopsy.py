@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+EMPIRICAL_SEED_NOISE_FLOOR = 0.000073
 
 
 def _load_json(path: Path) -> Any:
@@ -627,3 +630,130 @@ def build_error_subgroups_audit(rep_dir: Path) -> Tuple[Dict[str, float], List[D
             }
         )
     return summary, buckets
+
+
+def _resolve_model_oof_file(oof_dir: Path, key: str) -> Path:
+    """Resolve candidate/baseline key to existing read-only OOF .npy array."""
+    if key == "baseline_lgb":
+        return oof_dir / "baseline_lgb_oof.npy"
+    return oof_dir / f"oof_{key}.npy"
+
+
+def build_experiment_statistical_audit(
+    rep_dir: Path,
+    oof_dir: Path,
+    data_dir: Path,
+) -> Dict[str, Any]:
+    """Audit 5-fold progression pairs with paired t-tests, 95% CIs, BH-FDR, and noise-floor classification."""
+    import numpy as np
+    import pandas as pd
+    from sklearn.metrics import roc_auc_score
+
+    from evaluate_imbalanced import reconstruct_slot1_oof
+    from research.stats_helpers import benjamini_hochberg, paired_fold_delta_summary
+    from utils import SEED, get_cv_splits
+
+    train = pd.read_csv(data_dir / "train.csv", usecols=["id", "is_fraud"])
+    y = train["is_fraud"].astype(np.int32).values
+    splits = get_cv_splits(y)
+
+    pairs = [
+        ("E01_Shallow_Tuning", "lgb_L4_b1024", "baseline_lgb", "Track 0-1", "Raw tuned L4 b1024 vs starter baseline"),
+        ("E02_ViewB_Features", "lgb_view_b", "lgb_L4_b1024", "View B", "View B oracle+quantiles vs tuned raw L4"),
+        ("E03_ViewC_Features", "lgb_vc", "lgb_view_b", "View C", "View C pruned+groupby vs View B"),
+        ("E04_ViewD_CodebookTE", "lgb_vd", "lgb_vc", "View D", "View D exact codebook TE (m=10) vs View C"),
+        ("E05_ViewDPlus_Ablation", "lgb_vdp", "lgb_vd", "View D+", "View D+ extra counts vs View D on LightGBM"),
+        ("E06_ViewE_LGB_Transfer", "lgb_ve", "lgb_vd", "View E", "View E orig v2 + 2-way TE vs View D on LightGBM"),
+        ("E07_LGB_3Seed_Bag", "lgb_vd_3seed", "lgb_vd", "Multi-Seed", "3-seed logit bag vs single seed LightGBM View D"),
+        ("E08_XGB_ViewD_3Seed", "xgb_vd_3seed", "xgb_lg4_vc", "Multi-Seed", "XGBoost View D 3-seed vs View C"),
+        ("E09_Cat_ViewD_3Seed", "cat_vd_3seed", "cat_vc", "Multi-Seed", "CatBoost View D 3-seed vs View C"),
+        ("E10_Cat_ViewE_vs_ViewD", "cat_ve_3seed", "cat_vd_3seed", "View E", "CatBoost View E 3-seed vs View D 3-seed"),
+        ("E11_SplineGAM_Upgrade", "spline_gam_vd_v2", "spline_gam", "Spline-GAM", "Spline-GAM View D v2 vs raw Spline-GAM"),
+        ("E12_Spline_ViewE", "spline_gam_ve", "spline_gam_vd_v2", "View E", "Spline-GAM View E vs View D v2"),
+        ("E13_TabM_PLE_vs_PLR", "tabm_ple", "tabm_plr", "TabM", "TabM piecewise-linear PLE vs PLR"),
+        ("E14_EntityResMLP_ViewE", "nn_emb_ve", "nn", "Neural", "EntityGatedResMLP View E + Brent vs raw MLP"),
+        ("E15_Slot1_Stacking", "Slot1_Ensemble", "lgb_vd_3seed", "Stacking", "Slot 1 Rank-Logit (39 models) vs lgb_vd_3seed"),
+    ]
+
+    slot1_oof = reconstruct_slot1_oof(y, splits)
+    oof_cache: Dict[str, np.ndarray] = {"Slot1_Ensemble": slot1_oof}
+
+    def _get_oof(name: str) -> np.ndarray:
+        if name not in oof_cache:
+            oof_cache[name] = np.load(_resolve_model_oof_file(oof_dir, name)).astype(np.float64)
+        return oof_cache[name]
+
+    records: List[Dict[str, Any]] = []
+    p_values: List[float] = []
+    for pair_id, cand, base, stage, desc in pairs:
+        p_c = _get_oof(cand)
+        p_b = _get_oof(base)
+        c_folds = [float(roc_auc_score(y[va], p_c[va])) for _, va in splits]
+        b_folds = [float(roc_auc_score(y[va], p_b[va])) for _, va in splits]
+        stats = paired_fold_delta_summary(c_folds, b_folds, seed=SEED)
+        full_delta = float(roc_auc_score(y, p_c)) - float(roc_auc_score(y, p_b))
+        p_values.append(stats["p_value"])
+        records.append(
+            {
+                "comparison_id": pair_id,
+                "stage": stage,
+                "candidate": cand,
+                "baseline": base,
+                "description": desc,
+                "full_oof_delta_auc": round(full_delta, 6),
+                "mean_fold_delta_auc": round(stats["mean_delta"], 6),
+                "std_fold_delta_auc": round(stats["std_delta"], 6),
+                "fold_wins": f"{stats['wins']}/{stats['n_folds']}",
+                "t_stat": round(stats["t_stat"], 4),
+                "p_value": stats["p_value"],
+                "t_ci_95": [round(x, 6) for x in stats["t_ci_95"]],
+                "boot_ci_95": [round(x, 6) for x in stats["boot_ci_95"]],
+                "exceeds_seed_noise_floor": abs(stats["mean_delta"]) >= EMPIRICAL_SEED_NOISE_FLOOR,
+            }
+        )
+
+    q_values = benjamini_hochberg(p_values)
+    for rec, qv in zip(records, q_values):
+        rec["fdr_q_value"] = qv
+        rec["fdr_significant_05"] = bool(qv < 0.05)
+
+    autopsy_rows = build_experiments_autopsy_rows(rep_dir)
+    scope_breakdown: Dict[str, int] = {}
+    for r in autopsy_rows:
+        sc = str(r["eval_scope"])
+        scope_breakdown[sc] = scope_breakdown.get(sc, 0) + 1
+
+    payload = {
+        "audit_version": "2.2-M6",
+        "empirical_seed_noise_floor_ref": EMPIRICAL_SEED_NOISE_FLOOR,
+        "noise_floor_limitation": (
+            "epsilon=0.000073 represents observed View-C 3-seed std across LGB/XGB/Cat, NOT a formal hypothesis-test threshold. "
+            "Paired fold t-tests, 95% Student-t/bootstrap CIs, and Benjamini-Hochberg FDR are reported below across 15 progression comparisons, "
+            "while single-fold Fold-0 probes remain explicitly classified as non-confirmatory."
+        ),
+        "autopsy_eval_scope_counts": scope_breakdown,
+        "fold0_exploratory_disclaimer": (
+            f"{scope_breakdown.get('fold0_probe', 0)} Fold-0 probes in experiments_autopsy are single-split screening checks only "
+            "(no cross-fold variance or FDR validity claimed)."
+        ),
+        "fdr_method": "Benjamini-Hochberg",
+        "n_paired_comparisons": len(records),
+        "comparisons": records,
+    }
+    out_path = rep_dir / "experiment_statistical_audit.json"
+    out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(f"[M6 ML-04 Audit] Evaluated {len(records)} 5-fold progression pairs with BH-FDR & 95% CIs -> {out_path}", flush=True)
+    return payload
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="NEXUS Experiment Autopsy & M6 Statistical Uncertainty Audit")
+    parser.add_argument("--audit-uncertainty", action="store_true", help="Write reports/experiment_statistical_audit.json")
+    args = parser.parse_args()
+    if args.audit_uncertainty:
+        import sys
+        _SRC = Path(__file__).resolve().parent.parent
+        if str(_SRC) not in sys.path:
+            sys.path.insert(0, str(_SRC))
+        from utils import DATA_DIR, OOF_DIR, REP_DIR
+        build_experiment_statistical_audit(REP_DIR, OOF_DIR, DATA_DIR)

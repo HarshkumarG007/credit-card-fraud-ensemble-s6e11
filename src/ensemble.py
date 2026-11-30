@@ -1,5 +1,7 @@
+import argparse
 import json
 import os
+import time
 import warnings
 
 os.environ.setdefault("OMP_NUM_THREADS", "10")
@@ -14,7 +16,9 @@ from scipy.special import expit, logit
 from scipy.stats import rankdata, spearmanr
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import log_loss, roc_auc_score
+from sklearn.model_selection import StratifiedKFold
 
+from research.stats_helpers import calibration_profile, paired_fold_delta_summary
 from utils import (
     DATA_DIR, N_SPLITS, OOF_DIR, REP_DIR, SEED, SUB_DIR,
     get_cv_splits, validate_submission,
@@ -44,6 +48,8 @@ def assign_model_family(name: str) -> str | None:
 
 def fast_auc(y_true: np.ndarray, y_score: np.ndarray, n_pos: int, n_neg: int) -> float:
     """Fast continuous Mann-Whitney ROC-AUC for inner optimizer loops."""
+    if n_pos <= 0 or n_neg <= 0:
+        return 0.5
     order = np.argsort(y_score, kind="quicksort")
     ranks = np.empty_like(order, dtype=np.float64)
     ranks[order] = np.arange(1, len(y_score) + 1)
@@ -154,6 +160,298 @@ def optimize_caruana_forward_auc(
         running_sum += X32[:, best_j]
 
     return counts / float(n_steps)
+
+
+def _rank_logit_matrix(P_part: np.ndarray) -> np.ndarray:
+    """Transform prediction columns into within-partition rank-logits using predictors only."""
+    n_rows = float(len(P_part))
+    ranks = rankdata(P_part, axis=0) / (n_rows + 1.0)
+    return logit(np.clip(ranks, 1e-6, 1.0 - 1e-6))
+
+
+def _fast_spearman_matrix(P_tr: np.ndarray) -> np.ndarray:
+    """Compute exact column-wise Spearman rank correlation matrix using training rows only."""
+    ranks = rankdata(P_tr, axis=0)
+    centered = ranks - ranks.mean(axis=0, keepdims=True)
+    stds = np.maximum(centered.std(axis=0, keepdims=True), 1e-12)
+    normed = centered / stds
+    corr = (normed.T @ normed) / float(len(P_tr))
+    return np.clip(corr, -1.0, 1.0)
+
+
+def select_dedup_models_in_fold(
+    oof_tr: np.ndarray,
+    y_tr: np.ndarray,
+    model_names: list[str],
+    r_cut: float | None,
+    min_rank_auc: float | None = MIN_RANK_AUC,
+) -> tuple[list[int], list[str], list[str], dict[str, float]]:
+    """Rank and deduplicate candidate models strictly using training-fold predictions and labels."""
+    n_pos = int((y_tr == 1).sum())
+    n_neg = int(len(y_tr) - n_pos)
+    tr_aucs = [fast_auc(y_tr, oof_tr[:, j], n_pos, n_neg) for j in range(len(model_names))]
+    auc_map = {model_names[j]: float(tr_aucs[j]) for j in range(len(model_names))}
+
+    eligible = [j for j in range(len(model_names)) if min_rank_auc is None or tr_aucs[j] >= min_rank_auc]
+    if not eligible:
+        eligible = list(range(len(model_names)))
+
+    ordered = sorted(eligible, key=lambda j: tr_aucs[j], reverse=True)
+    corr_tr = _fast_spearman_matrix(oof_tr)
+
+    kept_idxs: list[int] = []
+    dropped_names: list[str] = [model_names[j] for j in range(len(model_names)) if j not in eligible]
+    for idx_cand in ordered:
+        if r_cut is not None and any(corr_tr[idx_cand, k] > r_cut for k in kept_idxs):
+            dropped_names.append(model_names[idx_cand])
+        else:
+            kept_idxs.append(idx_cand)
+
+    kept_names = [model_names[j] for j in kept_idxs]
+    return kept_idxs, kept_names, dropped_names, auc_map
+
+
+def run_strict_nested_stacking_protocol(
+    oof_matrix: np.ndarray,
+    y: np.ndarray,
+    model_names: list[str],
+    splits: list[tuple[np.ndarray, np.ndarray]],
+    *,
+    r_cuts: tuple[float | None, ...] = (0.999, 0.997, 0.995),
+    c_grid: tuple[float, ...] = (0.05, 0.10, 0.25),
+    fixed_r_cut: float | None = 0.999,
+    fixed_c: float = 0.10,
+    min_rank_auc: float | None = MIN_RANK_AUC,
+    inner_splits: int = 3,
+    seed: int = SEED,
+) -> tuple[dict, np.ndarray, np.ndarray]:
+    """Execute strict outer-fold-isolated selection, inner-CV hyperparameter tuning, and stacking."""
+    t0 = time.time()
+    n_samples = len(y)
+    oof_nested_tuned = np.zeros(n_samples, dtype=np.float64)
+    oof_nested_fixed_hp = np.zeros(n_samples, dtype=np.float64)
+    fold_manifests: list[dict] = []
+
+    for f_idx, (tr_idx, va_idx) in enumerate(splits):
+        y_tr, y_va = y[tr_idx], y[va_idx]
+        p_tr_raw, p_va_raw = oof_matrix[tr_idx], oof_matrix[va_idx]
+
+        # Inner CV operates strictly on (tr_idx, y_tr); outer validation labels never enter.
+        skf_inner = StratifiedKFold(n_splits=inner_splits, shuffle=True, random_state=seed + f_idx)
+        inner_folds = list(skf_inner.split(np.zeros(len(tr_idx)), y_tr))
+
+        # Precompute strictly partition-isolated inner rank-logits & correlation matrices once per inner fold
+        inner_cache: list[dict] = []
+        for in_tr, in_va in inner_folds:
+            p_in_tr = p_tr_raw[in_tr]
+            y_in_tr = y_tr[in_tr]
+            n_pos_in = int((y_in_tr == 1).sum())
+            n_neg_in = int(len(y_in_tr) - n_pos_in)
+            aucs_in = [fast_auc(y_in_tr, p_in_tr[:, j], n_pos_in, n_neg_in) for j in range(len(model_names))]
+            elig_in = [j for j in range(len(model_names)) if min_rank_auc is None or aucs_in[j] >= min_rank_auc]
+            if not elig_in:
+                elig_in = list(range(len(model_names)))
+            ord_in = sorted(elig_in, key=lambda j: aucs_in[j], reverse=True)
+            corr_in = _fast_spearman_matrix(p_in_tr)
+
+            sel_by_r: dict[float | None, list[int]] = {}
+            for rc in r_cuts:
+                kept_in: list[int] = []
+                for idx_cand in ord_in:
+                    if rc is not None and any(corr_in[idx_cand, k] > rc for k in kept_in):
+                        continue
+                    kept_in.append(idx_cand)
+                sel_by_r[rc] = kept_in
+
+            inner_cache.append({
+                "y_in_tr": y_in_tr,
+                "in_va": in_va,
+                "rl_in_tr": _rank_logit_matrix(p_in_tr).astype(np.float32),
+                "rl_in_va": _rank_logit_matrix(p_tr_raw[in_va]).astype(np.float32),
+                "sel_by_r": sel_by_r,
+            })
+
+        grid_scores: list[dict] = []
+        c_sorted = sorted(float(c) for c in c_grid)
+        for rc in r_cuts:
+            lr_models = [LogisticRegression(C=c_sorted[0], warm_start=True, max_iter=200, tol=1e-3) for _ in inner_cache]
+            x_tr_slices = [np.ascontiguousarray(ic["rl_in_tr"][:, ic["sel_by_r"][rc]]) for ic in inner_cache]
+            x_va_slices = [np.ascontiguousarray(ic["rl_in_va"][:, ic["sel_by_r"][rc]]) for ic in inner_cache]
+            for c_val in c_sorted:
+                inner_oof = np.zeros(len(tr_idx), dtype=np.float64)
+                for k_in, ic in enumerate(inner_cache):
+                    lr_in = lr_models[k_in]
+                    lr_in.set_params(C=c_val)
+                    lr_in.fit(x_tr_slices[k_in], ic["y_in_tr"])
+                    inner_oof[ic["in_va"]] = lr_in.predict_proba(x_va_slices[k_in])[:, 1]
+                in_auc = float(roc_auc_score(y_tr, inner_oof))
+                in_ll = float(log_loss(y_tr, np.clip(inner_oof, 1e-15, 1.0 - 1e-15)))
+                grid_scores.append({"r_cut": rc, "C": c_val, "inner_oof_auc": in_auc, "inner_oof_logloss": in_ll})
+            del lr_models, x_tr_slices, x_va_slices
+
+        grid_scores.sort(key=lambda d: (d["inner_oof_auc"], -d["inner_oof_logloss"]), reverse=True)
+        best_hp = grid_scores[0]
+        del inner_cache
+        print(
+            f"  [Nested Audit Fold {f_idx}] inner_best=(r<={best_hp['r_cut']}, C={best_hp['C']}) | inner_AUC={best_hp['inner_oof_auc']:.6f}",
+            flush=True,
+        )
+
+        # Outer-fold final transforms, model selection, and fitting strictly on tr_idx
+        rl_tr = _rank_logit_matrix(p_tr_raw)
+        rl_va = _rank_logit_matrix(p_va_raw)
+
+        tuned_idxs, tuned_kept, tuned_dropped, tr_aucs = select_dedup_models_in_fold(
+            p_tr_raw, y_tr, model_names, r_cut=best_hp["r_cut"], min_rank_auc=min_rank_auc
+        )
+        lr_tuned = LogisticRegression(C=best_hp["C"], max_iter=1000)
+        lr_tuned.fit(rl_tr[:, tuned_idxs], y_tr)
+        va_pred_tuned = lr_tuned.predict_proba(rl_va[:, tuned_idxs])[:, 1]
+        oof_nested_tuned[va_idx] = va_pred_tuned
+
+        fixed_idxs, fixed_kept, fixed_dropped, _ = select_dedup_models_in_fold(
+            p_tr_raw, y_tr, model_names, r_cut=fixed_r_cut, min_rank_auc=min_rank_auc
+        )
+        lr_fixed = LogisticRegression(C=fixed_c, max_iter=1000)
+        lr_fixed.fit(rl_tr[:, fixed_idxs], y_tr)
+        va_pred_fixed = lr_fixed.predict_proba(rl_va[:, fixed_idxs])[:, 1]
+        oof_nested_fixed_hp[va_idx] = va_pred_fixed
+
+        tuned_cal = calibration_profile(y_va, va_pred_tuned, n_bins=15)
+        fixed_cal = calibration_profile(y_va, va_pred_fixed, n_bins=15)
+        top_weights = sorted(
+            [(tuned_kept[i], round(float(lr_tuned.coef_[0, i]), 5)) for i in range(len(tuned_kept))],
+            key=lambda kv: abs(kv[1]),
+            reverse=True,
+        )[:10]
+
+        fold_manifests.append({
+            "fold": f_idx,
+            "train_rows": int(len(tr_idx)),
+            "val_rows": int(len(va_idx)),
+            "train_positives": int(y_tr.sum()),
+            "val_positives": int(y_va.sum()),
+            "selection_scope": "outer_tr_idx_only",
+            "calibration_fit_scope": "lr_weights_fit_on_outer_tr_idx; rankdata_within_partition",
+            "inner_selected_r_cut": best_hp["r_cut"],
+            "inner_selected_C": best_hp["C"],
+            "inner_best_oof_auc": round(best_hp["inner_oof_auc"], 6),
+            "tuned_kept_count": len(tuned_kept),
+            "tuned_kept_models": tuned_kept,
+            "tuned_dropped_models": tuned_dropped,
+            "fixed_hp_kept_count": len(fixed_kept),
+            "fixed_hp_kept_models": fixed_kept,
+            "fixed_hp_dropped_models": fixed_dropped,
+            "top_fold_weights": dict(top_weights),
+            "top_tr_model": max(tr_aucs.items(), key=lambda kv: kv[1])[0],
+            "outer_val_tuned": {
+                "roc_auc": round(tuned_cal["roc_auc"], 6),
+                "logloss": round(tuned_cal["logloss"], 6),
+                "brier": round(tuned_cal["brier"], 6),
+                "ece_quantile15": round(tuned_cal["ece_quantile15"], 6),
+                "ece_fixed15": round(tuned_cal["ece_fixed15"], 6),
+            },
+            "outer_val_fixed_hp": {
+                "roc_auc": round(fixed_cal["roc_auc"], 6),
+                "logloss": round(fixed_cal["logloss"], 6),
+                "brier": round(fixed_cal["brier"], 6),
+                "ece_quantile15": round(fixed_cal["ece_quantile15"], 6),
+                "ece_fixed15": round(fixed_cal["ece_fixed15"], 6),
+            },
+        })
+
+    tuned_global = calibration_profile(y, oof_nested_tuned, n_bins=15)
+    fixed_global = calibration_profile(y, oof_nested_fixed_hp, n_bins=15)
+    manifest = {
+        "protocol_version": "2.2-M6-strict-nested",
+        "selection_guarantee": "Outer validation labels y[va_idx] strictly excluded from ranking, Spearman dedup, universe filtering, inner CV tuning, and meta-learner fitting.",
+        "n_candidate_models": len(model_names),
+        "n_outer_folds": len(splits),
+        "inner_cv_folds": inner_splits,
+        "search_grid": {"r_cuts": list(r_cuts), "c_grid": list(c_grid), "min_rank_auc": min_rank_auc},
+        "strict_tuned_nested": {
+            "oof_roc_auc": round(tuned_global["roc_auc"], 6),
+            "oof_logloss": round(tuned_global["logloss"], 6),
+            "oof_brier": round(tuned_global["brier"], 6),
+            "ece_quantile15": round(tuned_global["ece_quantile15"], 6),
+            "ece_fixed15": round(tuned_global["ece_fixed15"], 6),
+            "cal_slope": round(tuned_global["cal_slope"], 6),
+            "cal_intercept": round(tuned_global["cal_intercept"], 6),
+        },
+        "strict_fixed_hp_nested": {
+            "r_cut": fixed_r_cut,
+            "C": fixed_c,
+            "oof_roc_auc": round(fixed_global["roc_auc"], 6),
+            "oof_logloss": round(fixed_global["logloss"], 6),
+            "oof_brier": round(fixed_global["brier"], 6),
+            "ece_quantile15": round(fixed_global["ece_quantile15"], 6),
+            "ece_fixed15": round(fixed_global["ece_fixed15"], 6),
+        },
+        "fold_manifests": fold_manifests,
+        "upstream_non_nested_disclosures": [
+            "reports/pruned_view_b_cols.json (74/96 cols) pruned on splits[0] XGB+LGB gain (src/audit_view_b_importance.py) and reused across all 5 outer folds.",
+            "VIEW_D_SMOOTH_M=10.0 tuned on splits[0] (src/tune_view_d_fold0.py) before 5-fold View D training.",
+            "Level-1 early stopping monitors outer va_idx in train_lgb_zoo/train_multiseed_ve/train_nn_emb_ve (standard single-level CV).",
+            "src/train_multiseed_ve.py gates View E 3-seed bagging on global 5-fold OOF comparison vs View D.",
+        ],
+        "runtime_sec": round(time.time() - t0, 2),
+    }
+    return manifest, oof_nested_tuned, oof_nested_fixed_hp
+
+
+def run_nested_stack_audit() -> dict:
+    """Load read-only Level-1 OOF arrays and write reports/nested_stack_manifest.json without touching submissions."""
+    train = pd.read_csv(DATA_DIR / "train.csv", usecols=["id", "is_fraud"])
+    y = train["is_fraud"].astype(np.int32).values
+    splits = get_cv_splits(y)
+
+    ens_path = REP_DIR / "item9_ensemble_results.json"
+    if ens_path.exists():
+        ens_meta = json.loads(ens_path.read_text(encoding="utf-8"))
+        models = [row["model"] for row in ens_meta["individual_models"]]
+    else:
+        models = sorted(p.stem[len("oof_"):] for p in OOF_DIR.glob("oof_*.npy") if (OOF_DIR / f"pred_{p.stem[len('oof_'):]}.npy").exists())
+
+    oof_matrix = np.column_stack([np.load(OOF_DIR / f"oof_{m}.npy").astype(np.float64) for m in models])
+    manifest, oof_tuned, oof_fixed = run_strict_nested_stacking_protocol(oof_matrix, y, models, splits)
+
+    # Compare against frozen Slot 1 (F1_Pruned_r0999_RankLogit_C0.10) directly from kept models without mutating files
+    if ens_path.exists():
+        kept_v2 = list(ens_meta["dedup_cutoffs"]["r0999"]["kept"])
+        idx_map = {m: i for i, m in enumerate(models)}
+        kept_indices = [idx_map[m] for m in kept_v2]
+        oof_v2 = np.zeros(len(y), dtype=np.float64)
+        v2_fold_aucs, strict_fixed_fold_aucs, strict_tuned_fold_aucs = [], [], []
+        for f_idx, (tr_idx, va_idx) in enumerate(splits):
+            rl_tr = _rank_logit_matrix(oof_matrix[tr_idx][:, kept_indices])
+            rl_va = _rank_logit_matrix(oof_matrix[va_idx][:, kept_indices])
+            lr = LogisticRegression(C=0.10, max_iter=1000)
+            lr.fit(rl_tr, y[tr_idx])
+            oof_v2[va_idx] = lr.predict_proba(rl_va)[:, 1]
+            v2_fold_aucs.append(float(roc_auc_score(y[va_idx], oof_v2[va_idx])))
+            strict_fixed_fold_aucs.append(float(roc_auc_score(y[va_idx], oof_fixed[va_idx])))
+            strict_tuned_fold_aucs.append(float(roc_auc_score(y[va_idx], oof_tuned[va_idx])))
+        v2_auc = float(roc_auc_score(y, oof_v2))
+        v2_ll = float(log_loss(y, np.clip(oof_v2, 1e-15, 1.0 - 1e-15)))
+        manifest["frozen_slot1_comparison"] = {
+            "frozen_strategy": "F1_Pruned_r0999_RankLogit_C0.10",
+            "frozen_oof_auc": round(v2_auc, 6),
+            "frozen_oof_logloss": round(v2_ll, 6),
+            "selection_optimism_delta_auc_vs_strict_fixed": round(v2_auc - manifest["strict_fixed_hp_nested"]["oof_roc_auc"], 6),
+            "selection_optimism_delta_auc_vs_strict_tuned": round(v2_auc - manifest["strict_tuned_nested"]["oof_roc_auc"], 6),
+            "paired_strict_fixed_vs_frozen": paired_fold_delta_summary(strict_fixed_fold_aucs, v2_fold_aucs, seed=SEED),
+            "paired_strict_tuned_vs_frozen": paired_fold_delta_summary(strict_tuned_fold_aucs, v2_fold_aucs, seed=SEED),
+        }
+
+    out_path = REP_DIR / "nested_stack_manifest.json"
+    out_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print(
+        f"[M6 Nested Stack Audit] Frozen={manifest.get('frozen_slot1_comparison', {}).get('frozen_oof_auc')} | "
+        f"StrictFixed={manifest['strict_fixed_hp_nested']['oof_roc_auc']:.6f} | "
+        f"StrictTuned={manifest['strict_tuned_nested']['oof_roc_auc']:.6f} -> {out_path}",
+        flush=True,
+    )
+    return manifest
 
 
 def brentq_shift_only(z_vec: np.ndarray, target_mean: float) -> np.ndarray:
@@ -601,4 +899,14 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="NEXUS Level-2 Stacking & M6 Nested Integrity Audit")
+    parser.add_argument(
+        "--audit-nested-only",
+        action="store_true",
+        help="Run strict outer-fold-isolated nested stacking audit and write reports/nested_stack_manifest.json without modifying submissions.",
+    )
+    args = parser.parse_args()
+    if args.audit_nested_only:
+        run_nested_stack_audit()
+    else:
+        main()

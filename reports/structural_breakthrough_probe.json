@@ -4,6 +4,7 @@
     "dup24_test": 0,
     "dup24_test_in_train": 0,
     "dup24_train_in_orig": 0,
+    "dup24_test_in_orig": 0,
     "top8_train_uniq": 518661,
     "top8_dup_rate_pct": 25.9,
     "top8_test_in_train_pct": 41.15,

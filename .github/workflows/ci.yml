@@ -26,7 +26,7 @@ jobs:
 
       - name: Syntax check CI-safe modules
         run: |
-          python -m py_compile src/utils.py src/baseline.py src/features.py src/evaluate_imbalanced.py src/research/stats_helpers.py src/build_deep_notebook.py tests/test_pipeline.py
+          python -m py_compile src/utils.py src/baseline.py src/features.py src/ensemble.py src/evaluate_imbalanced.py src/research/stats_helpers.py src/research/track_data_synth.py src/build_deep_notebook.py tests/test_pipeline.py
 
       - name: Run data-independent verification suite
         run: |
