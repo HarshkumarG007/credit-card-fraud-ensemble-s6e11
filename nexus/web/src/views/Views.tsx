@@ -1109,18 +1109,25 @@ export function LabSummaryView({
     );
   }
 
+  const isMock = bundle.manifest.is_mock;
+  const kMin = bundle.manifest.tables[0]?.k_min ?? 50;
   return (
     <WidgetCard
       title="About NEXUS Boundaries & Attributions"
-      question="What is real, what is synthetic mock data, and what constraints hold?"
-      source="nexus/mock/bundle/manifest.json"
+      question="What is verified data, what is synthetic mock data, and what constraints hold?"
+      source={isMock ? "nexus/mock/bundle/manifest.json" : "/api/v1/health + manifest.json"}
     >
       <div className="space-y-2 text-xs leading-relaxed" style={{ color: "var(--nx-text-2)" }}>
         <p>
-          Competition benchmark: Kaggle Playground Series S6E11 (CC BY 4.0) paired with external reference features (CC0).
-          N1/N4 prototype renders strictly from gated synthetic mock aggregates (K_MIN = 50).
+          Competition benchmark: Kaggle Playground Series S6E11 (CC BY 4.0) paired with external reference features (CC0).{" "}
+          {isMock
+            ? `Currently rendering gated synthetic mock aggregates (K_MIN = ${kMin}, ${bundle.manifest.tables.length} tables).`
+            : `Currently rendering verified clean-room aggregate bundle v${bundle.manifest.bundle_version} (gate v${bundle.manifest.gate.version}, ${bundle.manifest.tables.length} SHA-256 verified tables, K_MIN = ${kMin}).`}
         </p>
-        <p>Every empirical claim in this benchmark reflects observational patterns inside synthetic data — association, not causation.</p>
+        <p>
+          Raw competition rows never cross into API responses or browser memory. Every empirical claim reflects
+          observational patterns inside gated synthetic-data aggregates — association, not causation.
+        </p>
       </div>
     </WidgetCard>
   );

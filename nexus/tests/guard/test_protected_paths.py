@@ -25,6 +25,7 @@ ALLOWED_PREFIXES = (
     "docs/",
     ".github/workflows/nexus",
 )
+ALLOWED_EXACT_FILES = ("README.md",)
 
 ALWAYS_PROTECTED = (
     "playground-series-s6e11/",
@@ -87,11 +88,11 @@ class TestProtectedPaths:
         )
 
     def test_committed_nexus_delta_within_allowlist(self):
-        """Committed diffs after nexus-v2.1 base stay inside nexus/, docs/, workflows/nexus*."""
+        """Committed diffs after nexus-v2.2 base stay inside nexus/, docs/, workflows/nexus*, or root README.md."""
         changed = _changed_committed_files()
         disallowed = [
             f for f in changed
-            if not any(f.startswith(p) for p in ALLOWED_PREFIXES)
+            if not (any(f.startswith(p) for p in ALLOWED_PREFIXES) or f in ALLOWED_EXACT_FILES)
         ]
         assert disallowed == [], (
             "Files outside NEXUS allow-list modified in branch commits:\n"

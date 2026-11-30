@@ -72,7 +72,7 @@ export function WidgetCard({ title, question, source, evidenceNote, children }: 
     >
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b pb-2.5" style={{ borderColor: "var(--nx-line)" }}>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold" style={{ fontFamily: "var(--nx-font-display)" }}>
+          <h2 className="text-base font-semibold break-words [overflow-wrap:anywhere]" style={{ fontFamily: "var(--nx-font-display)" }}>
             {title}
           </h2>
           <p className="mt-0.5 text-xs" style={{ color: "var(--nx-text-2)" }}>
