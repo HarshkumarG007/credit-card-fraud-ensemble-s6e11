@@ -76,7 +76,7 @@
 
 ### M6 — Final Submissions & Post-Deadline Retrospective
 - [x] **M6-1..M6-3 & M6-5:** Candidate pool frozen, Final A (`submission.csv`, `0.949422`) & Final B (`submission_rank_blend.csv`, `0.949371`, `r = 0.999283`) validated, Slot 1 deterministic reconstruction verified (`22.68s`), and all 12 docs finalized.
-- [ ] **M6-4 (Participant Check):** All candidate uploads verified on Kaggle (`V4=0.94960`, `V5=0.94958`, `V7=0.94939`, `V6=0.94904`; current rank `#1,825`); participant marks `2/2` checkboxes (`V5` + `V7`) on Kaggle Submissions UI before `2026-11-30 23:59 UTC`.
+- [x] **M6-4 (Participant Check):** All candidate uploads verified on Kaggle (`V4=0.94960`, `V5=0.94958`, `V7=0.94939`, `V6=0.94904`; `#1,825` snapshot); participant confirmed marking **`2/2` (`V5` + `V7`)** on Kaggle Submissions UI ahead of `2026-11-30 23:59 UTC` (`DONE`).
 - [ ] **M6-6 Retrospective (after `2026-11-30 23:59 UTC`):** Record final Private LB score/rank and CV–Private gap in `memory.md` after competition reveal.
 
 ---
