@@ -28,6 +28,7 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Features$/i }));
     expect(screen.getByRole("img", { name: /2D feature relationship network graph/i })).toBeTruthy();
+    expect(screen.getByText(/Out-of-Fold TreeSHAP Attribution Ranking/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /^Archetypes$/i }));
     expect(screen.getByRole("img", { name: /2D aggregated fraud archetype density heatmap/i })).toBeTruthy();
@@ -47,6 +48,7 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Validity$/i }));
     expect(screen.getByText(/adversarial_auc/i)).toBeTruthy();
+    expect(screen.getByText(/train_vs_test/i)).toBeTruthy();
   });
 
   it("supports /lab/discoveries/:id deep linking and Escape-key Evidence close", () => {

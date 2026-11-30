@@ -137,7 +137,7 @@ export function WidgetCard({ title, question, source, evidenceNote, children }: 
   );
 }
 
-export function SimulationBanner() {
+export function SimulationBanner({ surrogateAuc = 0.945336 }: { surrogateAuc?: number }) {
   return (
     <div
       role="note"
@@ -161,7 +161,7 @@ export function SimulationBanner() {
           <span className="font-semibold">Transparent Additive Surrogate Only — Not the 45-Model Stack</span>
         </div>
         <p className="mt-1 text-xs" style={{ color: "var(--nx-text-2)" }}>
-          Outputs derive strictly from user-supplied hypothetical scenarios over a raw-feature Spline-GAM table (0.945336 reference OOF AUC).
+          Outputs derive strictly from user-supplied hypothetical scenarios over a raw-feature Spline-GAM table ({surrogateAuc.toFixed(6)} reference OOF AUC).
           Not real customer transactions and never an automated fraud decision system.
         </p>
       </div>

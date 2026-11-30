@@ -332,3 +332,41 @@ export function LogitContributionBars({
     </div>
   );
 }
+
+export function ShapRankingBars({
+  items,
+}: {
+  items: { feature: string; mean_abs_shap: number; rank: number }[];
+}) {
+  const top = items.slice().sort((a, b) => a.rank - b.rank).slice(0, 10);
+  const maxShap = Math.max(1e-4, ...top.map((x) => x.mean_abs_shap));
+  return (
+    <div className="space-y-1.5" role="list" aria-label="Out-of-fold TreeSHAP feature attribution ranking">
+      {top.map((it) => {
+        const pct = Math.min(100, (it.mean_abs_shap / maxShap) * 100);
+        return (
+          <div key={it.feature} role="listitem" className="flex items-center gap-2 text-xs">
+            <span className="w-6 shrink-0 text-right nx-mono" style={{ color: "var(--nx-text-2)" }}>
+              #{it.rank}
+            </span>
+            <span className="w-36 shrink-0 truncate nx-mono" style={{ color: "var(--nx-text-1)" }}>
+              {it.feature}
+            </span>
+            <div className="h-3 flex-1 overflow-hidden rounded" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div
+                className="h-full rounded"
+                style={{
+                  width: `${pct.toFixed(1)}%`,
+                  backgroundColor: "var(--nx-cyan)",
+                }}
+              />
+            </div>
+            <span className="w-16 shrink-0 text-right nx-mono" style={{ color: "var(--nx-cyan)" }}>
+              {it.mean_abs_shap.toFixed(4)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

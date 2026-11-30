@@ -49,6 +49,42 @@ def _wait_ready(url: str, timeout_s: float = 25.0) -> None:
 def _assert_a11y(page, label: str, min_touch_px: int = 44) -> None:
     metrics = page.evaluate(
         """(minPx) => {
+            const parseRgba = (str) => {
+                const m = String(str || '').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/i);
+                if (!m) return null;
+                return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
+            };
+            const blend = (fg, bg) => {
+                const a = fg.a ?? 1;
+                return {
+                    r: fg.r * a + bg.r * (1 - a),
+                    g: fg.g * a + bg.g * (1 - a),
+                    b: fg.b * a + bg.b * (1 - a),
+                    a: 1,
+                };
+            };
+            const lum = (c) => {
+                const f = (v) => {
+                    const s = v / 255;
+                    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+                };
+                return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+            };
+            const bodyBg = parseRgba(getComputedStyle(document.body).backgroundColor) || { r: 6, g: 10, b: 18, a: 1 };
+            const effectiveBg = (el) => {
+                const layers = [];
+                let cur = el;
+                while (cur) {
+                    const c = parseRgba(getComputedStyle(cur).backgroundColor);
+                    if (c && c.a > 0) layers.push(c);
+                    cur = cur.parentElement;
+                }
+                let bg = bodyBg;
+                for (let i = layers.length - 1; i >= 0; i -= 1) {
+                    bg = blend(layers[i], bg);
+                }
+                return bg;
+            };
             const docW = document.documentElement.scrollWidth;
             const winW = window.innerWidth;
             const main = document.querySelector('#nexus-main');
@@ -57,12 +93,32 @@ def _assert_a11y(page, label: str, min_touch_px: int = 44) -> None:
             const undersized = buttons
                 .map(b => ({ text: (b.innerText || '').trim(), h: b.getBoundingClientRect().height }))
                 .filter(x => x.h > 0 && x.h < minPx - 0.5);
+            const lowContrast = [];
+            for (const el of document.querySelectorAll('h1, h2, h3, button, a')) {
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                const st = getComputedStyle(el);
+                const fg = parseRgba(st.color);
+                if (!fg || fg.a === 0) continue;
+                const bg = effectiveBg(el);
+                const fgBlended = blend(fg, bg);
+                const l1 = lum(fgBlended);
+                const l2 = lum(bg);
+                const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                const fontSize = parseFloat(st.fontSize) || 14;
+                const isLarge = fontSize >= 18 || (fontSize >= 14 && parseInt(st.fontWeight || '400', 10) >= 700);
+                const minReq = isLarge ? 3.0 : 4.5;
+                if (ratio < minReq) {
+                    lowContrast.push({ tag: el.tagName, text: (el.innerText || '').slice(0, 24), ratio: +ratio.toFixed(2), minReq });
+                }
+            }
             const txt = document.body.innerText || '';
             return {
                 overflow: docW - winW,
                 hasMain: Boolean(main),
                 hasNav: Boolean(nav),
                 undersized,
+                lowContrast,
                 hasNaN: txt.includes('NaN') || txt.includes('undefined'),
             };
         }""",
@@ -72,6 +128,7 @@ def _assert_a11y(page, label: str, min_touch_px: int = 44) -> None:
     assert metrics["hasMain"], f"Missing #nexus-main on {label}"
     assert metrics["hasNav"], f"Missing nav on {label}"
     assert metrics["undersized"] == [], f"Undersized buttons on {label}: {metrics['undersized']}"
+    assert metrics["lowContrast"] == [], f"WCAG AA contrast failures on {label}: {metrics['lowContrast']}"
     assert not metrics["hasNaN"], f"Rendered NaN/undefined on {label}"
 
 
@@ -151,6 +208,7 @@ def main() -> int:
 
             page.get_by_role("button", name="Features", exact=True).click()
             page.locator('canvas[data-spatial-scene="feature_network"]').wait_for()
+            page.get_by_text("Out-of-Fold TreeSHAP Attribution Ranking (T03)").wait_for()
             _assert_a11y(page, "real-features")
 
             page.get_by_role("button", name="Operating", exact=True).click()
@@ -163,16 +221,24 @@ def main() -> int:
 
             page.get_by_role("button", name="Validity", exact=True).click()
             page.get_by_text("leakage_permutation_max_delta").first.wait_for()
+            page.get_by_text("train_vs_test").wait_for()
             _assert_a11y(page, "real-validity")
 
             page.get_by_role("button", name="Simulator", exact=True).click()
             page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            page.get_by_text("0.942682 reference OOF AUC").wait_for()
             sliders = page.locator('input[type="range"]')
             sliders.first.fill("9")
             sliders.first.dispatch_event("change")
             page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
             page.screenshot(path=str(SHOTS_DIR / "n4b_real_sim_desktop.png"), full_page=False)
             _assert_a11y(page, "real-simulator")
+
+            # Keyboard Tab focuses Skip to content link and Light Theme preserves WCAG AA contrast
+            page.keyboard.press("Tab")
+            page.get_by_role("button", name="Theme: dark").click()
+            page.get_by_role("button", name="Theme: light").wait_for()
+            _assert_a11y(page, "real-simulator-light")
 
             page.get_by_role("button", name="Report", exact=True).click()
             page.get_by_text("/api/v1/report/export").wait_for()

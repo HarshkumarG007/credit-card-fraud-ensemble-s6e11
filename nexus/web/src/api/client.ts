@@ -110,6 +110,8 @@ interface ApiFeatureDetail {
   name: string;
   bins: { bin_index: number; bin_low: number; bin_high: number; logit: number; n: number }[];
   codebook: { unique_count: number; collision_rate: number; orig_overlap: number; n: number } | null;
+  shift?: NexusBundleData["shift"]["rows"];
+  shap_summary?: { feature: string; mean_abs_shap: number; rank: number; n: number }[];
 }
 
 export async function fetchApiBundleSnapshot(
@@ -171,30 +173,41 @@ export async function fetchApiBundleSnapshot(
     rejected: NexusBundleData["rejected"]["rows"];
   }>(15);
 
-  // Hydrate feature detail bins + codebook rows cleanly from /features/{name} for top 6 controls
+  // Hydrate feature detail bins, codebooks, shift, and TreeSHAP attributions for top 10 features
   const featureList = feats?.features ?? MOCK_BUNDLE.features.rows;
   const numericNames = featureList
     .filter((f) => (f as { type?: string; type_?: string }).type === "numeric" || (f as { type_?: string }).type_ === "numeric")
     .map((f) => f.name);
-  const topControlNames = (numericNames.length >= 6 ? numericNames : featureList.map((f) => f.name)).slice(0, 6);
+  const topDetailNames = (numericNames.length >= 6 ? numericNames : featureList.map((f) => f.name)).slice(0, 10);
   const featSettled = await Promise.allSettled(
-    topControlNames.map((fn) => fetchJson<ApiFeatureDetail>(`${base}/features/${encodeURIComponent(fn)}`, `Feature ${fn}`, signal))
+    topDetailNames.map((fn) => fetchJson<ApiFeatureDetail>(`${base}/features/${encodeURIComponent(fn)}`, `Feature ${fn}`, signal))
   );
   failedCount += featSettled.filter((r) => r.status === "rejected").length;
 
   const simRows: NexusBundleData["simulator"]["rows"] = [];
   const cbRows: NexusBundleData["codebooks"]["rows"] = [];
-  for (let i = 0; i < topControlNames.length; i += 1) {
+  const shapRows: NexusBundleData["shapSummary"]["rows"] = [];
+  let shiftRows: NexusBundleData["shift"]["rows"] | null = null;
+  for (let i = 0; i < topDetailNames.length; i += 1) {
     const res = featSettled[i];
     if (res.status === "fulfilled") {
-      for (const b of res.value.bins) {
-        simRows.push({ ...b, feature: res.value.name });
+      if (i < 6) {
+        for (const b of res.value.bins) {
+          simRows.push({ ...b, feature: res.value.name });
+        }
       }
       if (res.value.codebook) {
         cbRows.push({ feature: res.value.name, ...res.value.codebook });
       }
+      if (res.value.shap_summary && res.value.shap_summary.length > 0) {
+        shapRows.push(...res.value.shap_summary);
+      }
+      if (!shiftRows && res.value.shift && res.value.shift.length > 0) {
+        shiftRows = res.value.shift;
+      }
     }
   }
+  shapRows.sort((a, b) => a.rank - b.rank);
 
   const normalizedDiscoveries: MockDiscoveryRecord[] = disc
     ? disc.items.map((rec) => ({
@@ -244,6 +257,8 @@ export async function fetchApiBundleSnapshot(
       operating: tiers ? { rows: tiers.tiers } : MOCK_BUNDLE.operating,
       validity: val ? { rows: val.leakage_audits } : MOCK_BUNDLE.validity,
       rejected: val ? { rows: val.rejected } : MOCK_BUNDLE.rejected,
+      shift: shiftRows ? { rows: shiftRows } : MOCK_BUNDLE.shift,
+      shapSummary: shapRows.length > 0 ? { rows: shapRows } : MOCK_BUNDLE.shapSummary,
       simulator: simRows.length > 0 ? { ...MOCK_BUNDLE.simulator, rows: simRows } : MOCK_BUNDLE.simulator,
     },
   };

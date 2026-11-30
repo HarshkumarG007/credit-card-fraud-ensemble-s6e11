@@ -7,6 +7,7 @@ import {
   LogitContributionBars,
   PruningCurveSvg,
   ReliabilityCurveSvg,
+  ShapRankingBars,
   TerrainDensityHeatmapSvg,
 } from "../design/Charts2D";
 import { DataTableToggle, SimulationBanner, StatusChip, WidgetCard } from "../design/Primitives";
@@ -578,7 +579,7 @@ export function SimulatorView({
 
   return (
     <div className="space-y-4">
-      <SimulationBanner />
+      <SimulationBanner surrogateAuc={shownAuc} />
 
       {apiMode && apiError && (
         <div
@@ -843,6 +844,10 @@ export function LabSummaryView({
               rows={bundle.codebooks.rows}
             />
           </div>
+          <div className="mt-4 rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
+            <h3 className="mb-2 text-xs font-semibold">Out-of-Fold TreeSHAP Attribution Ranking (T03)</h3>
+            <ShapRankingBars items={bundle.shapSummary.rows} />
+          </div>
         </WidgetCard>
       </div>
     );
@@ -939,9 +944,9 @@ export function LabSummaryView({
     return (
       <div className="space-y-4">
         <WidgetCard
-          title="Leakage Audits & Rejected Hypotheses"
-          question="What failed testing cleanly or verified zero validation leakage?"
-          source="validity.json + rejected.json"
+          title="Leakage Audits, Rejected Hypotheses & Covariate Shift"
+          question="What failed testing cleanly, verified zero validation leakage, or measured shift?"
+          source="validity.json + rejected.json + shift.json"
         >
           <DataTableToggle
             caption="Leakage audit checks"
@@ -963,6 +968,16 @@ export function LabSummaryView({
               { key: "n", label: "Support n" },
             ]}
             rows={bundle.rejected.rows}
+          />
+          <DataTableToggle
+            caption="Covariate shift controls"
+            columns={[
+              { key: "comparison", label: "Comparison" },
+              { key: "adversarial_auc", label: "Adversarial AUC" },
+              { key: "label", label: "Classification" },
+              { key: "n", label: "Support n" },
+            ]}
+            rows={bundle.shift.rows}
           />
         </WidgetCard>
       </div>
