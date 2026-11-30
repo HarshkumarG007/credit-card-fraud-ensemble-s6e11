@@ -48,6 +48,190 @@ export function CandidateIntervalPlot({ candidates }: { candidates: UncertaintyP
   );
 }
 
+export function PruningCurveSvg({
+  points,
+}: {
+  points: { n_models: number; oof_auc: number }[];
+}) {
+  const minY = Math.min(...points.map((p) => p.oof_auc)) - 0.0005;
+  const maxY = Math.max(...points.map((p) => p.oof_auc)) + 0.0005;
+  const spanY = Math.max(1e-6, maxY - minY);
+  const w = 480;
+  const h = 150;
+  const px = (n: number) => 44 + ((n - 1) / Math.max(1, points.length - 1)) * (w - 64);
+  const py = (auc: number) => h - 24 - ((auc - minY) / spanY) * (h - 38);
+  const poly = points.map((p) => `${px(p.n_models).toFixed(1)},${py(p.oof_auc).toFixed(1)}`).join(" ");
+  const best = points.reduce((a, b) => (b.oof_auc > a.oof_auc ? b : a), points[0]);
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="w-full"
+      role="img"
+      aria-label="2D ensemble clone-pruning curve across model counts"
+    >
+      <line x1="44" y1="14" x2="44" y2={h - 24} stroke="var(--nx-line)" />
+      <line x1="44" y1={h - 24} x2={w - 20} y2={h - 24} stroke="var(--nx-line)" />
+      {poly && <polyline fill="none" stroke="var(--nx-cyan)" strokeWidth="2" points={poly} />}
+      {best && (
+        <g>
+          <circle cx={px(best.n_models)} cy={py(best.oof_auc)} r="4.5" fill="var(--nx-emerald)" />
+          <text
+            x={Math.min(w - 110, px(best.n_models) - 24)}
+            y={Math.max(14, py(best.oof_auc) - 8)}
+            fill="var(--nx-emerald)"
+            fontSize="9"
+            fontFamily="monospace"
+          >
+            peak n={best.n_models} ({best.oof_auc.toFixed(5)})
+          </text>
+        </g>
+      )}
+      <text x="44" y={h - 6} fill="var(--nx-text-2)" fontSize="9" fontFamily="monospace">
+        1 model
+      </text>
+      <text x={w - 68} y={h - 6} fill="var(--nx-text-2)" fontSize="9" fontFamily="monospace">
+        {points.length} models
+      </text>
+    </svg>
+  );
+}
+
+export function CorrelationHeatmapSvg({
+  names,
+  matrix,
+}: {
+  names: string[];
+  matrix: number[][];
+}) {
+  const k = Math.min(12, names.length);
+  const cell = 20;
+  const offset = 46;
+  const size = offset + k * cell + 10;
+
+  return (
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      className="w-full max-w-xs"
+      role="img"
+      aria-label="2D pairwise Spearman correlation matrix heatmap"
+    >
+      {names.slice(0, k).map((name, i) => (
+        <g key={name}>
+          <text x="4" y={offset + i * cell + 13} fill="var(--nx-text-2)" fontSize="8" fontFamily="monospace">
+            {name}
+          </text>
+          {names.slice(0, k).map((_, j) => {
+            const val = matrix[i]?.[j] ?? 0;
+            const alpha = Math.max(0.12, Math.min(0.95, (val - 0.75) / 0.25));
+            return (
+              <rect
+                key={`${i}-${j}`}
+                x={offset + j * cell}
+                y={offset + i * cell}
+                width={cell - 2}
+                height={cell - 2}
+                rx="2"
+                fill={`rgba(34, 211, 238, ${alpha.toFixed(2)})`}
+              >
+                <title>{`${names[i]} vs ${names[j]}: r=${val.toFixed(4)}`}</title>
+              </rect>
+            );
+          })}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export function FeatureNetwork2DSvg({
+  nodes,
+  edges,
+}: {
+  nodes: { name: string; univariate_auc: number }[];
+  edges: { feature_a: string; feature_b: string; status: string; log_odds_diff: number }[];
+}) {
+  const topNodes = nodes.slice(0, 12);
+  const pos = new Map<string, { x: number; y: number }>();
+  topNodes.forEach((n, idx) => {
+    const ang = (idx / topNodes.length) * Math.PI * 2 - Math.PI / 2;
+    pos.set(n.name, { x: 180 + Math.cos(ang) * 112, y: 145 + Math.sin(ang) * 102 });
+  });
+
+  return (
+    <svg
+      viewBox="0 0 360 290"
+      className="w-full max-w-md"
+      role="img"
+      aria-label="2D feature relationship network graph showing validated solid and exploratory dashed edges"
+    >
+      {edges.slice(0, 28).map((e, i) => {
+        const a = pos.get(e.feature_a);
+        const b = pos.get(e.feature_b);
+        if (!a || !b) return null;
+        const solid = e.status === "Validated";
+        return (
+          <line
+            key={i}
+            x1={a.x}
+            y1={a.y}
+            x2={b.x}
+            y2={b.y}
+            stroke={solid ? "var(--nx-emerald)" : "var(--nx-cyan)"}
+            strokeDasharray={solid ? undefined : "4 3"}
+            strokeOpacity={0.65}
+            strokeWidth={solid ? 1.8 : 1.1}
+          />
+        );
+      })}
+      {topNodes.map((n) => {
+        const p = pos.get(n.name)!;
+        return (
+          <g key={n.name}>
+            <circle cx={p.x} cy={p.y} r="7" fill="var(--nx-bg-1)" stroke="var(--nx-violet-400)" strokeWidth="1.8" />
+            <text x={p.x} y={p.y + 16} textAnchor="middle" fill="var(--nx-text-2)" fontSize="7.5" fontFamily="monospace">
+              {n.name.slice(0, 12)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export function TerrainDensityHeatmapSvg({
+  cells,
+}: {
+  cells: { x: number; y: number; n: number; fraud_rate: number }[];
+}) {
+  const cellPx = 24;
+  return (
+    <svg
+      viewBox="0 0 260 260"
+      className="w-full max-w-xs"
+      role="img"
+      aria-label="2D aggregated fraud archetype density heatmap with cell counts at least 50"
+    >
+      {cells.map((c, idx) => {
+        const alpha = Math.max(0.15, Math.min(0.95, c.fraud_rate * 3.0));
+        return (
+          <rect
+            key={idx}
+            x={10 + c.x * cellPx}
+            y={10 + c.y * cellPx}
+            width={cellPx - 2}
+            height={cellPx - 2}
+            rx="3"
+            fill={`rgba(244, 63, 94, ${alpha.toFixed(2)})`}
+          >
+            <title>{`Cell (${c.x},${c.y}) n=${c.n} fraud_rate=${(c.fraud_rate * 100).toFixed(2)}%`}</title>
+          </rect>
+        );
+      })}
+    </svg>
+  );
+}
+
 export function ReliabilityCurveSvg({
   points,
 }: {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BookOpen, Compass, FlaskConical, Palette, ShieldCheck } from "lucide-react";
+import { BookOpen, Compass, Download, FlaskConical, Palette, ShieldCheck } from "lucide-react";
+import { fetchApiHealth, isApiModeEnabled, postApiExportMarkdown } from "./api/client";
 import { MOCK_BUNDLE } from "./mock/bundleLoader";
 import {
   CommandCenterView,
@@ -39,6 +40,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   const initialParsed = parseBrowserRoute(
     initialRoute ?? (typeof window !== "undefined" ? window.location.pathname : "/")
   );
+  const apiMode = isApiModeEnabled();
   const [route, setRoute] = useState(initialParsed.route);
   const [selectedDiscovery, setSelectedDiscovery] = useState<string | null>(
     initialParsed.discoveryId ?? "D001"
@@ -46,11 +48,27 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   const [bookmarks, setBookmarks] = useState<string[]>(["D001"]);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [motionMode, setMotionMode] = useState<"full" | "reduced">("reduced");
+  const [apiConnected, setApiConnected] = useState(false);
+  const [exportedMd, setExportedMd] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.setAttribute("data-motion", motionMode);
   }, [theme, motionMode]);
+
+  useEffect(() => {
+    if (!apiMode) return;
+    fetchApiHealth()
+      .then(() => setApiConnected(true))
+      .catch(() => setApiConnected(false));
+  }, [apiMode]);
+
+  useEffect(() => {
+    if (!apiMode || route !== "/report" || bookmarks.length === 0) return;
+    postApiExportMarkdown(bookmarks)
+      .then((txt) => setExportedMd(txt))
+      .catch(() => setExportedMd(null));
+  }, [apiMode, route, bookmarks]);
 
   useEffect(() => {
     if (initialRoute) return;
@@ -67,8 +85,8 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     setRoute(nextPath);
     if (discoveryId) setSelectedDiscovery(discoveryId);
     if (!initialRoute && typeof window !== "undefined" && window.history?.pushState) {
-      const browserUrl = discoveryId ? `/lab/discoveries/${discoveryId}` : nextPath;
-      if (window.location.pathname !== browserUrl) {
+      const browserUrl = (discoveryId ? `/lab/discoveries/${discoveryId}` : nextPath) + window.location.search;
+      if (window.location.pathname + window.location.search !== browserUrl) {
         window.history.pushState(null, "", browserUrl);
       }
     }
@@ -76,6 +94,26 @@ export function App({ initialRoute }: { initialRoute?: string }) {
 
   const toggleBookmark = (id: string) => {
     setBookmarks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const fallbackMd = MOCK_BUNDLE.discoveries
+    .filter((d) => bookmarks.includes(d.discovery_id))
+    .map(
+      (d) =>
+        `## ${d.discovery_id}: ${d.title} [${d.status}]\n- Question: ${d.question}\n- Caveat: ${d.caveat}`
+    )
+    .join("\n\n");
+
+  const activeMd = apiMode && exportedMd ? exportedMd : fallbackMd;
+
+  const downloadMarkdown = () => {
+    const blob = new Blob([activeMd || "# NEXUS Empty Export\n"], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "nexus_report_export.md";
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const renderMain = () => {
@@ -105,23 +143,30 @@ export function App({ initialRoute }: { initialRoute?: string }) {
         />
       );
     }
-    if (route === "/sim") return <SimulatorView />;
+    if (route === "/sim") return <SimulatorView apiMode={apiMode} />;
     if (route === "/report") {
-      const selected = MOCK_BUNDLE.discoveries.filter((d) => bookmarks.includes(d.discovery_id));
-      const md = selected
-        .map(
-          (d) =>
-            `## ${d.discovery_id}: ${d.title} [${d.status}]\n- Question: ${d.question}\n- Caveat: ${d.caveat}`
-        )
-        .join("\n\n");
       return (
         <WidgetCard
           title="Markdown Report Export Preview"
           question="What content will be exported from bookmarked findings?"
-          source="discoveries.json (client preview)"
+          source={apiMode && exportedMd ? "/api/v1/report/export" : "discoveries.json (client preview)"}
         >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span style={{ color: "var(--nx-text-2)" }}>
+              Bookmarked findings: <strong className="nx-mono">{bookmarks.length}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={downloadMarkdown}
+              className="nx-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium"
+              style={{ backgroundColor: "var(--nx-cyan)", color: "#060A12" }}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Download Markdown</span>
+            </button>
+          </div>
           <pre className="overflow-x-auto rounded-lg p-3 text-xs nx-mono" style={{ backgroundColor: "var(--nx-glass)" }}>
-            {md || "Select discoveries to preview export."}
+            {activeMd || "Select discoveries to preview export."}
           </pre>
         </WidgetCard>
       );
@@ -148,9 +193,12 @@ export function App({ initialRoute }: { initialRoute?: string }) {
             </span>
             <span
               className="rounded px-2 py-0.5 text-[11px] nx-mono"
-              style={{ border: "1px solid var(--nx-line)", color: "var(--nx-amber)" }}
+              style={{
+                border: "1px solid var(--nx-line)",
+                color: apiConnected ? "var(--nx-emerald)" : "var(--nx-amber)",
+              }}
             >
-              N1 MOCK BUNDLE
+              {apiConnected ? "API CONNECTED (MOCK)" : "N1 MOCK BUNDLE"}
             </span>
           </div>
 

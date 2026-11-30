@@ -1,8 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DESIGN_TOKENS, type DiscoveryStatus } from "../design/tokens";
-import { CandidateIntervalPlot, LogitContributionBars, ReliabilityCurveSvg } from "../design/Charts2D";
+import {
+  CandidateIntervalPlot,
+  CorrelationHeatmapSvg,
+  FeatureNetwork2DSvg,
+  LogitContributionBars,
+  PruningCurveSvg,
+  ReliabilityCurveSvg,
+  TerrainDensityHeatmapSvg,
+} from "../design/Charts2D";
 import { DataTableToggle, SimulationBanner, StatusChip, WidgetCard } from "../design/Primitives";
 import { MOCK_BUNDLE, type MockDiscoveryRecord } from "../mock/bundleLoader";
+import { postApiSimulate } from "../api/client";
 
 export function DesignGalleryView({
   motionMode,
@@ -83,7 +92,7 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
   return (
     <div className="space-y-6">
       <WidgetCard
-        title="NEXUS // Read-Only Research Portal (N1 Mock Skeleton)"
+        title="NEXUS // Read-Only Research Portal"
         question="What is NEXUS, and what evidence sits inside the verified bundle?"
         source="nexus/mock/bundle/manifest.json"
         evidenceNote="Reads strictly aggregate tables validated at startup (K_MIN=50, zero row identifiers)."
@@ -118,7 +127,10 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
             </div>
           </div>
 
-          <div className="flex flex-col items-center justify-center rounded-xl p-4" style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}>
+          <div
+            className="flex flex-col items-center justify-center rounded-xl p-4"
+            style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}
+          >
             <svg viewBox="0 0 280 200" className="w-full max-w-xs" role="img" aria-label="2D SVG radial diagram of the six model families">
               <circle cx="140" cy="100" r="26" fill="none" stroke="var(--nx-cyan)" strokeWidth="2" />
               <text x="140" y="104" textAnchor="middle" fill="var(--nx-text-1)" fontSize="10" fontFamily="monospace">
@@ -140,7 +152,7 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
               })}
             </svg>
             <p className="mt-2 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
-              2D SVG radial placeholder (3D WebGL deferred to N4-7) · Bundle `{MOCK_BUNDLE.manifest.bundle_version}`
+              2D SVG radial fallback (R3F 3D deferred to N4-7) · Bundle `{MOCK_BUNDLE.manifest.bundle_version}`
             </p>
           </div>
         </div>
@@ -176,13 +188,23 @@ export function CommandCenterView({ onSelectDiscovery }: { onSelectDiscovery: (i
         ))}
       </div>
 
-      <WidgetCard
-        title="Candidate Uncertainty Comparison (95% CI Whiskers)"
-        question="Do Slot 1 and Slot 2 confidence intervals overlap relative to the single-model ceiling?"
-        source="uncertainty.json"
-      >
-        <CandidateIntervalPlot candidates={candidates} />
-      </WidgetCard>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <WidgetCard
+          title="Candidate Uncertainty Comparison (95% CI Whiskers)"
+          question="Do Slot 1 and Slot 2 confidence intervals overlap relative to the single-model ceiling?"
+          source="uncertainty.json"
+        >
+          <CandidateIntervalPlot candidates={candidates} />
+        </WidgetCard>
+
+        <WidgetCard
+          title="Ensemble Clone-Pruning Trajectory"
+          question="How does ensemble OOF ROC-AUC respond as redundant clones are pruned?"
+          source="ensemble.json"
+        >
+          <PruningCurveSvg points={MOCK_BUNDLE.ensemble.pruning_curve} />
+        </WidgetCard>
+      </div>
 
       <WidgetCard
         title="Bundle Integrity & Gate Attestation"
@@ -262,11 +284,15 @@ export function DiscoveriesView({
   onToggleBookmark: (id: string) => void;
 }) {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [compareIds, setCompareIds] = useState<[string, string]>(["D001", "D003"]);
   const filtered = MOCK_BUNDLE.discoveries.filter(
     (d) => statusFilter === "ALL" || d.status === statusFilter
   );
   const active: MockDiscoveryRecord | undefined =
     MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === selectedId) ?? filtered[0];
+
+  const cmpA = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[0]);
+  const cmpB = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[1]);
 
   return (
     <div className="space-y-4">
@@ -355,11 +381,69 @@ export function DiscoveriesView({
           </div>
         </WidgetCard>
       )}
+
+      <WidgetCard
+        title="Side-by-Side Discovery Comparison"
+        question="How do effect size, FDR q-value, and fold stability compare across two discoveries?"
+        source="discoveries.json"
+      >
+        <div className="mb-3 flex flex-wrap gap-3 text-xs">
+          <label className="flex items-center gap-2">
+            <span>Left:</span>
+            <select
+              aria-label="Compare left discovery"
+              value={compareIds[0]}
+              onChange={(e) => setCompareIds([e.target.value, compareIds[1]])}
+              className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
+              style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
+            >
+              {MOCK_BUNDLE.discoveries.map((d) => (
+                <option key={d.discovery_id} value={d.discovery_id}>
+                  {d.discovery_id} ({d.status})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <span>Right:</span>
+            <select
+              aria-label="Compare right discovery"
+              value={compareIds[1]}
+              onChange={(e) => setCompareIds([compareIds[0], e.target.value])}
+              className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
+              style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
+            >
+              {MOCK_BUNDLE.discoveries.map((d) => (
+                <option key={d.discovery_id} value={d.discovery_id}>
+                  {d.discovery_id} ({d.status})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
+          {[cmpA, cmpB].map((rec, i) =>
+            rec ? (
+              <div key={i} className="rounded-lg p-3 space-y-1.5" style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold nx-mono">{rec.discovery_id} ({rec.track})</span>
+                  <StatusChip status={rec.status} />
+                </div>
+                <p>{rec.title}</p>
+                <p className="nx-mono" style={{ color: "var(--nx-text-2)" }}>
+                  Effect: {rec.effect.value} ({rec.effect.unit}) · q={rec.test.q} · folds={rec.stability.folds_passing}/5 · n={rec.n}
+                </p>
+              </div>
+            ) : null
+          )}
+        </div>
+      </WidgetCard>
     </div>
   );
 }
 
-export function SimulatorView() {
+export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
   const controlFeatures = useMemo(
     () => Array.from(new Set(MOCK_BUNDLE.simulator.rows.map((r) => r.feature))).slice(0, 6),
     []
@@ -367,25 +451,48 @@ export function SimulatorView() {
   const [bins, setBins] = useState<Record<string, number>>(() =>
     Object.fromEntries(controlFeatures.map((f, idx) => [f, (idx + 3) % 10]))
   );
+  const [apiScore, setApiScore] = useState<number | null>(null);
+  const [apiPercentile, setApiPercentile] = useState<number | null>(null);
 
   const contributions = controlFeatures.map((feat) => {
     const binIdx = bins[feat] ?? 5;
     const match = MOCK_BUNDLE.simulator.rows.find((r) => r.feature === feat && r.bin_index === binIdx);
-    return { feature: feat, logit: match?.logit ?? 0 };
+    return { feature: feat, logit: match?.logit ?? 0, midVal: match ? (match.bin_low + match.bin_high) / 2 : 0.5 };
   });
 
   const totalLogit =
     MOCK_BUNDLE.simulator.intercept + contributions.reduce((acc, c) => acc + c.logit, 0);
-  const prob = 1 / (1 + Math.exp(-totalLogit));
+  const clientProb = 1 / (1 + Math.exp(-totalLogit));
+
+  useEffect(() => {
+    if (!apiMode) return;
+    let cancelled = false;
+    const payload = Object.fromEntries(contributions.map((c) => [c.feature, Number(c.midVal.toFixed(4))]));
+    postApiSimulate(payload)
+      .then((res) => {
+        if (!cancelled) {
+          setApiScore(res.score);
+          setApiPercentile(res.percentile);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setApiScore(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiMode, totalLogit]);
+
+  const shownProb = apiMode && apiScore !== null ? apiScore : clientProb;
 
   return (
     <div className="space-y-4">
       <SimulationBanner />
 
       <WidgetCard
-        title="Transparent Additive Surrogate Playground (Mock Bins)"
+        title="Transparent Additive Surrogate Playground"
         question="What does an additive bin-score table output for hypothetical user inputs?"
-        source="simulator.json"
+        source={apiMode && apiScore !== null ? "/api/v1/simulate (API Connected)" : "simulator.json"}
         evidenceNote="Raw-feature Spline-GAM only; excludes the 45-model ensemble and excludes competition rows."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -408,9 +515,11 @@ export function SimulatorView() {
 
         <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>Simulated Score</div>
+            <div style={{ color: "var(--nx-text-2)" }}>
+              Simulated Score {apiPercentile !== null ? `(p${apiPercentile})` : ""}
+            </div>
             <div className="text-xl font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>
-              {prob.toFixed(6)}
+              {shownProb.toFixed(6)}
             </div>
           </div>
           <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
@@ -433,71 +542,238 @@ export function SimulatorView() {
 }
 
 export function LabSummaryView({ route }: { route: string; bookmarks: string[] }) {
+  const [familyFilter, setFamilyFilter] = useState<string>("ALL");
+  const [corrCutoff, setCorrCutoff] = useState<number>(0.95);
+  const [modelPair, setModelPair] = useState<[string, string]>(["M01", "M02"]);
+  const [calModel, setCalModel] = useState<string>("Slot1");
+  const [calSubgroup, setCalSubgroup] = useState<string>("overall");
+  const [costRatio, setCostRatio] = useState<number>(20);
+  const [threshold, setThreshold] = useState<number>(0.25);
+
   if (route === "/lab/models") {
+    const families = ["ALL", "LightGBM", "CatBoost", "XGBoost", "Spline-GAM", "TabM", "NeuralNet"];
+    const filteredModels = MOCK_BUNDLE.models.rows.filter(
+      (m) => familyFilter === "ALL" || m.family === familyFilter
+    );
+    const activeEdges = MOCK_BUNDLE.modelGraph.edges.filter((e) => e.correlation >= corrCutoff).length;
+    const modA = MOCK_BUNDLE.models.rows.find((m) => m.model_id === modelPair[0]);
+    const modB = MOCK_BUNDLE.models.rows.find((m) => m.model_id === modelPair[1]);
+
     return (
-      <WidgetCard
-        title="Models Lab (2D Table View)"
-        question="How do the 45 Level-1 models distribute across the six model families?"
-        source="models.json"
-      >
-        <DataTableToggle
-          caption="Model library summary"
-          columns={[
-            { key: "model_id", label: "ID" },
-            { key: "name", label: "Name" },
-            { key: "family", label: "Family" },
-            { key: "view", label: "View" },
-            { key: "oof_auc", label: "OOF AUC" },
-            { key: "n", label: "Support n" },
-          ]}
-          rows={MOCK_BUNDLE.models.rows.slice(0, 15)}
-        />
-      </WidgetCard>
+      <div className="space-y-4">
+        <WidgetCard
+          title="Models Lab — Diversity, Correlations & Comparison"
+          question="How do the 45 Level-1 models cluster across families and correlation cutoffs?"
+          source="models.json + corr_matrix.json + model_graph.json"
+        >
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {families.map((fam) => (
+              <button
+                key={fam}
+                type="button"
+                onClick={() => setFamilyFilter(fam)}
+                className="nx-focus min-h-[44px] rounded-lg px-3 py-1 text-xs"
+                style={{
+                  border: "1px solid var(--nx-line)",
+                  backgroundColor: familyFilter === fam ? "var(--nx-glass)" : "transparent",
+                  color: familyFilter === fam ? "var(--nx-cyan)" : "var(--nx-text-2)",
+                }}
+              >
+                {fam}
+              </button>
+            ))}
+          </div>
+
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 text-xs">
+            <label className="block">
+              <span className="nx-mono">
+                Correlation edge threshold r &gt;= {corrCutoff.toFixed(2)} ({activeEdges} edges shown)
+              </span>
+              <input
+                type="range"
+                min={0.85}
+                max={0.99}
+                step={0.01}
+                value={corrCutoff}
+                onChange={(e) => setCorrCutoff(Number(e.target.value))}
+                className="mt-1 block min-h-[44px] w-full"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Compare model A"
+                value={modelPair[0]}
+                onChange={(e) => setModelPair([e.target.value, modelPair[1]])}
+                className="nx-focus min-h-[44px] rounded-lg px-2 py-1 nx-mono"
+                style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
+              >
+                {MOCK_BUNDLE.models.rows.map((m) => (
+                  <option key={m.model_id} value={m.model_id}>{m.model_id} ({m.family})</option>
+                ))}
+              </select>
+              <select
+                aria-label="Compare model B"
+                value={modelPair[1]}
+                onChange={(e) => setModelPair([modelPair[0], e.target.value])}
+                className="nx-focus min-h-[44px] rounded-lg px-2 py-1 nx-mono"
+                style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
+              >
+                {MOCK_BUNDLE.models.rows.map((m) => (
+                  <option key={m.model_id} value={m.model_id}>{m.model_id} ({m.family})</option>
+                ))}
+              </select>
+              {modA && modB && (
+                <span className="nx-mono" style={{ color: "var(--nx-cyan)" }}>
+                  Delta: {(modA.oof_auc - modB.oof_auc >= 0 ? "+" : "")}{(modA.oof_auc - modB.oof_auc).toFixed(6)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="mb-3">
+            <CorrelationHeatmapSvg
+              names={MOCK_BUNDLE.corrMatrix.model_names}
+              matrix={MOCK_BUNDLE.corrMatrix.matrix}
+            />
+          </div>
+
+          <DataTableToggle
+            caption="Filtered model library summary"
+            columns={[
+              { key: "model_id", label: "ID" },
+              { key: "name", label: "Name" },
+              { key: "family", label: "Family" },
+              { key: "view", label: "View" },
+              { key: "oof_auc", label: "OOF AUC" },
+              { key: "n", label: "Support n" },
+            ]}
+            rows={filteredModels}
+          />
+        </WidgetCard>
+      </div>
     );
   }
 
   if (route === "/lab/features") {
     return (
-      <WidgetCard
-        title="Features & Discrete Codebooks"
-        question="Which features carry strongest univariate signal and finite pool repetition?"
-        source="features.json + codebooks.json"
-      >
-        <DataTableToggle
-          caption="Feature codebook repetition"
-          columns={[
-            { key: "feature", label: "Feature" },
-            { key: "unique_count", label: "Unique" },
-            { key: "collision_rate", label: "Collision" },
-            { key: "orig_overlap", label: "Orig Overlap" },
-            { key: "n", label: "Support n" },
-          ]}
-          rows={MOCK_BUNDLE.codebooks.rows}
-        />
-      </WidgetCard>
+      <div className="space-y-4">
+        <WidgetCard
+          title="Feature Interactions & Discrete Codebooks (2D Network)"
+          question="Which features carry strongest signal, and how do validated vs exploratory pairs connect?"
+          source="features.json + interactions.json + codebooks.json"
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <FeatureNetwork2DSvg
+                nodes={MOCK_BUNDLE.features.rows}
+                edges={MOCK_BUNDLE.interactions.rows}
+              />
+              <p className="mt-1 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
+                Solid green edges: Validated pairs · Dashed cyan edges: Exploratory pairs (2D network fallback).
+              </p>
+            </div>
+            <DataTableToggle
+              caption="Feature codebook repetition"
+              columns={[
+                { key: "feature", label: "Feature" },
+                { key: "unique_count", label: "Unique" },
+                { key: "collision_rate", label: "Collision" },
+                { key: "orig_overlap", label: "Orig Overlap" },
+                { key: "n", label: "Support n" },
+              ]}
+              rows={MOCK_BUNDLE.codebooks.rows}
+            />
+          </div>
+        </WidgetCard>
+      </div>
     );
   }
 
   if (route === "/lab/operating") {
+    let tp = 0;
+    let fp = 0;
+    let fn = 0;
+    for (const r of MOCK_BUNDLE.scoreHist.rows) {
+      const predictedPos = r.bin_low >= threshold;
+      if (r.class === "fraud") {
+        if (predictedPos) tp += r.count;
+        else fn += r.count;
+      } else if (predictedPos) {
+        fp += r.count;
+      }
+    }
+    const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
+    const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
+    const relativeCost = fp + costRatio * fn;
+
     return (
-      <WidgetCard
-        title="Alert Tiers & Threshold Summary"
-        question="What precision and recall does each Top-K alert tier achieve?"
-        source="operating.json"
-      >
-        <DataTableToggle
-          caption="Operating alert tiers"
-          columns={[
-            { key: "tier", label: "Tier" },
-            { key: "threshold", label: "Threshold" },
-            { key: "precision", label: "Precision" },
-            { key: "recall", label: "Recall" },
-            { key: "f1", label: "F1" },
-            { key: "n", label: "Support n" },
-          ]}
-          rows={MOCK_BUNDLE.operating.rows}
-        />
-      </WidgetCard>
+      <div className="space-y-4">
+        <WidgetCard
+          title="Operating Points & Client-Side Cost-Ratio Simulator"
+          question="How do Top-K alert tiers trade false positives against missed fraud at different cost ratios?"
+          source="score_hist.json + operating.json"
+        >
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 text-xs">
+            <label className="block">
+              <span className="nx-mono">Score threshold: {threshold.toFixed(2)}</span>
+              <input
+                type="range"
+                min={0.05}
+                max={0.95}
+                step={0.01}
+                value={threshold}
+                onChange={(e) => setThreshold(Number(e.target.value))}
+                className="mt-1 block min-h-[44px] w-full"
+              />
+            </label>
+            <label className="block">
+              <span className="nx-mono">Missed-fraud / false-alarm cost ratio: {costRatio}x</span>
+              <input
+                type="range"
+                min={5}
+                max={50}
+                step={5}
+                value={costRatio}
+                onChange={(e) => setCostRatio(Number(e.target.value))}
+                className="mt-1 block min-h-[44px] w-full"
+              />
+            </label>
+          </div>
+
+          <div className="mb-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div style={{ color: "var(--nx-text-2)" }}>Simulated Precision / Recall</div>
+              <div className="text-lg font-bold nx-mono" style={{ color: "var(--nx-cyan)" }}>
+                {(precision * 100).toFixed(1)}% / {(recall * 100).toFixed(1)}%
+              </div>
+            </div>
+            <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div style={{ color: "var(--nx-text-2)" }}>Histogram Flagged Volume</div>
+              <div className="text-lg font-bold nx-mono">{(tp + fp).toLocaleString()}</div>
+            </div>
+            <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div style={{ color: "var(--nx-text-2)" }}>Relative Cost Index</div>
+              <div className="text-lg font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>
+                {relativeCost.toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          <DataTableToggle
+            caption="Operating alert tiers"
+            columns={[
+              { key: "tier", label: "Tier" },
+              { key: "threshold", label: "Threshold" },
+              { key: "precision", label: "Precision" },
+              { key: "recall", label: "Recall" },
+              { key: "f1", label: "F1" },
+              { key: "n", label: "Support n" },
+            ]}
+            rows={MOCK_BUNDLE.operating.rows}
+          />
+        </WidgetCard>
+      </div>
     );
   }
 
@@ -525,20 +801,28 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
   if (route === "/lab/archetypes") {
     return (
       <WidgetCard
-        title="Behavioural Clusters (Aggregate Only)"
-        question="How stable are fraud behavioural clusters across bootstrap resamples?"
-        source="archetypes.json"
+        title="Behavioural Clusters & Aggregated Density Heatmap"
+        question="How stable are fraud behavioural clusters, and where does aggregate density concentrate?"
+        source="archetypes.json + terrain.json"
       >
-        <DataTableToggle
-          caption="Fraud cluster aggregates"
-          columns={[
-            { key: "cluster", label: "Cluster" },
-            { key: "n", label: "Support n" },
-            { key: "fraud_rate", label: "Fraud Rate" },
-            { key: "stability_ari", label: "ARI" },
-          ]}
-          rows={MOCK_BUNDLE.archetypes.rows}
-        />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <TerrainDensityHeatmapSvg cells={MOCK_BUNDLE.terrain.rows} />
+            <p className="mt-1 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
+              2D aggregated grid (10x10 cells, every cell enforces n &gt;= 50; zero raw rows).
+            </p>
+          </div>
+          <DataTableToggle
+            caption="Fraud cluster aggregates"
+            columns={[
+              { key: "cluster", label: "Cluster" },
+              { key: "n", label: "Support n" },
+              { key: "fraud_rate", label: "Fraud Rate" },
+              { key: "stability_ari", label: "ARI" },
+            ]}
+            rows={MOCK_BUNDLE.archetypes.rows}
+          />
+        </div>
       </WidgetCard>
     );
   }
@@ -566,17 +850,50 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
   }
 
   if (route === "/lab/calibration") {
-    const overallRows = MOCK_BUNDLE.calibration.rows.filter(
-      (r) => r.model === "Slot1" && r.subgroup === "overall"
+    const models = Array.from(new Set(MOCK_BUNDLE.calibration.rows.map((r) => r.model)));
+    const subgroups = Array.from(new Set(MOCK_BUNDLE.calibration.rows.map((r) => r.subgroup)));
+    const filteredRows = MOCK_BUNDLE.calibration.rows.filter(
+      (r) => r.model === calModel && r.subgroup === calSubgroup
     );
     return (
       <WidgetCard
         title="Calibration Reliability Curves"
-        question="How closely do predicted probabilities align with observed rates across bins?"
+        question="How closely do predicted probabilities align with observed rates across models and subgroups?"
         source="calibration.json"
       >
+        <div className="mb-3 flex flex-wrap gap-3 text-xs">
+          <label className="flex items-center gap-2">
+            <span>Model:</span>
+            <select
+              aria-label="Calibration model selector"
+              value={calModel}
+              onChange={(e) => setCalModel(e.target.value)}
+              className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
+              style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
+            >
+              {models.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <span>Subgroup:</span>
+            <select
+              aria-label="Calibration subgroup selector"
+              value={calSubgroup}
+              onChange={(e) => setCalSubgroup(e.target.value)}
+              className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
+              style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
+            >
+              {subgroups.map((sg) => (
+                <option key={sg} value={sg}>{sg}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         <div className="mb-3">
-          <ReliabilityCurveSvg points={overallRows} />
+          <ReliabilityCurveSvg points={filteredRows} />
         </div>
         <DataTableToggle
           caption="Calibration bins"
@@ -588,7 +905,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
             { key: "observed_rate", label: "Observed" },
             { key: "n", label: "Support n" },
           ]}
-          rows={overallRows}
+          rows={filteredRows}
         />
       </WidgetCard>
     );
@@ -603,7 +920,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
       <div className="space-y-2 text-xs leading-relaxed" style={{ color: "var(--nx-text-2)" }}>
         <p>
           Competition benchmark: Kaggle Playground Series S6E11 (CC BY 4.0) paired with external reference features (CC0).
-          N1 prototype renders strictly from gated synthetic mock aggregates (`K_MIN = 50`).
+          N1/N4 prototype renders strictly from gated synthetic mock aggregates (`K_MIN = 50`).
         </p>
         <p>Every empirical claim in this benchmark reflects observational patterns inside synthetic data — association, not causation.</p>
       </div>
