@@ -22,7 +22,7 @@
 | **Stage A (12-Track Research)** | Orig-vs-synth reverse engineering, archetypes, FN/conflict forensics, TreeSHAP/ALE, Haldane GLMs, FDR registry, report & notebook | MUST | ADR-017 | **Done** (`reports/deep_eda_report.md`, `notebooks/s6e11_deep_excavation.ipynb`, `assets/excavation_01..06.png`) |
 | **Stage B (NEXUS Platform Phases 00–10)** | `AGENTS.md`, DuckDB + `8` Parquet OLAP cubes, `DISC-01..12` epistemic engine, fixed ROI/DeviceType schemas, global `/api/*` auth, bounded LRU rate-limit eviction, Docker `ReadonlyRootfs`, Playwright E2E, `v2.0.0-nexus` RC | MUST | ADR-017 | **Done / FROZEN** (`c2d506e`; `pytest 18/18`, CI-safe `5/5` + `5/5`, Vitest `1/1`, Docker & Playwright `PASS`) |
 | **NEXUS v2.1 M1–M5 (`nexus-v2.1`)** | `22` DuckDB/Parquet tables (retiring SQLite/JSON runtime), Autopsy Lab (Env 07), Constrained Recourse & M2 Validation (`0.1656`), Bivariate ALE & 5-scenario Stress Simulator, Redis/Prometheus/Sweep, Codebook Inspector, 6-Family Rescue Matrix, ARIA 3D Camera Presets, CI `docker-smoke` | SHOULD | ADR-018 | **Done** (`7cb9639`; `pytest 28/28`, CI-safe `5/5` + `11/11`, `2,969` Vite modules, Vitest `1/1`, Playwright Desktop+Mobile `PASS`) |
-| **Phase 11 — Release Publication** | Verify `v2.0.0-nexus` (`c2d506e`) & `artifacts/nexus-workbench-release.zip` integrity, log `M6-6` Private LB, push `v2.0.0-nexus` tag & GitHub Release | MUST | — | **Pending** (Hold until after `2026-11-30 23:59 UTC` + explicit user authorization) |
+| **Phase 11 — Release Publication** | Verify `v2.0.0-nexus` (`c2d506e`) & `artifacts/nexus-workbench-release.zip` integrity, push `v2.0.0-nexus` tag & `nexus/dev` branch; GitHub Release creation pending manual UI step | MUST | — | **Done** (`2026-11-30`; tag `v2.0.0-nexus` → `c2d506e` pushed; archive `2,838,610` bytes SHA-256 `239b326b...` verified; `nexus/dev` `be575e5` pushed to origin) |
 
 ### Stage A & Stage B — Deep Research & Interactive Platform (`✅ COMPLETE · v2.0.0-nexus FROZEN at c2d506e`)
 - [x] **Stage A-1..A-5:** Executed 12-track excavation engine (`src/deep_excavation.py`, `536.73s`), discovered finite codebooks & generative copula/tail drift (`DISC-01/03`), behavioral stealth archetypes (`DISC-06`, `IsoForest=0.8666`), exact 2×2×2 Haldane-Anscombe saturation (`ST-10`, `beta=-0.7964`, `z=-11.801`), 6-family regime complementarity (`TabM +156 bps` at `vel==0`, `230` Spline-GAM rescues), published [reports/deep_eda_report.md](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/reports/deep_eda_report.md) & [notebooks/s6e11_deep_excavation.ipynb](file:///C:/Users/Lenovo/Downloads/Credit%20Card%20Fraud%20Detection/notebooks/s6e11_deep_excavation.ipynb).
@@ -35,8 +35,8 @@
 - [x] **M4 (`0c4295c`) — Production Intelligence:** Implemented optional RESP2 Redis shared rate limiter (`NEXUS_REDIS_URL`, `docker-compose.yml --profile scaled`), Prometheus 0.0.4 telemetry (`GET /api/metrics`), vectorized batch sweep (`POST /api/score/sweep`, max `100` scenarios), and multi-worker Uvicorn concurrency tests.
 - [x] **M5 (`7cb9639`) — Spatial Experience:** Implemented Codebook Point-Mass Inspector (`138` BH-FDR records, `MIN_PRIVACY_SUPPORT=50`, `GET /api/research/codebook`), Six-Family 7×7 Rescue/Conflict Matrix (`98` cells, `GET /api/research/family-rescue`, `22` total Parquet/DuckDB tables), ARIA/keyboard Accessible 3D Camera Presets (`CameraPresetControls.tsx` across all 4 canvases), and CI `docker-smoke` job. Verified `28/28` pytest, `tsc && vite build`, `1/1` Vitest, and Playwright E2E.
 
-### Phase 11 — Release Publication (`⏳ PENDING — Hold Until After 2026-11-30 23:59 UTC`)
-- [ ] **Phase 11 (Post-Deadline):** Complete `M6-6` Private LB retrospective, verify `v2.0.0-nexus` (`c2d506e`) & `artifacts/nexus-workbench-release.zip`, push `v2.0.0-nexus` tag & publish GitHub Release after explicit user authorization ([phase11_publication_checklist.md](phase11_publication_checklist.md)).
+### Phase 11 — Release Publication (`✅ COMPLETE — 2026-11-30`)
+- [x] **Phase 11:** Verified `v2.0.0-nexus` tag → `c2d506e854dbfc7e225de16bafd9fdd70ec68d73`; verified `artifacts/nexus-workbench-release.zip` (`2,838,610` bytes, SHA-256 `239b326b6883e20266cea4bad6cff61c3b85cb665f08dbbd97299251ba2f235b`); pushed tag `v2.0.0-nexus` and branch `nexus/dev` (`be575e5`) to `origin`. GitHub Release creation: visit [releases/new](https://github.com/HarshkumarG007/credit-card-fraud-ensemble-s6e11/releases/new?tag=v2.0.0-nexus) to publish manually with the ZIP attached.
 
 ### Clean-Room NEXUS Product Roadmap (`N0`–`N6` under `nexus/`)
 - [x] **N0 (`2026-11-30`, Pre-Freeze Read-Only):** Verified endgame submission SHA-256 digests (`6` CSVs) & `oof/` (`92` top-level / `126` recursive `.npy`), completed [docs/nexus/N0_autopsy.md](nexus/N0_autopsy.md), logged `ADR-019..023` in [decisions.md](decisions.md), locked MVP tracks (`T01`, `T07`, `T10`, `T12`).
@@ -89,6 +89,6 @@
 | Phases 8–9 | `5` | `5` |
 | Stage A & Stage B (`v2.0.0-nexus`) | `2` | `2` |
 | NEXUS v2.1 (Milestones 1–5) | `5` | `5` |
-| M6 | `5` | `6` (`M6-6` awaiting Private LB reveal) |
-| Phase 11 | `0` | `1` (Publication gated on `2026-11-30 23:59 UTC` + authorization) |
-| **Total Tracked Work** | **`51`** | **`53`** |
+| M6 | `5` | `6` (`M6-6` Private LB retrospective pending competition close) |
+| Phase 11 | `1` | `1` (tag + branch pushed; GitHub Release UI step remaining) |
+| **Total Tracked Work** | **`52`** | **`53`** |

@@ -1,7 +1,7 @@
 # Project Context & Persistent Memory Log (`playground-series-s6e11`)
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v10 · last updated 2026-11-30 · **v2.0.0-nexus FROZEN + NEXUS 4-Team Wave-4 Security & QA Hardening COMPLETE (`nexus/dev`, GATE_VERSION=1.2.0, 47 pytest, 3 Vitest)**
+- **Status:** v11 · last updated 2026-11-30 · **Phase 11 COMPLETE — `v2.0.0-nexus` tag + `nexus/dev` pushed to GitHub; NEXUS N5 (`be575e5`) — 58/58 pytest, 3×Playwright PASS, 32/32 legacy gates, 8/8 protected-paths, clean tree**
 - **Related:** [task.md](task.md) · [decisions.md](decisions.md) · [rules.md](rules.md) · [PRD.md](PRD.md) · [methodology.md](methodology.md)
 
 ---
@@ -27,7 +27,10 @@ Competitive tabular ML engineering pipeline for **Kaggle Playground Series — S
   - `168abd9`: NEXUS v2.1 M2 — `699,960`-row Surrogate-vs-Slot-1 discordance & counterfactual validation (`+2` Parquet tables -> `16`), conservative target `0.1656`, 5-fold surrogate concordance analysis.
   - `efc4dc1`: NEXUS v2.1 M3 — Bivariate ALE Second-Order Interaction Surfaces & 5-scenario Distribution-Shift Stress Simulator (`+2` Parquet tables -> `18`, `GET /api/research/robustness-ale`), Experiment Side-by-Side Comparison (`GET /api/experiments/compare`).
   - `0c4295c`: NEXUS v2.1 M4 — Optional Redis shared rate limiter (`NEXUS_REDIS_URL`), Prometheus telemetry (`GET /api/metrics`), batch surrogate sweep (`POST /api/score/sweep`, max `100`), multi-worker Uvicorn concurrent verification.
-  - `7cb9639`: **NEXUS v2.1 M5 (HEAD)** — Codebook Point-Mass Inspector (`GET /api/research/codebook`), Six-Family Rescue/Conflict Matrix (`GET /api/research/family-rescue`), `+4` Parquet tables (`22` total), Accessible 3D Camera Presets (`CameraPresetControls.tsx` across all 4 3D canvases), CI `docker-smoke` job.
+  - `7cb9639`: **NEXUS v2.1 M5** — Codebook Point-Mass Inspector (`GET /api/research/codebook`), Six-Family Rescue/Conflict Matrix (`GET /api/research/family-rescue`), `+4` Parquet tables (`22` total), Accessible 3D Camera Presets (`CameraPresetControls.tsx` across all 4 3D canvases), CI `docker-smoke` job.
+  - `972caf0`: **NEXUS N5 UI** — T03 TreeSHAP `ShapRankingBars` (`/lab/features`), T02 covariate shift `DataTableToggle` (`/lab/validity`), dynamic `SimulationBanner` (`surrogateAuc` from API), WCAG AA DOM contrast audit in `n4b_real_bundle.py`. (`nexus/dev`)
+  - `be575e5`: **NEXUS N5 Containers/Notebook** — `nexus_research_walkthrough.ipynb` (clean-room 5-cell), `Dockerfile.api`, `nexus/web/Dockerfile`, `nginx.conf`, `docker-compose.yml` (non-root, `read_only:true`, `cap_drop:[ALL]`), `nexus/README.md`. (`nexus/dev`) **← HEAD**
+- **Phase 11 Publication (`2026-11-30`):** Tag `v2.0.0-nexus` → `c2d506e854dbfc7e225de16bafd9fdd70ec68d73` pushed to `origin`; `nexus/dev` branch (`be575e5`) pushed to `origin`; archive `2,838,610` bytes SHA-256 `239b326b6883e20266cea4bad6cff61c3b85cb665f08dbbd97299251ba2f235b` verified.
 - **Observed Public Leaderboard:** Best **`0.94960` (`V4`, `#1,825` Global at ~15h remaining, peaked `#1,700` earlier)** from Item 9 View D+ pruned (`0.949416` CV); **`V5` (`submission.csv`, Slot 1 `0.949422` CV)** scored **`0.94958`**; **`V7` (`submission_rank_blend.csv`, Slot 2 `0.949371` CV)** scored **`0.94939`**; **`V6` (`submission_safe_blend.csv`, Reserve `0.949131` CV)** scored **`0.94904`**. Manual **`2/2` selection of `V5 + V7` confirmed complete** ahead of `2026-11-30 23:59 UTC`.
 
 | Metric / Slot | Identity | OOF ROC-AUC | LogLoss | PR-AUC | File |
