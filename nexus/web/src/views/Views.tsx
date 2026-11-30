@@ -10,8 +10,8 @@ import {
   TerrainDensityHeatmapSvg,
 } from "../design/Charts2D";
 import { DataTableToggle, SimulationBanner, StatusChip, WidgetCard } from "../design/Primitives";
-import { MOCK_BUNDLE, type MockDiscoveryRecord } from "../mock/bundleLoader";
-import { postApiSimulate, type ApiSimulatePayload } from "../api/client";
+import { MOCK_BUNDLE, type MockDiscoveryRecord, type NexusBundleData } from "../mock/bundleLoader";
+import { postApiSimulate, type ApiHealthPayload, type ApiSimulatePayload } from "../api/client";
 
 export function DesignGalleryView({
   motionMode,
@@ -87,24 +87,35 @@ export function DesignGalleryView({
   );
 }
 
-export function LandingView({ onNavigate }: { onNavigate: (route: string) => void }) {
+export function LandingView({
+  onNavigate,
+  bundle = MOCK_BUNDLE,
+  apiHealth = null,
+}: {
+  onNavigate: (route: string) => void;
+  bundle?: NexusBundleData;
+  apiHealth?: ApiHealthPayload | null;
+}) {
   const familySummary = ["LightGBM", "CatBoost", "XGBoost", "Spline-GAM", "TabM", "NeuralNet"];
+  const trainRowsText = bundle.overview.dataset.train_rows.toLocaleString("en-US");
+  const slot1AucText = bundle.overview.headline.slot1_oof_auc.toFixed(6);
+  const bundleVer = apiHealth?.bundle_version ?? bundle.manifest.bundle_version;
   return (
     <div className="space-y-6">
       <WidgetCard
         title="NEXUS // Read-Only Research Portal"
         question="What is NEXUS, and what evidence sits inside the verified bundle?"
-        source="nexus/mock/bundle/manifest.json"
+        source={apiHealth ? "/api/v1/overview + /api/v1/health" : "nexus/mock/bundle/manifest.json"}
         evidenceNote="Reads strictly aggregate tables validated at startup (K_MIN=50, zero row identifiers)."
       >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="space-y-3">
             <h1 className="text-xl font-semibold" style={{ fontFamily: "var(--nx-font-display)" }}>
-              Explore the evidence from 699,960 synthetic credit card transactions
+              Explore the evidence from {trainRowsText} synthetic credit card transactions
             </h1>
             <p className="text-sm leading-relaxed" style={{ color: "var(--nx-text-2)" }}>
-              NEXUS is a read-only scientific companion over the 45-model, six-family S6E11 ensemble
-              (0.949422 nested OOF ROC-AUC). Raw rows remain offline; only gate-verified aggregate
+              NEXUS is a read-only scientific companion over the {bundle.models.rows.length}-model, six-family S6E11 ensemble
+              ({slot1AucText} nested OOF ROC-AUC). Raw rows remain offline; only gate-verified aggregate
               tables with minimum support n &gt;= 50 reach the interface.
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
@@ -134,7 +145,7 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
             <svg viewBox="0 0 280 200" className="w-full max-w-xs" role="img" aria-label="2D SVG radial diagram of the six model families">
               <circle cx="140" cy="100" r="26" fill="none" stroke="var(--nx-cyan)" strokeWidth="2" />
               <text x="140" y="104" textAnchor="middle" fill="var(--nx-text-1)" fontSize="10" fontFamily="monospace">
-                45 Models
+                {bundle.models.rows.length} Models
               </text>
               {familySummary.map((fam, idx) => {
                 const ang = (idx / familySummary.length) * Math.PI * 2 - Math.PI / 2;
@@ -152,7 +163,7 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
               })}
             </svg>
             <p className="mt-2 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
-              2D SVG radial fallback (R3F 3D deferred to N4-7) · Bundle {MOCK_BUNDLE.manifest.bundle_version}
+              2D SVG radial fallback (R3F 3D deferred to N4-7) · Bundle {bundleVer}
             </p>
           </div>
         </div>
@@ -161,12 +172,21 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
   );
 }
 
-export function CommandCenterView({ onSelectDiscovery }: { onSelectDiscovery: (id: string) => void }) {
-  const candidates = MOCK_BUNDLE.uncertainty.rows;
-  const counts = MOCK_BUNDLE.discoveries.reduce<Record<DiscoveryStatus, number>>(
+export function CommandCenterView({
+  onSelectDiscovery,
+  bundle = MOCK_BUNDLE,
+  apiHealth = null,
+}: {
+  onSelectDiscovery: (id: string) => void;
+  bundle?: NexusBundleData;
+  apiHealth?: ApiHealthPayload | null;
+}) {
+  const candidates = bundle.uncertainty.rows;
+  const counts = bundle.discoveries.reduce<Record<DiscoveryStatus, number>>(
     (acc, d) => ({ ...acc, [d.status]: acc[d.status] + 1 }),
     { Validated: 0, Exploratory: 0, Rejected: 0, Inconclusive: 0 }
   );
+  const gateVersion = apiHealth?.gate_version ?? bundle.manifest.gate.version;
 
   return (
     <div className="space-y-6">
@@ -176,7 +196,7 @@ export function CommandCenterView({ onSelectDiscovery }: { onSelectDiscovery: (i
             key={c.name}
             title={c.name}
             question="What is this candidate's measured OOF ROC-AUC and uncertainty?"
-            source="uncertainty.json"
+            source={apiHealth ? "/api/v1/uncertainty" : "uncertainty.json"}
           >
             <div className="text-2xl font-bold nx-mono" style={{ color: "var(--nx-cyan)" }}>
               {c.oof_auc.toFixed(6)}
@@ -192,7 +212,7 @@ export function CommandCenterView({ onSelectDiscovery }: { onSelectDiscovery: (i
         <WidgetCard
           title="Candidate Uncertainty Comparison (95% CI Whiskers)"
           question="Do Slot 1 and Slot 2 confidence intervals overlap relative to the single-model ceiling?"
-          source="uncertainty.json"
+          source={apiHealth ? "/api/v1/uncertainty" : "uncertainty.json"}
         >
           <CandidateIntervalPlot candidates={candidates} />
         </WidgetCard>
@@ -200,31 +220,31 @@ export function CommandCenterView({ onSelectDiscovery }: { onSelectDiscovery: (i
         <WidgetCard
           title="Ensemble Clone-Pruning Trajectory"
           question="How does ensemble OOF ROC-AUC respond as redundant clones are pruned?"
-          source="ensemble.json"
+          source={apiHealth ? "/api/v1/ensemble" : "ensemble.json"}
         >
-          <PruningCurveSvg points={MOCK_BUNDLE.ensemble.pruning_curve} />
+          <PruningCurveSvg points={bundle.ensemble.pruning_curve} />
         </WidgetCard>
       </div>
 
       <WidgetCard
         title="Bundle Integrity & Gate Attestation"
         question="Did the served aggregate tables pass schema and privacy verification?"
-        source="manifest.json"
+        source={apiHealth ? "/api/v1/health" : "manifest.json"}
       >
         <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
           <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
             <div style={{ color: "var(--nx-text-2)" }}>Bundle Mode</div>
-            <div className="font-semibold nx-mono">{MOCK_BUNDLE.manifest.is_mock ? "MOCK SYNTHETIC" : "VERIFIED"}</div>
+            <div className="font-semibold nx-mono">{bundle.manifest.is_mock ? "MOCK SYNTHETIC" : "VERIFIED"}</div>
           </div>
           <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
             <div style={{ color: "var(--nx-text-2)" }}>Gate Status</div>
             <div className="font-semibold nx-mono" style={{ color: "var(--nx-emerald)" }}>
-              {MOCK_BUNDLE.manifest.gate.passed ? `PASS v${MOCK_BUNDLE.manifest.gate.version}` : "FAIL"}
+              {bundle.manifest.gate.passed ? `PASS v${gateVersion}` : "FAIL"}
             </div>
           </div>
           <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
             <div style={{ color: "var(--nx-text-2)" }}>Tables Verified</div>
-            <div className="font-semibold nx-mono">{MOCK_BUNDLE.manifest.tables.length}</div>
+            <div className="font-semibold nx-mono">{bundle.manifest.tables.length}</div>
           </div>
           <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
             <div style={{ color: "var(--nx-text-2)" }}>Minimum Cell Support</div>
@@ -236,7 +256,7 @@ export function CommandCenterView({ onSelectDiscovery }: { onSelectDiscovery: (i
       <WidgetCard
         title="Discovery Registry Snapshot"
         question="How many findings sit in each epistemic tier?"
-        source="discoveries.json"
+        source={apiHealth ? "/api/v1/discoveries" : "discoveries.json"}
       >
         <div className="mb-3 flex flex-wrap gap-2">
           {(Object.keys(counts) as DiscoveryStatus[]).map((st) => (
@@ -248,7 +268,7 @@ export function CommandCenterView({ onSelectDiscovery }: { onSelectDiscovery: (i
         </div>
 
         <ul className="space-y-2">
-          {MOCK_BUNDLE.discoveries.map((d) => (
+          {bundle.discoveries.map((d) => (
             <li key={d.discovery_id}>
               <button
                 type="button"
@@ -277,24 +297,26 @@ export function DiscoveriesView({
   bookmarks,
   onSelectId,
   onToggleBookmark,
+  bundle = MOCK_BUNDLE,
 }: {
   selectedId: string | null;
   bookmarks: string[];
   onSelectId: (id: string) => void;
   onToggleBookmark: (id: string) => void;
+  bundle?: NexusBundleData;
 }) {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [compareIds, setCompareIds] = useState<[string, string]>(["D001", "D003"]);
-  const filtered = MOCK_BUNDLE.discoveries.filter(
+  const filtered = bundle.discoveries.filter(
     (d) => statusFilter === "ALL" || d.status === statusFilter
   );
   const matchedInFilter = selectedId ? filtered.find((d) => d.discovery_id === selectedId) : undefined;
-  const matchedAny = selectedId ? MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === selectedId) : undefined;
+  const matchedAny = selectedId ? bundle.discoveries.find((d) => d.discovery_id === selectedId) : undefined;
   const active: MockDiscoveryRecord | undefined = matchedInFilter ?? filtered[0] ?? matchedAny;
   const missingRequestedId = statusFilter === "ALL" && selectedId && !matchedAny ? selectedId : null;
 
-  const cmpA = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[0]);
-  const cmpB = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[1]);
+  const cmpA = bundle.discoveries.find((d) => d.discovery_id === compareIds[0]);
+  const cmpB = bundle.discoveries.find((d) => d.discovery_id === compareIds[1]);
 
   return (
     <div className="space-y-4">
@@ -413,7 +435,7 @@ export function DiscoveriesView({
               className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
               style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
             >
-              {MOCK_BUNDLE.discoveries.map((d) => (
+              {bundle.discoveries.map((d) => (
                 <option key={d.discovery_id} value={d.discovery_id}>
                   {d.discovery_id} ({d.status})
                 </option>
@@ -429,7 +451,7 @@ export function DiscoveriesView({
               className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
               style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
             >
-              {MOCK_BUNDLE.discoveries.map((d) => (
+              {bundle.discoveries.map((d) => (
                 <option key={d.discovery_id} value={d.discovery_id}>
                   {d.discovery_id} ({d.status})
                 </option>
@@ -459,10 +481,16 @@ export function DiscoveriesView({
   );
 }
 
-export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
+export function SimulatorView({
+  apiMode = false,
+  bundle = MOCK_BUNDLE,
+}: {
+  apiMode?: boolean;
+  bundle?: NexusBundleData;
+}) {
   const controlFeatures = useMemo(
-    () => Array.from(new Set(MOCK_BUNDLE.simulator.rows.map((r) => r.feature))).slice(0, 6),
-    []
+    () => Array.from(new Set(bundle.simulator.rows.map((r) => r.feature))).slice(0, 6),
+    [bundle.simulator.rows]
   );
   const [bins, setBins] = useState<Record<string, number>>(() =>
     Object.fromEntries(controlFeatures.map((f, idx) => [f, (idx + 3) % 10]))
@@ -472,12 +500,12 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
 
   const contributions = controlFeatures.map((feat) => {
     const binIdx = bins[feat] ?? 5;
-    const match = MOCK_BUNDLE.simulator.rows.find((r) => r.feature === feat && r.bin_index === binIdx);
+    const match = bundle.simulator.rows.find((r) => r.feature === feat && r.bin_index === binIdx);
     return { feature: feat, logit: match?.logit ?? 0, midVal: match ? (match.bin_low + match.bin_high) / 2 : 0.5 };
   });
 
   const totalLogit =
-    MOCK_BUNDLE.simulator.intercept + contributions.reduce((acc, c) => acc + c.logit, 0);
+    bundle.simulator.intercept + contributions.reduce((acc, c) => acc + c.logit, 0);
   const clientProb = 1 / (1 + Math.exp(-totalLogit));
   const payloadKey = JSON.stringify(
     Object.fromEntries(contributions.map((c) => [c.feature, Number(c.midVal.toFixed(4))]))
@@ -512,7 +540,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
   const shownProb = apiMode && apiResult !== null ? apiResult.score : clientProb;
   const shownPercentile = apiMode && apiResult !== null ? apiResult.percentile : null;
   const shownAuc =
-    apiMode && apiResult !== null ? apiResult.surrogate_oof_auc : MOCK_BUNDLE.simulator.surrogate_oof_auc;
+    apiMode && apiResult !== null ? apiResult.surrogate_oof_auc : bundle.simulator.surrogate_oof_auc;
   const shownContributions =
     apiMode && apiResult !== null ? apiResult.contributions : contributions;
 
@@ -586,7 +614,14 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
   );
 }
 
-export function LabSummaryView({ route }: { route: string; bookmarks: string[] }) {
+export function LabSummaryView({
+  route,
+  bundle = MOCK_BUNDLE,
+}: {
+  route: string;
+  bookmarks: string[];
+  bundle?: NexusBundleData;
+}) {
   const [familyFilter, setFamilyFilter] = useState<string>("ALL");
   const [corrCutoff, setCorrCutoff] = useState<number>(0.95);
   const [modelPair, setModelPair] = useState<[string, string]>(["M01", "M02"]);
@@ -597,18 +632,18 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
 
   if (route === "/lab/models") {
     const families = ["ALL", "LightGBM", "CatBoost", "XGBoost", "Spline-GAM", "TabM", "NeuralNet"];
-    const filteredModels = MOCK_BUNDLE.models.rows.filter(
+    const filteredModels = bundle.models.rows.filter(
       (m) => familyFilter === "ALL" || m.family === familyFilter
     );
     const familyIds = new Set(filteredModels.map((m) => m.model_id));
-    const filteredEdges = MOCK_BUNDLE.modelGraph.edges.filter(
+    const filteredEdges = bundle.modelGraph.edges.filter(
       (e) =>
         e.correlation >= corrCutoff &&
         (familyFilter === "ALL" || familyIds.has(e.source) || familyIds.has(e.target))
     );
     const activeEdges = filteredEdges.length;
-    const modA = MOCK_BUNDLE.models.rows.find((m) => m.model_id === modelPair[0]);
-    const modB = MOCK_BUNDLE.models.rows.find((m) => m.model_id === modelPair[1]);
+    const modA = bundle.models.rows.find((m) => m.model_id === modelPair[0]);
+    const modB = bundle.models.rows.find((m) => m.model_id === modelPair[1]);
 
     return (
       <div className="space-y-4">
@@ -659,7 +694,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
                 className="nx-focus min-h-[44px] rounded-lg px-2 py-1 nx-mono"
                 style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
               >
-                {MOCK_BUNDLE.models.rows.map((m) => (
+                {bundle.models.rows.map((m) => (
                   <option key={m.model_id} value={m.model_id}>{m.model_id} ({m.family})</option>
                 ))}
               </select>
@@ -670,7 +705,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
                 className="nx-focus min-h-[44px] rounded-lg px-2 py-1 nx-mono"
                 style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
               >
-                {MOCK_BUNDLE.models.rows.map((m) => (
+                {bundle.models.rows.map((m) => (
                   <option key={m.model_id} value={m.model_id}>{m.model_id} ({m.family})</option>
                 ))}
               </select>
@@ -684,8 +719,8 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
 
           <div className="mb-3 grid grid-cols-1 gap-4 md:grid-cols-2">
             <CorrelationHeatmapSvg
-              names={MOCK_BUNDLE.corrMatrix.model_names}
-              matrix={MOCK_BUNDLE.corrMatrix.matrix}
+              names={bundle.corrMatrix.model_names}
+              matrix={bundle.corrMatrix.matrix}
             />
             <div className="rounded-lg p-3 text-xs" style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}>
               <div className="mb-2 font-semibold">
@@ -734,8 +769,8 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <FeatureNetwork2DSvg
-                nodes={MOCK_BUNDLE.features.rows}
-                edges={MOCK_BUNDLE.interactions.rows}
+                nodes={bundle.features.rows}
+                edges={bundle.interactions.rows}
               />
               <p className="mt-1 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
                 Solid green edges: Validated pairs · Dashed cyan edges: Exploratory pairs (2D network fallback).
@@ -750,7 +785,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
                 { key: "orig_overlap", label: "Orig Overlap" },
                 { key: "n", label: "Support n" },
               ]}
-              rows={MOCK_BUNDLE.codebooks.rows}
+              rows={bundle.codebooks.rows}
             />
           </div>
         </WidgetCard>
@@ -762,7 +797,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
     let tp = 0;
     let fp = 0;
     let fn = 0;
-    for (const r of MOCK_BUNDLE.scoreHist.rows) {
+    for (const r of bundle.scoreHist.rows) {
       const predictedPos = r.bin_low >= threshold;
       if (r.class === "fraud") {
         if (predictedPos) tp += r.count;
@@ -818,12 +853,12 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
             </div>
             <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
               <div style={{ color: "var(--nx-text-2)" }}>Histogram Flagged Volume</div>
-              <div className="text-lg font-bold nx-mono">{(tp + fp).toLocaleString()}</div>
+              <div className="text-lg font-bold nx-mono">{(tp + fp).toLocaleString("en-US")}</div>
             </div>
             <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
               <div style={{ color: "var(--nx-text-2)" }}>Relative Cost Index</div>
               <div className="text-lg font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>
-                {relativeCost.toLocaleString()}
+                {relativeCost.toLocaleString("en-US")}
               </div>
             </div>
           </div>
@@ -838,7 +873,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
               { key: "f1", label: "F1" },
               { key: "n", label: "Support n" },
             ]}
-            rows={MOCK_BUNDLE.operating.rows}
+            rows={bundle.operating.rows}
           />
         </WidgetCard>
       </div>
@@ -847,22 +882,35 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
 
   if (route === "/lab/validity") {
     return (
-      <WidgetCard
-        title="Leakage Audits & Rejected Hypotheses"
-        question="What failed testing cleanly or verified zero validation leakage?"
-        source="validity.json + rejected.json"
-      >
-        <DataTableToggle
-          caption="Rejected experiments"
-          columns={[
-            { key: "experiment", label: "Experiment" },
-            { key: "delta", label: "AUC Delta" },
-            { key: "root_cause", label: "Reason" },
-            { key: "n", label: "Support n" },
-          ]}
-          rows={MOCK_BUNDLE.rejected.rows}
-        />
-      </WidgetCard>
+      <div className="space-y-4">
+        <WidgetCard
+          title="Leakage Audits & Rejected Hypotheses"
+          question="What failed testing cleanly or verified zero validation leakage?"
+          source="validity.json + rejected.json"
+        >
+          <DataTableToggle
+            caption="Leakage audit checks"
+            columns={[
+              { key: "check", label: "Audit Check" },
+              { key: "value", label: "Metric" },
+              { key: "status", label: "Status" },
+              { key: "note", label: "Note" },
+              { key: "n", label: "Support n" },
+            ]}
+            rows={bundle.validity.rows}
+          />
+          <DataTableToggle
+            caption="Rejected experiments"
+            columns={[
+              { key: "experiment", label: "Experiment" },
+              { key: "delta", label: "AUC Delta" },
+              { key: "root_cause", label: "Reason" },
+              { key: "n", label: "Support n" },
+            ]}
+            rows={bundle.rejected.rows}
+          />
+        </WidgetCard>
+      </div>
     );
   }
 
@@ -875,7 +923,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <TerrainDensityHeatmapSvg cells={MOCK_BUNDLE.terrain.rows} />
+            <TerrainDensityHeatmapSvg cells={bundle.terrain.rows} />
             <p className="mt-1 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
               2D aggregated grid (10x10 cells, every cell enforces n &gt;= 50; zero raw rows).
             </p>
@@ -888,7 +936,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
               { key: "fraud_rate", label: "Fraud Rate" },
               { key: "stability_ari", label: "ARI" },
             ]}
-            rows={MOCK_BUNDLE.archetypes.rows}
+            rows={bundle.archetypes.rows}
           />
         </div>
       </WidgetCard>
@@ -911,17 +959,19 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
             { key: "ci_high", label: "CI High" },
             { key: "n", label: "Support n" },
           ]}
-          rows={MOCK_BUNDLE.hardSegments.rows}
+          rows={bundle.hardSegments.rows}
         />
       </WidgetCard>
     );
   }
 
   if (route === "/lab/calibration") {
-    const models = Array.from(new Set(MOCK_BUNDLE.calibration.rows.map((r) => r.model)));
-    const subgroups = Array.from(new Set(MOCK_BUNDLE.calibration.rows.map((r) => r.subgroup)));
-    const filteredRows = MOCK_BUNDLE.calibration.rows.filter(
-      (r) => r.model === calModel && r.subgroup === calSubgroup
+    const models = Array.from(new Set(bundle.calibration.rows.map((r) => r.model)));
+    const subgroups = Array.from(new Set(bundle.calibration.rows.map((r) => r.subgroup)));
+    const activeModel = models.includes(calModel) ? calModel : (models[0] ?? calModel);
+    const activeSubgroup = subgroups.includes(calSubgroup) ? calSubgroup : (subgroups[0] ?? calSubgroup);
+    const filteredRows = bundle.calibration.rows.filter(
+      (r) => r.model === activeModel && r.subgroup === activeSubgroup
     );
     return (
       <WidgetCard
@@ -934,7 +984,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
             <span>Model:</span>
             <select
               aria-label="Calibration model selector"
-              value={calModel}
+              value={activeModel}
               onChange={(e) => setCalModel(e.target.value)}
               className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
               style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
@@ -948,7 +998,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
             <span>Subgroup:</span>
             <select
               aria-label="Calibration subgroup selector"
-              value={calSubgroup}
+              value={activeSubgroup}
               onChange={(e) => setCalSubgroup(e.target.value)}
               className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
               style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { App } from "./App";
+import { MOCK_BUNDLE } from "./mock/bundleLoader";
+import { LandingView } from "./views/Views";
 
 describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
   it("renders landing, design gallery, command pruning curve, discoveries compare, simulator, and labs", () => {
@@ -42,6 +44,9 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Report$/i }));
     expect(screen.getByRole("button", { name: /Download Markdown/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Validity$/i }));
+    expect(screen.getByText(/adversarial_auc/i)).toBeTruthy();
   });
 
   it("supports /lab/discoveries/:id deep linking and Escape-key Evidence close", () => {
@@ -82,5 +87,20 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
     const sliders = document.querySelectorAll('input[type="range"]');
     expect(sliders.length).toBeGreaterThanOrEqual(1);
     sliders.forEach((s) => expect(s.className).toContain("nx-focus"));
+  });
+
+  it("renders dynamically supplied bundle metrics instead of static mock constants", () => {
+    cleanup();
+    const customBundle = {
+      ...MOCK_BUNDLE,
+      overview: {
+        ...MOCK_BUNDLE.overview,
+        dataset: { ...MOCK_BUNDLE.overview.dataset, train_rows: 888888 },
+        headline: { ...MOCK_BUNDLE.overview.headline, slot1_oof_auc: 0.954321 },
+      },
+    };
+    render(<LandingView bundle={customBundle} onNavigate={() => undefined} />);
+    expect(screen.getByText(/888,888 synthetic credit card transactions/i)).toBeTruthy();
+    expect(screen.getByText(/0\.954321 nested OOF ROC-AUC/i)).toBeTruthy();
   });
 });

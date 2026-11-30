@@ -39,7 +39,59 @@ export interface MockDiscoveryRecord {
   caveat: string;
 }
 
-export const MOCK_BUNDLE = {
+export interface NexusBundleData {
+  overview: {
+    dataset: { train_rows: number; test_rows: number; fraud_cases: number; fraud_prior: number; features: number };
+    headline: { slot1_oof_auc: number; slot1_oof_prauc: number; best_single_auc: number };
+    progression: { stage: string; oof_auc: number }[];
+    discovery_counts: Record<DiscoveryStatus, number>;
+  };
+  manifest: typeof manifestJson;
+  uncertainty: typeof uncertaintyJson;
+  models: typeof modelsJson;
+  modelGraph: typeof modelGraphJson;
+  corrMatrix: typeof corrMatrixJson;
+  ensemble: typeof ensembleJson;
+  features: typeof featuresJson;
+  codebooks: typeof codebooksJson;
+  interactions: typeof interactionsJson;
+  discoveries: MockDiscoveryRecord[];
+  simulator: typeof simulatorJson;
+  validity: typeof validityJson;
+  rejected: typeof rejectedJson;
+  operating: typeof operatingJson;
+  scoreHist: typeof scoreHistJson;
+  archetypes: typeof archetypesJson;
+  terrain: typeof terrainJson;
+  calibration: typeof calibrationJson;
+  hardSegments: typeof hardSegmentsJson;
+  shapSummary: typeof shapSummaryJson;
+  shift: typeof shiftJson;
+}
+
+const mockUnc = uncertaintyJson.rows;
+const mockEns = ensembleJson.strategies;
+
+export const MOCK_BUNDLE: NexusBundleData = {
+  overview: {
+    dataset: {
+      train_rows: 699960,
+      test_rows: 299984,
+      fraud_cases: 11689,
+      fraud_prior: 0.0167,
+      features: featuresJson.rows.length,
+    },
+    headline: {
+      slot1_oof_auc: mockUnc[0]?.oof_auc ?? 0.949422,
+      slot1_oof_prauc: 0.526712,
+      best_single_auc: mockEns[mockEns.length - 1]?.oof_auc ?? 0.948878,
+    },
+    progression: mockEns.map((s) => ({ stage: s.name, oof_auc: s.oof_auc })),
+    discovery_counts: (discoveriesJson.records as MockDiscoveryRecord[]).reduce<Record<DiscoveryStatus, number>>(
+      (acc, d) => ({ ...acc, [d.status]: acc[d.status] + 1 }),
+      { Validated: 0, Exploratory: 0, Rejected: 0, Inconclusive: 0 }
+    ),
+  },
   manifest: manifestJson,
   uncertainty: uncertaintyJson,
   models: modelsJson,

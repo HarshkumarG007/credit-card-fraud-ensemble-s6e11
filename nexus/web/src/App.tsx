@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Compass, Download, FlaskConical, Palette, ShieldCheck } from "lucide-react";
-import { fetchApiHealth, isApiModeEnabled, postApiExportMarkdown } from "./api/client";
-import { MOCK_BUNDLE } from "./mock/bundleLoader";
+import {
+  fetchApiBundleSnapshot,
+  fetchApiHealth,
+  isApiModeEnabled,
+  postApiExportMarkdown,
+  type ApiHealthPayload,
+} from "./api/client";
+import { MOCK_BUNDLE, type NexusBundleData } from "./mock/bundleLoader";
 import {
   CommandCenterView,
   DesignGalleryView,
@@ -54,6 +60,8 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [motionMode, setMotionMode] = useState<"full" | "reduced">("reduced");
   const [apiConnected, setApiConnected] = useState(false);
+  const [apiHealth, setApiHealth] = useState<ApiHealthPayload | null>(null);
+  const [apiBundle, setApiBundle] = useState<NexusBundleData | null>(null);
   const [apiHealthError, setApiHealthError] = useState<string | null>(null);
   const [exportedMd, setExportedMd] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -66,20 +74,33 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   useEffect(() => {
     if (!apiMode) {
       setApiConnected(false);
+      setApiHealth(null);
+      setApiBundle(null);
       setApiHealthError(null);
       return;
     }
     const ctrl = new AbortController();
     fetchApiHealth("/api/v1", ctrl.signal)
-      .then(() => {
-        if (!ctrl.signal.aborted) {
-          setApiConnected(true);
-          setApiHealthError(null);
+      .then((health) => {
+        if (ctrl.signal.aborted) return;
+        setApiConnected(true);
+        setApiHealth(health);
+        setApiHealthError(null);
+        return fetchApiBundleSnapshot("/api/v1", ctrl.signal);
+      })
+      .then((snap) => {
+        if (!ctrl.signal.aborted && snap) {
+          setApiBundle(snap.bundle);
+          if (snap.failedCount > 0) {
+            setApiHealthError(`${snap.failedCount} API endpoint(s) fell back to bundled snapshot`);
+          }
         }
       })
       .catch((err: unknown) => {
         if (!ctrl.signal.aborted) {
           setApiConnected(false);
+          setApiHealth(null);
+          setApiBundle(null);
           setApiHealthError(err instanceof Error ? err.message : "API unavailable");
         }
       });
@@ -143,7 +164,9 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     setBookmarks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const fallbackMd = MOCK_BUNDLE.discoveries
+  const activeBundle = apiMode && apiBundle ? apiBundle : MOCK_BUNDLE;
+
+  const fallbackMd = activeBundle.discoveries
     .filter((d) => bookmarks.includes(d.discovery_id))
     .map(
       (d) =>
@@ -164,7 +187,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   };
 
   const renderMain = () => {
-    if (route === "/") return <LandingView onNavigate={(p) => navigate(p)} />;
+    if (route === "/") return <LandingView bundle={activeBundle} apiHealth={apiHealth} onNavigate={(p) => navigate(p)} />;
     if (route === "/design") {
       return (
         <DesignGalleryView
@@ -176,6 +199,8 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     if (route === "/command") {
       return (
         <CommandCenterView
+          bundle={activeBundle}
+          apiHealth={apiHealth}
           onSelectDiscovery={(id) => navigate("/lab/discoveries", id)}
         />
       );
@@ -183,6 +208,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     if (route === "/lab/discoveries") {
       return (
         <DiscoveriesView
+          bundle={activeBundle}
           selectedId={selectedDiscovery}
           bookmarks={bookmarks}
           onSelectId={(id) => navigate("/lab/discoveries", id)}
@@ -190,7 +216,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
         />
       );
     }
-    if (route === "/sim") return <SimulatorView apiMode={apiMode} />;
+    if (route === "/sim") return <SimulatorView apiMode={apiMode} bundle={activeBundle} />;
     if (route === "/report") {
       return (
         <WidgetCard
@@ -227,7 +253,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
         </WidgetCard>
       );
     }
-    return <LabSummaryView route={route} bookmarks={bookmarks} />;
+    return <LabSummaryView route={route} bookmarks={bookmarks} bundle={activeBundle} />;
   };
 
   return (
@@ -254,7 +280,11 @@ export function App({ initialRoute }: { initialRoute?: string }) {
                 color: apiConnected ? "var(--nx-emerald)" : "var(--nx-amber)",
               }}
             >
-              {apiConnected ? "API CONNECTED (MOCK)" : "N1 MOCK BUNDLE"}
+              {apiConnected
+                ? activeBundle.manifest.is_mock
+                  ? "API CONNECTED (MOCK)"
+                  : "API CONNECTED"
+                : "N1 MOCK BUNDLE"}
             </span>
           </div>
 
