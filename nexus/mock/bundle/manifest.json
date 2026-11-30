@@ -1,8 +1,8 @@
 {
   "bundle_version": "0.1.0",
   "is_mock": true,
-  "generated_at": "2026-11-30T09:24:04.896320+00:00",
-  "git_commit": "6b3a78d",
+  "generated_at": "2026-11-30T10:01:51.585869+00:00",
+  "git_commit": "4e211c1",
   "input_hashes": {
     "train_csv": "0000000000000000000000000000000000000000000000000000000000000000",
     "test_csv": "0000000000000000000000000000000000000000000000000000000000000000",
@@ -38,7 +38,7 @@
       "path": "corr_matrix.json",
       "kind": "meta",
       "rows": 0,
-      "sha256": "53814ca61b95bbc73fe64d141d0f3b815bf8d9ac3f81a4c2f14946428782a6e3",
+      "sha256": "71b30851820d519a5f98fb6fd2e6095d4e600d741b8b81efb80fb2a35c02097b",
       "k_min": 50
     },
     {
@@ -54,7 +54,7 @@
       "path": "features.json",
       "kind": "cell",
       "rows": 24,
-      "sha256": "49d890a3224900ca07e68571ee30c850aefaaa029b6040a86bc3e0e4a49b841c",
+      "sha256": "0e80b3ee5d3186175e1bf506b595371c676dd7752d7ccbb0bfab3987a7f575c3",
       "k_min": 50
     },
     {
@@ -62,7 +62,7 @@
       "path": "codebooks.json",
       "kind": "cell",
       "rows": 13,
-      "sha256": "7df263612b8191154721fd43055223f0ae707af6c25769a9e3e28603934afa43",
+      "sha256": "9ef6463ff781825d69bfb69b71085595079ca72974564a0dab62133daeb1ac7a",
       "k_min": 50
     },
     {
@@ -70,7 +70,7 @@
       "path": "shift.json",
       "kind": "cell",
       "rows": 2,
-      "sha256": "54dc8e5b66aadb5e627c16920ddd53449e0b8a1330f8a8a7c7de324a16fb8434",
+      "sha256": "a7e763403ea67b96be4841ae221d1787e2b21cdf99e7002896715238bee074af",
       "k_min": 50
     },
     {
@@ -78,7 +78,7 @@
       "path": "interactions.json",
       "kind": "cell",
       "rows": 66,
-      "sha256": "49767b6447256ff1b46273c3728f2aa788751835d6cbc9d8fdd3bdc3df3c29b0",
+      "sha256": "aa7e5737e10ffde3ac79ce58ebb7f8a527afcce78ab27336662347fc763ef0e7",
       "k_min": 50
     },
     {
@@ -86,7 +86,7 @@
       "path": "archetypes.json",
       "kind": "cell",
       "rows": 5,
-      "sha256": "c53815f20893e567aa4958b9b64d0e0091f270a249c4ea3d28aa6cfb3dc2eac2",
+      "sha256": "568b050aec97c719f0365d6832526b0f0a6d33335ae0866ca09cd39adb691017",
       "k_min": 50
     },
     {
@@ -94,7 +94,7 @@
       "path": "terrain.json",
       "kind": "cell",
       "rows": 100,
-      "sha256": "74a04e2ea126b9585f690e0d417de9f8d56d744041f60e6e1a3d5c5d452a9133",
+      "sha256": "ef394d80be06c2dfd732168faeee1f2f99d350bd2dc97b863703f6a7a73fdea9",
       "k_min": 50
     },
     {
@@ -102,7 +102,7 @@
       "path": "hard_segments.json",
       "kind": "cell",
       "rows": 8,
-      "sha256": "dd81b77dcda721589967fc67a2c02c82dfb60575fa90cd63638795a6ef229e9a",
+      "sha256": "4d4cde5cabd97c335896f78e145c415fd4cd3b6a5daa4cfedba7e63086a3d5d4",
       "k_min": 50
     },
     {
@@ -110,7 +110,7 @@
       "path": "calibration.json",
       "kind": "cell",
       "rows": 120,
-      "sha256": "3a813fe992c7b687fd63d599e031c8cbb51d31dd4d0d307ce881f19cd4ff1ec9",
+      "sha256": "9b4d7387527217c8f45531470cc4b5d6d36eeee6254955214511c0bac43ace7a",
       "k_min": 50
     },
     {
@@ -118,7 +118,7 @@
       "path": "score_hist.json",
       "kind": "meta",
       "rows": 2000,
-      "sha256": "db827f8345c50744a168f6686f5b20a752139fdb2db6dbf7ac878d867a81b333",
+      "sha256": "0b0c9e0a1d849ec147ecc9c09fd158c771c1bb83608fd3a0b159ad6fa13f090b",
       "k_min": 50
     },
     {
@@ -126,7 +126,7 @@
       "path": "operating.json",
       "kind": "cell",
       "rows": 5,
-      "sha256": "599bcb04cb595ce1f50c87e81c2cd0e1a6733d14c7ad1a70c41f28624ab58e6a",
+      "sha256": "709b1b9e37d3bc549c66610951e702641acf02a81474b9b6e45c98c5ab8ea5cb",
       "k_min": 50
     },
     {
@@ -150,7 +150,7 @@
       "path": "simulator.json",
       "kind": "cell",
       "rows": 240,
-      "sha256": "177eaf6b881c9de17787bfe4847c297b73fec6c654ab9efcbc78768bee9a90a9",
+      "sha256": "15f4a8f6c0bf088eb030ee168b9ca8cb9dc73565bbc386b8865d0783756eebac",
       "k_min": 50
     },
     {
@@ -158,7 +158,7 @@
       "path": "shap_summary.json",
       "kind": "cell",
       "rows": 24,
-      "sha256": "97a052d18fe8125dbe8aeb67803e5e7783799be6aeca19b4e588497ed7a1a0c5",
+      "sha256": "af6681cc216c45377db18aad6721afcbfb29777a81c270ac5d5bf0cb8aa709d5",
       "k_min": 50
     },
     {
@@ -166,7 +166,7 @@
       "path": "discoveries.json",
       "kind": "meta",
       "rows": 4,
-      "sha256": "4981b0c4d8035f73cbbaba4ca5642bd1cb10d21e03e57d0107d2c3fc4c7257ad",
+      "sha256": "6c40f80c4b7e8d73bea7ff805b07560e5d575436119ff1adcdf0d43adfe7b517",
       "k_min": 50
     }
   ],

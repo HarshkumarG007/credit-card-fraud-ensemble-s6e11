@@ -22,6 +22,7 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Models$/i }));
     expect(screen.getByRole("img", { name: /2D pairwise Spearman correlation matrix heatmap/i })).toBeTruthy();
+    expect(screen.getByText(/Strong Collinearity Pairs/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /^Features$/i }));
     expect(screen.getByRole("img", { name: /2D feature relationship network graph/i })).toBeTruthy();
@@ -58,9 +59,14 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
     cleanup();
     render(<App initialRoute="/nonexistent-path" />);
     expect(screen.getByText(/Unknown route/i)).toBeTruthy();
+    const resetBtn = screen.getByRole("button", { name: /Reset URL/i });
+    expect(resetBtn.className).toContain("min-h-[44px]");
 
-    // Unbookmark default D001 and verify /report resets cleanly to empty state
+    // Status filtering updates active inspection panel when selected ID is outside filter
     fireEvent.click(screen.getByRole("button", { name: /^Discoveries$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Rejected$/i }));
+    expect(screen.getByText(/D003 — Dense collinear ratio/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^ALL$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Bookmarked$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Report$/i }));
     expect(screen.getByText(/Select discoveries to preview export\./i)).toBeTruthy();

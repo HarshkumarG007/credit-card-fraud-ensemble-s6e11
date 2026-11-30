@@ -69,22 +69,22 @@ export function App({ initialRoute }: { initialRoute?: string }) {
       setApiHealthError(null);
       return;
     }
-    let cancelled = false;
-    fetchApiHealth()
+    const ctrl = new AbortController();
+    fetchApiHealth("/api/v1", ctrl.signal)
       .then(() => {
-        if (!cancelled) {
+        if (!ctrl.signal.aborted) {
           setApiConnected(true);
           setApiHealthError(null);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
+        if (!ctrl.signal.aborted) {
           setApiConnected(false);
           setApiHealthError(err instanceof Error ? err.message : "API unavailable");
         }
       });
     return () => {
-      cancelled = true;
+      ctrl.abort();
     };
   }, [apiMode]);
 
@@ -95,22 +95,23 @@ export function App({ initialRoute }: { initialRoute?: string }) {
       return;
     }
     if (!apiMode || route !== "/report") return;
-    let cancelled = false;
-    postApiExportMarkdown(bookmarks)
+    setExportedMd(null);
+    const ctrl = new AbortController();
+    postApiExportMarkdown(bookmarks.slice(0, 20), "/api/v1", ctrl.signal)
       .then((txt) => {
-        if (!cancelled) {
+        if (!ctrl.signal.aborted) {
           setExportedMd(txt);
           setExportError(null);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
+        if (!ctrl.signal.aborted) {
           setExportedMd(null);
           setExportError(err instanceof Error ? err.message : "Markdown export request failed");
         }
       });
     return () => {
-      cancelled = true;
+      ctrl.abort();
     };
   }, [apiMode, route, bookmarks]);
 
@@ -321,7 +322,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="nx-focus min-h-[36px] rounded px-2.5 py-1 font-medium"
+              className="nx-focus min-h-[44px] rounded px-3 py-1.5 font-medium"
               style={{ border: "1px solid var(--nx-amber)" }}
             >
               Reset URL

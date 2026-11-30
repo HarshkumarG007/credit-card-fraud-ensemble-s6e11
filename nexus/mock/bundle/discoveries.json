@@ -46,8 +46,8 @@
       ],
       "caveat": "Mock UI data for a synthetic benchmark; observational association, not causation.",
       "post_hoc": false,
-      "created_at": "2026-11-30T09:24:04.896320+00:00",
-      "git_commit": "6b3a78d"
+      "created_at": "2026-11-30T10:01:51.585869+00:00",
+      "git_commit": "4e211c1"
     },
     {
       "discovery_id": "D002",
@@ -94,8 +94,8 @@
       ],
       "caveat": "Mock UI data for a synthetic benchmark; observational association, not causation.",
       "post_hoc": false,
-      "created_at": "2026-11-30T09:24:04.896320+00:00",
-      "git_commit": "6b3a78d"
+      "created_at": "2026-11-30T10:01:51.585869+00:00",
+      "git_commit": "4e211c1"
     },
     {
       "discovery_id": "D003",
@@ -142,8 +142,8 @@
       ],
       "caveat": "Mock UI data for a synthetic benchmark; negative ablation result, not causation.",
       "post_hoc": false,
-      "created_at": "2026-11-30T09:24:04.896320+00:00",
-      "git_commit": "6b3a78d"
+      "created_at": "2026-11-30T10:01:51.585869+00:00",
+      "git_commit": "4e211c1"
     },
     {
       "discovery_id": "D004",
@@ -190,8 +190,8 @@
       ],
       "caveat": "Mock UI data for a synthetic benchmark; statistical proximity, not causation.",
       "post_hoc": false,
-      "created_at": "2026-11-30T09:24:04.896320+00:00",
-      "git_commit": "6b3a78d"
+      "created_at": "2026-11-30T10:01:51.585869+00:00",
+      "git_commit": "4e211c1"
     }
   ]
 }

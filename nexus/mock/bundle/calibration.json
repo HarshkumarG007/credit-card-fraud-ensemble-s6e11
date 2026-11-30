@@ -1,964 +1,964 @@
 {
   "rows": [
     {
-      "n": 4794,
+      "n": 3400,
       "model": "Slot1",
       "subgroup": "overall",
       "bin_mid": 0.025,
-      "mean_pred": 0.0219,
-      "observed_rate": 0.0535
+      "mean_pred": 0.0259,
+      "observed_rate": 0.0073
     },
     {
-      "n": 3762,
+      "n": 3123,
       "model": "Slot1",
       "subgroup": "overall",
       "bin_mid": 0.075,
-      "mean_pred": 0.064,
-      "observed_rate": 0.1135
+      "mean_pred": 0.0723,
+      "observed_rate": 0.074
     },
     {
-      "n": 245,
+      "n": 4867,
       "model": "Slot1",
       "subgroup": "overall",
       "bin_mid": 0.125,
-      "mean_pred": 0.1012,
-      "observed_rate": 0.118
-    },
-    {
-      "n": 4664,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.175,
-      "mean_pred": 0.1779,
-      "observed_rate": 0.2011
-    },
-    {
-      "n": 5049,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.225,
-      "mean_pred": 0.2528,
-      "observed_rate": 0.236
-    },
-    {
-      "n": 4264,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.275,
-      "mean_pred": 0.2787,
-      "observed_rate": 0.2874
-    },
-    {
-      "n": 3837,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.325,
-      "mean_pred": 0.352,
-      "observed_rate": 0.3141
-    },
-    {
-      "n": 544,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.375,
-      "mean_pred": 0.394,
-      "observed_rate": 0.4025
-    },
-    {
-      "n": 2819,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.425,
-      "mean_pred": 0.4286,
-      "observed_rate": 0.4346
-    },
-    {
-      "n": 3975,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.475,
-      "mean_pred": 0.488,
-      "observed_rate": 0.4641
-    },
-    {
-      "n": 3807,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.525,
-      "mean_pred": 0.5018,
-      "observed_rate": 0.5457
-    },
-    {
-      "n": 1916,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.575,
-      "mean_pred": 0.5451,
-      "observed_rate": 0.5634
-    },
-    {
-      "n": 2491,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.625,
-      "mean_pred": 0.6279,
-      "observed_rate": 0.6149
-    },
-    {
-      "n": 970,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.675,
-      "mean_pred": 0.6477,
-      "observed_rate": 0.6481
-    },
-    {
-      "n": 1250,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.725,
-      "mean_pred": 0.7443,
-      "observed_rate": 0.7444
-    },
-    {
-      "n": 3452,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.775,
-      "mean_pred": 0.7514,
-      "observed_rate": 0.7839
-    },
-    {
-      "n": 1636,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.825,
-      "mean_pred": 0.8022,
-      "observed_rate": 0.8532
-    },
-    {
-      "n": 1866,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.875,
-      "mean_pred": 0.8724,
-      "observed_rate": 0.8975
-    },
-    {
-      "n": 2868,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.925,
-      "mean_pred": 0.9015,
-      "observed_rate": 0.9182
-    },
-    {
-      "n": 4923,
-      "model": "Slot1",
-      "subgroup": "overall",
-      "bin_mid": 0.975,
-      "mean_pred": 0.9524,
-      "observed_rate": 1.0
-    },
-    {
-      "n": 3846,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.025,
-      "mean_pred": 0.0345,
-      "observed_rate": 0.0615
-    },
-    {
-      "n": 1202,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.075,
-      "mean_pred": 0.1028,
-      "observed_rate": 0.0353
-    },
-    {
-      "n": 497,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.125,
-      "mean_pred": 0.1282,
-      "observed_rate": 0.1196
-    },
-    {
-      "n": 4893,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.175,
-      "mean_pred": 0.174,
-      "observed_rate": 0.1757
-    },
-    {
-      "n": 1551,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.225,
-      "mean_pred": 0.2365,
-      "observed_rate": 0.1989
-    },
-    {
-      "n": 1151,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.275,
-      "mean_pred": 0.2512,
-      "observed_rate": 0.2876
-    },
-    {
-      "n": 2736,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.325,
-      "mean_pred": 0.3252,
-      "observed_rate": 0.3158
-    },
-    {
-      "n": 2133,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.375,
-      "mean_pred": 0.3614,
-      "observed_rate": 0.4121
-    },
-    {
-      "n": 2509,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.425,
-      "mean_pred": 0.4222,
-      "observed_rate": 0.3957
-    },
-    {
-      "n": 3481,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.475,
-      "mean_pred": 0.4812,
-      "observed_rate": 0.5059
-    },
-    {
-      "n": 4296,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.525,
-      "mean_pred": 0.5129,
-      "observed_rate": 0.5411
-    },
-    {
-      "n": 2671,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.575,
-      "mean_pred": 0.5877,
-      "observed_rate": 0.6098
-    },
-    {
-      "n": 1880,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.625,
-      "mean_pred": 0.6071,
-      "observed_rate": 0.6349
-    },
-    {
-      "n": 2480,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.675,
-      "mean_pred": 0.6862,
-      "observed_rate": 0.7087
-    },
-    {
-      "n": 1186,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.725,
-      "mean_pred": 0.7539,
-      "observed_rate": 0.737
-    },
-    {
-      "n": 1556,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.775,
-      "mean_pred": 0.7752,
-      "observed_rate": 0.7905
-    },
-    {
-      "n": 2740,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.825,
-      "mean_pred": 0.8376,
-      "observed_rate": 0.8459
-    },
-    {
-      "n": 4706,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.875,
-      "mean_pred": 0.8738,
-      "observed_rate": 0.8807
-    },
-    {
-      "n": 3519,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.925,
-      "mean_pred": 0.9355,
-      "observed_rate": 0.9565
-    },
-    {
-      "n": 4473,
-      "model": "Slot1",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.975,
-      "mean_pred": 0.9622,
-      "observed_rate": 1.0
-    },
-    {
-      "n": 204,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.025,
-      "mean_pred": 0.0264,
-      "observed_rate": 0.0
-    },
-    {
-      "n": 1290,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.075,
-      "mean_pred": 0.0482,
-      "observed_rate": 0.0395
-    },
-    {
-      "n": 2287,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.125,
-      "mean_pred": 0.14,
-      "observed_rate": 0.0979
-    },
-    {
-      "n": 2447,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.175,
-      "mean_pred": 0.186,
-      "observed_rate": 0.1467
-    },
-    {
-      "n": 608,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.225,
-      "mean_pred": 0.2364,
-      "observed_rate": 0.2086
-    },
-    {
-      "n": 4533,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.275,
-      "mean_pred": 0.2469,
-      "observed_rate": 0.3001
-    },
-    {
-      "n": 939,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.325,
-      "mean_pred": 0.332,
-      "observed_rate": 0.339
-    },
-    {
-      "n": 4702,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.375,
-      "mean_pred": 0.3969,
-      "observed_rate": 0.3944
-    },
-    {
-      "n": 4697,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.425,
-      "mean_pred": 0.4183,
-      "observed_rate": 0.4259
-    },
-    {
-      "n": 2456,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.475,
-      "mean_pred": 0.4866,
-      "observed_rate": 0.4388
-    },
-    {
-      "n": 3225,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.525,
-      "mean_pred": 0.5183,
-      "observed_rate": 0.5615
-    },
-    {
-      "n": 2661,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.575,
-      "mean_pred": 0.6029,
-      "observed_rate": 0.5393
-    },
-    {
-      "n": 2158,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.625,
-      "mean_pred": 0.6072,
-      "observed_rate": 0.6545
-    },
-    {
-      "n": 3729,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.675,
-      "mean_pred": 0.6948,
-      "observed_rate": 0.7079
-    },
-    {
-      "n": 3112,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.725,
-      "mean_pred": 0.7403,
-      "observed_rate": 0.7287
-    },
-    {
-      "n": 5042,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.775,
-      "mean_pred": 0.7568,
-      "observed_rate": 0.793
-    },
-    {
-      "n": 1685,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.825,
-      "mean_pred": 0.8127,
-      "observed_rate": 0.7992
-    },
-    {
-      "n": 710,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.875,
-      "mean_pred": 0.8562,
-      "observed_rate": 0.8489
-    },
-    {
-      "n": 4309,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.925,
-      "mean_pred": 0.9022,
-      "observed_rate": 0.8883
-    },
-    {
-      "n": 2386,
-      "model": "Slot1",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.975,
-      "mean_pred": 0.9784,
-      "observed_rate": 0.9454
-    },
-    {
-      "n": 4884,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.025,
-      "mean_pred": 0.0458,
-      "observed_rate": 0.0
-    },
-    {
-      "n": 3920,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.075,
-      "mean_pred": 0.0876,
-      "observed_rate": 0.0474
-    },
-    {
-      "n": 1359,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.125,
-      "mean_pred": 0.1507,
-      "observed_rate": 0.1328
-    },
-    {
-      "n": 2567,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.175,
-      "mean_pred": 0.1744,
-      "observed_rate": 0.1808
-    },
-    {
-      "n": 3033,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.225,
-      "mean_pred": 0.1994,
-      "observed_rate": 0.2416
-    },
-    {
-      "n": 4404,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.275,
-      "mean_pred": 0.2582,
-      "observed_rate": 0.2497
-    },
-    {
-      "n": 658,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.325,
-      "mean_pred": 0.3422,
-      "observed_rate": 0.2977
-    },
-    {
-      "n": 4548,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.375,
-      "mean_pred": 0.3772,
-      "observed_rate": 0.3424
-    },
-    {
-      "n": 1912,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.425,
-      "mean_pred": 0.448,
-      "observed_rate": 0.4381
-    },
-    {
-      "n": 2812,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.475,
-      "mean_pred": 0.4666,
-      "observed_rate": 0.4525
-    },
-    {
-      "n": 4445,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.525,
-      "mean_pred": 0.5235,
-      "observed_rate": 0.5299
-    },
-    {
-      "n": 172,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.575,
-      "mean_pred": 0.5519,
-      "observed_rate": 0.5627
-    },
-    {
-      "n": 2068,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.625,
-      "mean_pred": 0.6493,
-      "observed_rate": 0.6341
-    },
-    {
-      "n": 2097,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.675,
-      "mean_pred": 0.7025,
-      "observed_rate": 0.6896
-    },
-    {
-      "n": 2729,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.725,
-      "mean_pred": 0.7179,
-      "observed_rate": 0.7487
-    },
-    {
-      "n": 1028,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.775,
-      "mean_pred": 0.7682,
-      "observed_rate": 0.7782
-    },
-    {
-      "n": 2416,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.825,
-      "mean_pred": 0.7965,
-      "observed_rate": 0.8263
-    },
-    {
-      "n": 3171,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.875,
-      "mean_pred": 0.8759,
-      "observed_rate": 0.8757
-    },
-    {
-      "n": 4087,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.925,
-      "mean_pred": 0.8976,
-      "observed_rate": 0.9569
-    },
-    {
-      "n": 1677,
-      "model": "lgb_vd_3seed",
-      "subgroup": "overall",
-      "bin_mid": 0.975,
-      "mean_pred": 0.9642,
-      "observed_rate": 0.9416
-    },
-    {
-      "n": 886,
-      "model": "lgb_vd_3seed",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.025,
-      "mean_pred": 0.005,
-      "observed_rate": 0.0615
-    },
-    {
-      "n": 4507,
-      "model": "lgb_vd_3seed",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.075,
-      "mean_pred": 0.077,
-      "observed_rate": 0.0852
-    },
-    {
-      "n": 1826,
-      "model": "lgb_vd_3seed",
-      "subgroup": "merchant_category_food",
-      "bin_mid": 0.125,
-      "mean_pred": 0.1352,
+      "mean_pred": 0.0951,
       "observed_rate": 0.1469
     },
     {
-      "n": 3575,
-      "model": "lgb_vd_3seed",
+      "n": 863,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.175,
+      "mean_pred": 0.1889,
+      "observed_rate": 0.1717
+    },
+    {
+      "n": 3034,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.225,
+      "mean_pred": 0.246,
+      "observed_rate": 0.2487
+    },
+    {
+      "n": 3358,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.275,
+      "mean_pred": 0.2581,
+      "observed_rate": 0.2694
+    },
+    {
+      "n": 1835,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.325,
+      "mean_pred": 0.3247,
+      "observed_rate": 0.3108
+    },
+    {
+      "n": 2423,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.375,
+      "mean_pred": 0.3653,
+      "observed_rate": 0.3812
+    },
+    {
+      "n": 4737,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.425,
+      "mean_pred": 0.4461,
+      "observed_rate": 0.4481
+    },
+    {
+      "n": 496,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.475,
+      "mean_pred": 0.4478,
+      "observed_rate": 0.4851
+    },
+    {
+      "n": 3864,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.525,
+      "mean_pred": 0.496,
+      "observed_rate": 0.5594
+    },
+    {
+      "n": 1394,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.575,
+      "mean_pred": 0.5715,
+      "observed_rate": 0.5351
+    },
+    {
+      "n": 3604,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.625,
+      "mean_pred": 0.6071,
+      "observed_rate": 0.6401
+    },
+    {
+      "n": 1180,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.675,
+      "mean_pred": 0.6979,
+      "observed_rate": 0.6591
+    },
+    {
+      "n": 2344,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.725,
+      "mean_pred": 0.7006,
+      "observed_rate": 0.7138
+    },
+    {
+      "n": 775,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.775,
+      "mean_pred": 0.7673,
+      "observed_rate": 0.8073
+    },
+    {
+      "n": 1455,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.825,
+      "mean_pred": 0.7981,
+      "observed_rate": 0.835
+    },
+    {
+      "n": 2018,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.875,
+      "mean_pred": 0.8708,
+      "observed_rate": 0.8423
+    },
+    {
+      "n": 879,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.925,
+      "mean_pred": 0.8951,
+      "observed_rate": 0.9231
+    },
+    {
+      "n": 1187,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.975,
+      "mean_pred": 0.9806,
+      "observed_rate": 0.9766
+    },
+    {
+      "n": 3745,
+      "model": "Slot1",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.025,
+      "mean_pred": 0.0,
+      "observed_rate": 0.0406
+    },
+    {
+      "n": 1087,
+      "model": "Slot1",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.075,
+      "mean_pred": 0.1043,
+      "observed_rate": 0.0688
+    },
+    {
+      "n": 1182,
+      "model": "Slot1",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.125,
+      "mean_pred": 0.1237,
+      "observed_rate": 0.1033
+    },
+    {
+      "n": 831,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.175,
-      "mean_pred": 0.1951,
-      "observed_rate": 0.1514
+      "mean_pred": 0.1888,
+      "observed_rate": 0.1432
     },
     {
-      "n": 3665,
-      "model": "lgb_vd_3seed",
+      "n": 2666,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.225,
-      "mean_pred": 0.2338,
-      "observed_rate": 0.2602
+      "mean_pred": 0.2171,
+      "observed_rate": 0.2089
     },
     {
-      "n": 1359,
-      "model": "lgb_vd_3seed",
+      "n": 3235,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.275,
-      "mean_pred": 0.2464,
-      "observed_rate": 0.2923
+      "mean_pred": 0.2914,
+      "observed_rate": 0.2953
     },
     {
-      "n": 410,
-      "model": "lgb_vd_3seed",
+      "n": 1190,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.325,
-      "mean_pred": 0.3003,
-      "observed_rate": 0.2893
+      "mean_pred": 0.3335,
+      "observed_rate": 0.3392
     },
     {
-      "n": 2163,
-      "model": "lgb_vd_3seed",
+      "n": 660,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.375,
-      "mean_pred": 0.3785,
-      "observed_rate": 0.381
+      "mean_pred": 0.3768,
+      "observed_rate": 0.3357
     },
     {
-      "n": 1964,
-      "model": "lgb_vd_3seed",
+      "n": 1444,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.425,
-      "mean_pred": 0.4497,
-      "observed_rate": 0.4176
+      "mean_pred": 0.4214,
+      "observed_rate": 0.4428
     },
     {
-      "n": 3795,
-      "model": "lgb_vd_3seed",
+      "n": 1340,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.475,
-      "mean_pred": 0.4828,
-      "observed_rate": 0.4696
+      "mean_pred": 0.5002,
+      "observed_rate": 0.4843
     },
     {
-      "n": 238,
-      "model": "lgb_vd_3seed",
+      "n": 3724,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.525,
-      "mean_pred": 0.5184,
-      "observed_rate": 0.4945
+      "mean_pred": 0.5466,
+      "observed_rate": 0.4919
     },
     {
-      "n": 148,
-      "model": "lgb_vd_3seed",
+      "n": 923,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.575,
-      "mean_pred": 0.5835,
-      "observed_rate": 0.5845
+      "mean_pred": 0.5534,
+      "observed_rate": 0.5449
     },
     {
-      "n": 4897,
-      "model": "lgb_vd_3seed",
+      "n": 3245,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.625,
-      "mean_pred": 0.5977,
-      "observed_rate": 0.6529
+      "mean_pred": 0.6161,
+      "observed_rate": 0.6194
     },
     {
-      "n": 3030,
-      "model": "lgb_vd_3seed",
+      "n": 1245,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.675,
-      "mean_pred": 0.7007,
-      "observed_rate": 0.6435
+      "mean_pred": 0.6599,
+      "observed_rate": 0.6866
     },
     {
-      "n": 2568,
-      "model": "lgb_vd_3seed",
+      "n": 2132,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.725,
-      "mean_pred": 0.7314,
-      "observed_rate": 0.7075
+      "mean_pred": 0.7282,
+      "observed_rate": 0.733
     },
     {
-      "n": 3685,
-      "model": "lgb_vd_3seed",
+      "n": 2434,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.775,
-      "mean_pred": 0.7679,
-      "observed_rate": 0.8008
+      "mean_pred": 0.7917,
+      "observed_rate": 0.7902
     },
     {
-      "n": 352,
-      "model": "lgb_vd_3seed",
+      "n": 2571,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.825,
-      "mean_pred": 0.8234,
-      "observed_rate": 0.8277
+      "mean_pred": 0.8073,
+      "observed_rate": 0.8336
     },
     {
-      "n": 1217,
-      "model": "lgb_vd_3seed",
+      "n": 1645,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.875,
-      "mean_pred": 0.8898,
-      "observed_rate": 0.8987
+      "mean_pred": 0.8899,
+      "observed_rate": 0.8586
     },
     {
-      "n": 4570,
-      "model": "lgb_vd_3seed",
+      "n": 547,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.925,
-      "mean_pred": 0.9127,
-      "observed_rate": 0.9357
+      "mean_pred": 0.942,
+      "observed_rate": 0.9485
     },
     {
-      "n": 2541,
-      "model": "lgb_vd_3seed",
+      "n": 2060,
+      "model": "Slot1",
       "subgroup": "merchant_category_food",
       "bin_mid": 0.975,
-      "mean_pred": 0.9856,
-      "observed_rate": 1.0
+      "mean_pred": 0.9747,
+      "observed_rate": 0.944
     },
     {
-      "n": 3156,
-      "model": "lgb_vd_3seed",
+      "n": 4192,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.025,
-      "mean_pred": 0.0524,
+      "mean_pred": 0.0333,
       "observed_rate": 0.0
     },
     {
-      "n": 4647,
-      "model": "lgb_vd_3seed",
+      "n": 198,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.075,
-      "mean_pred": 0.0535,
-      "observed_rate": 0.0383
+      "mean_pred": 0.1042,
+      "observed_rate": 0.1097
     },
     {
-      "n": 4791,
-      "model": "lgb_vd_3seed",
+      "n": 1181,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.125,
-      "mean_pred": 0.1308,
-      "observed_rate": 0.128
+      "mean_pred": 0.1182,
+      "observed_rate": 0.1521
     },
     {
-      "n": 797,
-      "model": "lgb_vd_3seed",
+      "n": 3547,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.175,
-      "mean_pred": 0.1633,
-      "observed_rate": 0.1949
+      "mean_pred": 0.1669,
+      "observed_rate": 0.1896
     },
     {
-      "n": 2916,
-      "model": "lgb_vd_3seed",
+      "n": 3958,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.225,
-      "mean_pred": 0.2077,
-      "observed_rate": 0.2575
+      "mean_pred": 0.2523,
+      "observed_rate": 0.2466
     },
     {
-      "n": 4298,
-      "model": "lgb_vd_3seed",
+      "n": 236,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.275,
-      "mean_pred": 0.2535,
-      "observed_rate": 0.2497
+      "mean_pred": 0.2802,
+      "observed_rate": 0.2361
     },
     {
-      "n": 2170,
-      "model": "lgb_vd_3seed",
+      "n": 1867,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.325,
-      "mean_pred": 0.3067,
-      "observed_rate": 0.2995
+      "mean_pred": 0.2974,
+      "observed_rate": 0.2898
     },
     {
-      "n": 4747,
-      "model": "lgb_vd_3seed",
+      "n": 3360,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.375,
-      "mean_pred": 0.3961,
-      "observed_rate": 0.4031
+      "mean_pred": 0.3754,
+      "observed_rate": 0.3853
     },
     {
-      "n": 4596,
-      "model": "lgb_vd_3seed",
+      "n": 4204,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.425,
-      "mean_pred": 0.4227,
-      "observed_rate": 0.429
+      "mean_pred": 0.441,
+      "observed_rate": 0.4189
     },
     {
-      "n": 2481,
-      "model": "lgb_vd_3seed",
+      "n": 3395,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.475,
-      "mean_pred": 0.4853,
-      "observed_rate": 0.4551
+      "mean_pred": 0.4499,
+      "observed_rate": 0.4779
     },
     {
-      "n": 1717,
-      "model": "lgb_vd_3seed",
+      "n": 1350,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.525,
-      "mean_pred": 0.5385,
-      "observed_rate": 0.524
+      "mean_pred": 0.5116,
+      "observed_rate": 0.5098
     },
     {
-      "n": 2810,
-      "model": "lgb_vd_3seed",
+      "n": 4288,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.575,
-      "mean_pred": 0.5664,
-      "observed_rate": 0.5887
+      "mean_pred": 0.6003,
+      "observed_rate": 0.6129
     },
     {
-      "n": 2021,
-      "model": "lgb_vd_3seed",
+      "n": 1372,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.625,
-      "mean_pred": 0.601,
-      "observed_rate": 0.6346
+      "mean_pred": 0.6272,
+      "observed_rate": 0.6163
     },
     {
-      "n": 1685,
-      "model": "lgb_vd_3seed",
+      "n": 641,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.675,
-      "mean_pred": 0.6641,
-      "observed_rate": 0.6711
+      "mean_pred": 0.6636,
+      "observed_rate": 0.67
     },
     {
-      "n": 2604,
-      "model": "lgb_vd_3seed",
+      "n": 2054,
+      "model": "Slot1",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.725,
-      "mean_pred": 0.7366,
-      "observed_rate": 0.6972
+      "mean_pred": 0.6985,
+      "observed_rate": 0.6919
+    },
+    {
+      "n": 3659,
+      "model": "Slot1",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.775,
+      "mean_pred": 0.752,
+      "observed_rate": 0.784
+    },
+    {
+      "n": 550,
+      "model": "Slot1",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.825,
+      "mean_pred": 0.8136,
+      "observed_rate": 0.8443
+    },
+    {
+      "n": 1538,
+      "model": "Slot1",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.875,
+      "mean_pred": 0.8522,
+      "observed_rate": 0.8916
+    },
+    {
+      "n": 192,
+      "model": "Slot1",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.925,
+      "mean_pred": 0.9048,
+      "observed_rate": 0.9612
+    },
+    {
+      "n": 4384,
+      "model": "Slot1",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.975,
+      "mean_pred": 0.976,
+      "observed_rate": 1.0
+    },
+    {
+      "n": 2223,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.025,
+      "mean_pred": 0.005,
+      "observed_rate": 0.0
+    },
+    {
+      "n": 2301,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.075,
+      "mean_pred": 0.089,
+      "observed_rate": 0.0444
+    },
+    {
+      "n": 340,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.125,
+      "mean_pred": 0.1151,
+      "observed_rate": 0.1193
+    },
+    {
+      "n": 4391,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.175,
+      "mean_pred": 0.1488,
+      "observed_rate": 0.192
+    },
+    {
+      "n": 4823,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.225,
+      "mean_pred": 0.2327,
+      "observed_rate": 0.2247
+    },
+    {
+      "n": 4284,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.275,
+      "mean_pred": 0.2666,
+      "observed_rate": 0.275
     },
     {
       "n": 4743,
       "model": "lgb_vd_3seed",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.775,
-      "mean_pred": 0.7669,
-      "observed_rate": 0.7603
+      "subgroup": "overall",
+      "bin_mid": 0.325,
+      "mean_pred": 0.305,
+      "observed_rate": 0.2976
     },
     {
-      "n": 3608,
+      "n": 942,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.375,
+      "mean_pred": 0.3987,
+      "observed_rate": 0.3889
+    },
+    {
+      "n": 1044,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.425,
+      "mean_pred": 0.4087,
+      "observed_rate": 0.4257
+    },
+    {
+      "n": 460,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.475,
+      "mean_pred": 0.4965,
+      "observed_rate": 0.436
+    },
+    {
+      "n": 476,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.525,
+      "mean_pred": 0.5233,
+      "observed_rate": 0.5156
+    },
+    {
+      "n": 1329,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.575,
+      "mean_pred": 0.5557,
+      "observed_rate": 0.6118
+    },
+    {
+      "n": 389,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.625,
+      "mean_pred": 0.6282,
+      "observed_rate": 0.6581
+    },
+    {
+      "n": 3535,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.675,
+      "mean_pred": 0.6585,
+      "observed_rate": 0.6549
+    },
+    {
+      "n": 2720,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.725,
+      "mean_pred": 0.7113,
+      "observed_rate": 0.6912
+    },
+    {
+      "n": 3154,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.775,
+      "mean_pred": 0.7522,
+      "observed_rate": 0.7889
+    },
+    {
+      "n": 531,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.825,
+      "mean_pred": 0.8058,
+      "observed_rate": 0.8493
+    },
+    {
+      "n": 476,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.875,
+      "mean_pred": 0.9022,
+      "observed_rate": 0.8405
+    },
+    {
+      "n": 3910,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.925,
+      "mean_pred": 0.947,
+      "observed_rate": 0.9469
+    },
+    {
+      "n": 2645,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.975,
+      "mean_pred": 0.9646,
+      "observed_rate": 0.9792
+    },
+    {
+      "n": 165,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.025,
+      "mean_pred": 0.0171,
+      "observed_rate": 0.0083
+    },
+    {
+      "n": 2589,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.075,
+      "mean_pred": 0.0894,
+      "observed_rate": 0.0544
+    },
+    {
+      "n": 3116,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.125,
+      "mean_pred": 0.1305,
+      "observed_rate": 0.1245
+    },
+    {
+      "n": 1700,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.175,
+      "mean_pred": 0.1889,
+      "observed_rate": 0.1787
+    },
+    {
+      "n": 2108,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.225,
+      "mean_pred": 0.204,
+      "observed_rate": 0.2596
+    },
+    {
+      "n": 295,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.275,
+      "mean_pred": 0.259,
+      "observed_rate": 0.2627
+    },
+    {
+      "n": 178,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.325,
+      "mean_pred": 0.3521,
+      "observed_rate": 0.2851
+    },
+    {
+      "n": 3182,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.375,
+      "mean_pred": 0.3959,
+      "observed_rate": 0.3932
+    },
+    {
+      "n": 951,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.425,
+      "mean_pred": 0.4073,
+      "observed_rate": 0.4636
+    },
+    {
+      "n": 3539,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.475,
+      "mean_pred": 0.4745,
+      "observed_rate": 0.4398
+    },
+    {
+      "n": 1266,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.525,
+      "mean_pred": 0.5377,
+      "observed_rate": 0.4924
+    },
+    {
+      "n": 1996,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.575,
+      "mean_pred": 0.5988,
+      "observed_rate": 0.5766
+    },
+    {
+      "n": 3151,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.625,
+      "mean_pred": 0.6225,
+      "observed_rate": 0.6448
+    },
+    {
+      "n": 4857,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.675,
+      "mean_pred": 0.6507,
+      "observed_rate": 0.6457
+    },
+    {
+      "n": 3330,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.725,
+      "mean_pred": 0.6995,
+      "observed_rate": 0.7304
+    },
+    {
+      "n": 3663,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.775,
+      "mean_pred": 0.7847,
+      "observed_rate": 0.7455
+    },
+    {
+      "n": 2489,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.825,
+      "mean_pred": 0.8107,
+      "observed_rate": 0.8102
+    },
+    {
+      "n": 3319,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.875,
+      "mean_pred": 0.887,
+      "observed_rate": 0.8938
+    },
+    {
+      "n": 2705,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.925,
+      "mean_pred": 0.9222,
+      "observed_rate": 0.9037
+    },
+    {
+      "n": 1760,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_food",
+      "bin_mid": 0.975,
+      "mean_pred": 0.9532,
+      "observed_rate": 0.9966
+    },
+    {
+      "n": 992,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.025,
+      "mean_pred": 0.0043,
+      "observed_rate": 0.0
+    },
+    {
+      "n": 3917,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.075,
+      "mean_pred": 0.0638,
+      "observed_rate": 0.0447
+    },
+    {
+      "n": 3035,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.125,
+      "mean_pred": 0.1529,
+      "observed_rate": 0.1016
+    },
+    {
+      "n": 2625,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.175,
+      "mean_pred": 0.1728,
+      "observed_rate": 0.2032
+    },
+    {
+      "n": 840,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.225,
+      "mean_pred": 0.2045,
+      "observed_rate": 0.2399
+    },
+    {
+      "n": 5042,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.275,
+      "mean_pred": 0.2474,
+      "observed_rate": 0.3019
+    },
+    {
+      "n": 2785,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.325,
+      "mean_pred": 0.3039,
+      "observed_rate": 0.3419
+    },
+    {
+      "n": 3014,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.375,
+      "mean_pred": 0.3688,
+      "observed_rate": 0.3389
+    },
+    {
+      "n": 2548,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.425,
+      "mean_pred": 0.4106,
+      "observed_rate": 0.4643
+    },
+    {
+      "n": 354,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.475,
+      "mean_pred": 0.5021,
+      "observed_rate": 0.5034
+    },
+    {
+      "n": 4654,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.525,
+      "mean_pred": 0.5399,
+      "observed_rate": 0.505
+    },
+    {
+      "n": 3885,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.575,
+      "mean_pred": 0.5511,
+      "observed_rate": 0.5985
+    },
+    {
+      "n": 1094,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.625,
+      "mean_pred": 0.5957,
+      "observed_rate": 0.6514
+    },
+    {
+      "n": 1920,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.675,
+      "mean_pred": 0.6528,
+      "observed_rate": 0.7009
+    },
+    {
+      "n": 3149,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.725,
+      "mean_pred": 0.7362,
+      "observed_rate": 0.76
+    },
+    {
+      "n": 788,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
+      "bin_mid": 0.775,
+      "mean_pred": 0.7799,
+      "observed_rate": 0.7557
+    },
+    {
+      "n": 714,
       "model": "lgb_vd_3seed",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.825,
-      "mean_pred": 0.8051,
-      "observed_rate": 0.8101
+      "mean_pred": 0.7963,
+      "observed_rate": 0.7902
     },
     {
-      "n": 1914,
+      "n": 3732,
       "model": "lgb_vd_3seed",
       "subgroup": "auth_method_chip",
       "bin_mid": 0.875,
-      "mean_pred": 0.8877,
-      "observed_rate": 0.8863
-    },
-    {
-      "n": 2366,
-      "model": "lgb_vd_3seed",
-      "subgroup": "auth_method_chip",
-      "bin_mid": 0.925,
-      "mean_pred": 0.9454,
-      "observed_rate": 0.8957
+      "mean_pred": 0.8936,
+      "observed_rate": 0.8424
     },
     {
       "n": 2816,
       "model": "lgb_vd_3seed",
       "subgroup": "auth_method_chip",
+      "bin_mid": 0.925,
+      "mean_pred": 0.9024,
+      "observed_rate": 0.9604
+    },
+    {
+      "n": 514,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_chip",
       "bin_mid": 0.975,
-      "mean_pred": 0.9977,
-      "observed_rate": 0.972
+      "mean_pred": 0.9551,
+      "observed_rate": 0.9809
     }
   ]
 }

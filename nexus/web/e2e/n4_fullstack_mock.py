@@ -72,7 +72,18 @@ def main() -> int:
 
             page.get_by_role("button", name="Simulator", exact=True).click()
             page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            sliders = page.locator('input[type="range"]')
+            sliders.first.fill("9")
+            sliders.first.dispatch_event("change")
+            page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
 
+            page.get_by_role("button", name="Discoveries", exact=True).click()
+            page.get_by_role("button", name="Bookmarked", exact=True).click()
+            page.get_by_role("button", name="Report", exact=True).click()
+            page.get_by_text("Select discoveries to preview export.").wait_for()
+
+            page.get_by_role("button", name="Discoveries", exact=True).click()
+            page.get_by_role("button", name="Bookmark Discovery", exact=True).click()
             page.get_by_role("button", name="Report", exact=True).click()
             page.get_by_text("/api/v1/report/export").wait_for()
             page.get_by_text("## D001 (T01)").wait_for()

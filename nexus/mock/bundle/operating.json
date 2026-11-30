@@ -4,46 +4,46 @@
       "n": 699960,
       "tier": "Top-1%",
       "threshold": 0.99,
-      "precision": 0.6196,
-      "recall": 0.042,
-      "f1": 0.0787,
-      "lift": 9.44
+      "precision": 0.6291,
+      "recall": 0.0371,
+      "f1": 0.0701,
+      "lift": 10.48
     },
     {
       "n": 699960,
       "tier": "Top-2%",
       "threshold": 0.98,
-      "precision": 0.6725,
-      "recall": 0.0929,
-      "f1": 0.1632,
-      "lift": 19.53
+      "precision": 0.6679,
+      "recall": 0.082,
+      "f1": 0.1461,
+      "lift": 10.98
     },
     {
       "n": 699960,
       "tier": "Top-5%",
       "threshold": 0.95,
-      "precision": 0.5303,
-      "recall": 0.2011,
-      "f1": 0.2916,
-      "lift": 16.65
+      "precision": 0.4263,
+      "recall": 0.2551,
+      "f1": 0.3192,
+      "lift": 8.7
     },
     {
       "n": 699960,
       "tier": "Top-10%",
       "threshold": 0.9,
-      "precision": 0.6546,
-      "recall": 0.5353,
-      "f1": 0.589,
-      "lift": 9.84
+      "precision": 0.8126,
+      "recall": 0.3839,
+      "f1": 0.5214,
+      "lift": 5.24
     },
     {
       "n": 699960,
       "tier": "Top-20%",
       "threshold": 0.8,
-      "precision": 0.7724,
-      "recall": 0.9267,
-      "f1": 0.8425,
-      "lift": 6.25
+      "precision": 0.3787,
+      "recall": 0.9455,
+      "f1": 0.5408,
+      "lift": 6.11
     }
   ]
 }

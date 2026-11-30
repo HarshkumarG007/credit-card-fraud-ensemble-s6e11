@@ -7,6 +7,9 @@ export interface UncertaintyPoint {
 }
 
 export function CandidateIntervalPlot({ candidates }: { candidates: UncertaintyPoint[] }) {
+  if (candidates.length === 0) {
+    return <p className="text-xs" style={{ color: "var(--nx-text-2)" }}>No candidate uncertainty rows available.</p>;
+  }
   const lo = Math.min(...candidates.map((c) => c.ci_low)) - 0.0002;
   const hi = Math.max(...candidates.map((c) => c.ci_high)) + 0.0002;
   const span = Math.max(1e-6, hi - lo);
@@ -26,10 +29,12 @@ export function CandidateIntervalPlot({ candidates }: { candidates: UncertaintyP
         const x0 = toX(c.ci_low);
         const xMid = toX(c.oof_auc);
         const x1 = toX(c.ci_high);
+        const label = c.name.length > 28 ? `${c.name.slice(0, 27)}…` : c.name;
         return (
           <g key={c.name}>
             <text x="8" y={y + 4} fill="var(--nx-text-2)" fontSize="10" fontFamily="monospace">
-              {c.name}
+              <title>{c.name}</title>
+              {label}
             </text>
             <line x1={x0} y1={y} x2={x1} y2={y} stroke="var(--nx-cyan)" strokeWidth="2.5" />
             <line x1={x0} y1={y - 6} x2={x0} y2={y + 6} stroke="var(--nx-cyan)" strokeWidth="2" />
@@ -53,6 +58,9 @@ export function PruningCurveSvg({
 }: {
   points: { n_models: number; oof_auc: number }[];
 }) {
+  if (points.length === 0) {
+    return <p className="text-xs" style={{ color: "var(--nx-text-2)" }}>No pruning curve points available.</p>;
+  }
   const minY = Math.min(...points.map((p) => p.oof_auc)) - 0.0005;
   const maxY = Math.max(...points.map((p) => p.oof_auc)) + 0.0005;
   const spanY = Math.max(1e-6, maxY - minY);

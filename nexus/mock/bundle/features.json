@@ -4,169 +4,169 @@
       "n": 699960,
       "name": "amount_usd",
       "type_": "numeric",
-      "univariate_auc": 0.5279,
-      "mi": 0.04752
+      "univariate_auc": 0.7744,
+      "mi": 0.04499
     },
     {
       "n": 699960,
       "name": "account_balance_usd",
       "type_": "numeric",
-      "univariate_auc": 0.6841,
-      "mi": 0.03862
+      "univariate_auc": 0.7903,
+      "mi": 0.04458
     },
     {
       "n": 699960,
       "name": "transaction_hour",
       "type_": "categorical",
-      "univariate_auc": 0.5093,
-      "mi": 0.0754
+      "univariate_auc": 0.5402,
+      "mi": 0.01943
     },
     {
       "n": 699960,
       "name": "transaction_day",
       "type_": "categorical",
-      "univariate_auc": 0.5495,
-      "mi": 0.07118
+      "univariate_auc": 0.561,
+      "mi": 0.05174
     },
     {
       "n": 699960,
       "name": "merchant_id",
       "type_": "categorical",
-      "univariate_auc": 0.5471,
-      "mi": 0.0081
+      "univariate_auc": 0.7767,
+      "mi": 0.06777
     },
     {
       "n": 699960,
       "name": "merchant_category",
       "type_": "categorical",
-      "univariate_auc": 0.5617,
-      "mi": 0.0152
+      "univariate_auc": 0.5277,
+      "mi": 0.05797
     },
     {
       "n": 699960,
       "name": "auth_method",
       "type_": "categorical",
-      "univariate_auc": 0.7092,
-      "mi": 0.05776
+      "univariate_auc": 0.5571,
+      "mi": 0.02148
     },
     {
       "n": 699960,
       "name": "device_type",
       "type_": "categorical",
-      "univariate_auc": 0.719,
-      "mi": 0.02122
+      "univariate_auc": 0.7021,
+      "mi": 0.04823
     },
     {
       "n": 699960,
       "name": "distance_km",
       "type_": "numeric",
-      "univariate_auc": 0.5845,
-      "mi": 0.019
+      "univariate_auc": 0.7621,
+      "mi": 0.01505
     },
     {
       "n": 699960,
       "name": "merchant_risk_score",
       "type_": "numeric",
-      "univariate_auc": 0.5149,
-      "mi": 0.04574
+      "univariate_auc": 0.7285,
+      "mi": 0.05794
     },
     {
       "n": 699960,
       "name": "velocity_1h",
       "type_": "categorical",
-      "univariate_auc": 0.752,
-      "mi": 0.01229
+      "univariate_auc": 0.6677,
+      "mi": 0.03835
     },
     {
       "n": 699960,
       "name": "velocity_24h",
       "type_": "categorical",
-      "univariate_auc": 0.6082,
-      "mi": 0.03421
+      "univariate_auc": 0.7608,
+      "mi": 0.02664
     },
     {
       "n": 699960,
       "name": "avg_transaction_amount",
       "type_": "categorical",
-      "univariate_auc": 0.5884,
-      "mi": 0.05296
+      "univariate_auc": 0.7871,
+      "mi": 0.00123
     },
     {
       "n": 699960,
       "name": "active_flags",
       "type_": "categorical",
-      "univariate_auc": 0.6801,
-      "mi": 0.01597
+      "univariate_auc": 0.7811,
+      "mi": 0.07697
     },
     {
       "n": 699960,
       "name": "customer_age_years",
       "type_": "categorical",
-      "univariate_auc": 0.5077,
-      "mi": 0.01367
+      "univariate_auc": 0.5352,
+      "mi": 0.07997
     },
     {
       "n": 699960,
       "name": "credit_score",
       "type_": "numeric",
-      "univariate_auc": 0.5875,
-      "mi": 0.00655
+      "univariate_auc": 0.6437,
+      "mi": 0.01941
     },
     {
       "n": 699960,
       "name": "account_age_days",
       "type_": "categorical",
-      "univariate_auc": 0.7531,
-      "mi": 0.02467
+      "univariate_auc": 0.6813,
+      "mi": 0.01636
     },
     {
       "n": 699960,
       "name": "session_duration_s",
       "type_": "numeric",
-      "univariate_auc": 0.6192,
-      "mi": 0.03913
+      "univariate_auc": 0.7745,
+      "mi": 0.04417
     },
     {
       "n": 699960,
       "name": "failed_attempts_24h",
       "type_": "categorical",
-      "univariate_auc": 0.6983,
-      "mi": 0.00729
+      "univariate_auc": 0.7327,
+      "mi": 0.03045
     },
     {
       "n": 699960,
       "name": "ip_risk_score",
       "type_": "numeric",
-      "univariate_auc": 0.6632,
-      "mi": 0.01479
+      "univariate_auc": 0.6601,
+      "mi": 0.02874
     },
     {
       "n": 699960,
       "name": "browser_fingerprint_flag",
       "type_": "categorical",
-      "univariate_auc": 0.7656,
-      "mi": 0.02955
+      "univariate_auc": 0.5785,
+      "mi": 0.04103
     },
     {
       "n": 699960,
       "name": "time_since_last_txn_s",
       "type_": "numeric",
-      "univariate_auc": 0.6337,
-      "mi": 0.02106
+      "univariate_auc": 0.6492,
+      "mi": 0.00789
     },
     {
       "n": 699960,
       "name": "zip_fraud_rate",
       "type_": "categorical",
-      "univariate_auc": 0.6395,
-      "mi": 0.0181
+      "univariate_auc": 0.7944,
+      "mi": 0.03756
     },
     {
       "n": 699960,
       "name": "geo_distance_km",
       "type_": "numeric",
-      "univariate_auc": 0.5806,
-      "mi": 0.00493
+      "univariate_auc": 0.7519,
+      "mi": 0.07315
     }
   ]
 }

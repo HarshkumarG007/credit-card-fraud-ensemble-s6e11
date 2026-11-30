@@ -3,93 +3,93 @@
     {
       "n": 699960,
       "feature": "amount_usd",
-      "unique_count": 49348,
-      "collision_rate": 0.98473,
-      "orig_overlap": 0.85547
+      "unique_count": 24344,
+      "collision_rate": 0.96671,
+      "orig_overlap": 0.84731
     },
     {
       "n": 699960,
       "feature": "account_balance_usd",
-      "unique_count": 43837,
-      "collision_rate": 0.96816,
-      "orig_overlap": 0.92663
+      "unique_count": 14551,
+      "collision_rate": 0.98684,
+      "orig_overlap": 0.8426
     },
     {
       "n": 699960,
       "feature": "transaction_hour",
-      "unique_count": 49625,
-      "collision_rate": 0.97972,
-      "orig_overlap": 0.92858
+      "unique_count": 36311,
+      "collision_rate": 0.99593,
+      "orig_overlap": 0.93266
     },
     {
       "n": 699960,
       "feature": "transaction_day",
-      "unique_count": 25419,
-      "collision_rate": 0.99047,
-      "orig_overlap": 0.90698
+      "unique_count": 27416,
+      "collision_rate": 0.96587,
+      "orig_overlap": 0.87139
     },
     {
       "n": 699960,
       "feature": "merchant_id",
-      "unique_count": 35145,
-      "collision_rate": 0.98429,
-      "orig_overlap": 0.98982
+      "unique_count": 15124,
+      "collision_rate": 0.96985,
+      "orig_overlap": 0.97334
     },
     {
       "n": 699960,
       "feature": "merchant_category",
-      "unique_count": 37583,
-      "collision_rate": 0.99344,
-      "orig_overlap": 0.9162
+      "unique_count": 32772,
+      "collision_rate": 0.97788,
+      "orig_overlap": 0.99095
     },
     {
       "n": 699960,
       "feature": "auth_method",
-      "unique_count": 5224,
-      "collision_rate": 0.97056,
-      "orig_overlap": 0.97663
+      "unique_count": 22172,
+      "collision_rate": 0.96409,
+      "orig_overlap": 0.97145
     },
     {
       "n": 699960,
       "feature": "device_type",
-      "unique_count": 2325,
-      "collision_rate": 0.9756,
-      "orig_overlap": 0.98407
+      "unique_count": 47469,
+      "collision_rate": 0.98216,
+      "orig_overlap": 0.9185
     },
     {
       "n": 699960,
       "feature": "distance_km",
-      "unique_count": 37502,
-      "collision_rate": 0.98384,
-      "orig_overlap": 0.93924
+      "unique_count": 11075,
+      "collision_rate": 0.98644,
+      "orig_overlap": 0.89635
     },
     {
       "n": 699960,
       "feature": "merchant_risk_score",
-      "unique_count": 7932,
-      "collision_rate": 0.99661,
-      "orig_overlap": 0.91185
+      "unique_count": 9222,
+      "collision_rate": 0.98585,
+      "orig_overlap": 0.91813
     },
     {
       "n": 699960,
       "feature": "velocity_1h",
-      "unique_count": 11005,
-      "collision_rate": 0.99769,
-      "orig_overlap": 0.96935
+      "unique_count": 35579,
+      "collision_rate": 0.99855,
+      "orig_overlap": 0.99316
     },
     {
       "n": 699960,
       "feature": "velocity_24h",
-      "unique_count": 8319,
-      "collision_rate": 0.95401,
-      "orig_overlap": 0.85254
+      "unique_count": 34387,
+      "collision_rate": 0.95359,
+      "orig_overlap": 0.97547
     },
     {
       "n": 699960,
       "feature": "avg_transaction_amount",
-      "unique_count": 44819,
-      "collision_rate": 0.97246,
-      "orig_overlap": 0.99956
+      "unique_count": 43842,
+      "collision_rate": 0.95428,
+      "orig_overlap": 0.84102
     }
   ]
 }

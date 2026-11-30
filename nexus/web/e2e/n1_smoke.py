@@ -126,13 +126,24 @@ def main() -> int:
             page.get_by_text("D003 — Dense collinear ratio").wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/lab/discoveries/D003")
 
+            page.goto(f"{base_url}/lab/discoveries/D999", wait_until="networkidle")
+            page.get_by_text("was not found in the verified bundle").wait_for()
+            _assert_a11y_and_layout(page, f"{base_url}/lab/discoveries/D999")
+
+            page.goto(f"{base_url}/nonexistent-route", wait_until="networkidle")
+            page.get_by_text("Unknown route").wait_for()
+            _assert_a11y_and_layout(page, f"{base_url}/nonexistent-route")
+
             page.goto(f"{base_url}/sim", wait_until="networkidle")
             page.get_by_label("Simulation disclaimer").wait_for()
-            _assert_a11y_and_layout(page, f"{base_url}/sim")
+            # Toggle to Light Theme and verify a11y + zero layout breaks
+            page.get_by_role("button", name="Theme: dark").click()
+            page.get_by_role("button", name="Theme: light").wait_for()
+            _assert_a11y_and_layout(page, f"{base_url}/sim (light)")
             page.screenshot(path=str(SHOTS_DIR / "n1_sim_desktop.png"), full_page=False)
             ctx.close()
 
-            # Mobile 390x844
+            # Mobile 390x844 across multiple core routes + unknown route touch targets
             m_ctx = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
             m_page = m_ctx.new_page()
             m_page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
@@ -144,6 +155,9 @@ def main() -> int:
             m_page.get_by_text("0.949422").wait_for()
             _assert_a11y_and_layout(m_page, f"{base_url}/command (mobile)")
             m_page.screenshot(path=str(SHOTS_DIR / "n1_command_mobile.png"), full_page=False)
+            for mroute in ["/lab/models", "/sim", "/nonexistent-route"]:
+                m_page.goto(f"{base_url}{mroute}", wait_until="networkidle")
+                _assert_a11y_and_layout(m_page, f"{base_url}{mroute} (mobile)")
             m_ctx.close()
             browser.close()
     finally:

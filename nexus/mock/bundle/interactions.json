@@ -1,532 +1,532 @@
 {
   "rows": [
     {
-      "n": 1808,
+      "n": 1391,
       "feature_a": "amount_usd",
       "feature_b": "account_balance_usd",
-      "status": "Rejected",
-      "log_odds_diff": -0.2421,
-      "q": 0.13662
+      "status": "Validated",
+      "log_odds_diff": -0.432,
+      "q": 0.02265
     },
     {
-      "n": 1972,
+      "n": 547,
       "feature_a": "amount_usd",
       "feature_b": "transaction_hour",
-      "status": "Validated",
-      "log_odds_diff": -0.413,
-      "q": 0.08345
+      "status": "Rejected",
+      "log_odds_diff": -0.044,
+      "q": 0.00907
     },
     {
-      "n": 1230,
+      "n": 1406,
       "feature_a": "amount_usd",
       "feature_b": "transaction_day",
-      "status": "Exploratory",
-      "log_odds_diff": 0.3566,
-      "q": 0.07795
+      "status": "Rejected",
+      "log_odds_diff": 0.4339,
+      "q": 0.13691
     },
     {
-      "n": 1978,
+      "n": 1450,
       "feature_a": "amount_usd",
       "feature_b": "merchant_id",
-      "status": "Validated",
-      "log_odds_diff": 0.2866,
-      "q": 0.09346
+      "status": "Exploratory",
+      "log_odds_diff": -0.4843,
+      "q": 0.07983
     },
     {
-      "n": 1170,
+      "n": 942,
       "feature_a": "amount_usd",
       "feature_b": "merchant_category",
-      "status": "Exploratory",
-      "log_odds_diff": -0.3875,
-      "q": 0.02245
+      "status": "Validated",
+      "log_odds_diff": -0.4833,
+      "q": 0.10833
     },
     {
-      "n": 1260,
+      "n": 1197,
       "feature_a": "amount_usd",
       "feature_b": "auth_method",
-      "status": "Rejected",
-      "log_odds_diff": 0.0827,
-      "q": 0.14472
+      "status": "Exploratory",
+      "log_odds_diff": -0.4829,
+      "q": 0.12197
     },
     {
-      "n": 305,
+      "n": 1480,
       "feature_a": "amount_usd",
       "feature_b": "device_type",
-      "status": "Validated",
-      "log_odds_diff": 0.0627,
-      "q": 0.01515
+      "status": "Exploratory",
+      "log_odds_diff": 0.3062,
+      "q": 0.13647
     },
     {
-      "n": 685,
+      "n": 319,
       "feature_a": "amount_usd",
       "feature_b": "distance_km",
-      "status": "Rejected",
-      "log_odds_diff": 0.3801,
-      "q": 0.13168
+      "status": "Validated",
+      "log_odds_diff": 0.0244,
+      "q": 0.03615
     },
     {
-      "n": 640,
+      "n": 1369,
       "feature_a": "amount_usd",
       "feature_b": "merchant_risk_score",
-      "status": "Exploratory",
-      "log_odds_diff": 0.1548,
-      "q": 0.0858
+      "status": "Rejected",
+      "log_odds_diff": -0.2476,
+      "q": 0.05317
     },
     {
-      "n": 1068,
+      "n": 1728,
       "feature_a": "amount_usd",
       "feature_b": "velocity_1h",
-      "status": "Validated",
-      "log_odds_diff": -0.3278,
-      "q": 0.06045
+      "status": "Exploratory",
+      "log_odds_diff": -0.421,
+      "q": 0.14389
     },
     {
-      "n": 1366,
+      "n": 1040,
       "feature_a": "amount_usd",
       "feature_b": "velocity_24h",
       "status": "Rejected",
-      "log_odds_diff": 0.1808,
-      "q": 0.06026
+      "log_odds_diff": -0.2568,
+      "q": 0.10459
     },
     {
-      "n": 910,
+      "n": 714,
       "feature_a": "account_balance_usd",
       "feature_b": "transaction_hour",
-      "status": "Exploratory",
-      "log_odds_diff": 0.1905,
-      "q": 0.00739
-    },
-    {
-      "n": 1073,
-      "feature_a": "account_balance_usd",
-      "feature_b": "transaction_day",
-      "status": "Exploratory",
-      "log_odds_diff": 0.397,
-      "q": 0.00303
-    },
-    {
-      "n": 1774,
-      "feature_a": "account_balance_usd",
-      "feature_b": "merchant_id",
-      "status": "Exploratory",
-      "log_odds_diff": -0.1891,
-      "q": 0.12643
+      "status": "Rejected",
+      "log_odds_diff": 0.3281,
+      "q": 0.01209
     },
     {
       "n": 1857,
       "feature_a": "account_balance_usd",
+      "feature_b": "transaction_day",
+      "status": "Rejected",
+      "log_odds_diff": 0.2596,
+      "q": 0.01403
+    },
+    {
+      "n": 876,
+      "feature_a": "account_balance_usd",
+      "feature_b": "merchant_id",
+      "status": "Exploratory",
+      "log_odds_diff": 0.0527,
+      "q": 0.00842
+    },
+    {
+      "n": 119,
+      "feature_a": "account_balance_usd",
       "feature_b": "merchant_category",
       "status": "Rejected",
-      "log_odds_diff": 0.1849,
-      "q": 0.14587
+      "log_odds_diff": -0.3286,
+      "q": 0.07498
     },
     {
-      "n": 566,
+      "n": 988,
       "feature_a": "account_balance_usd",
       "feature_b": "auth_method",
-      "status": "Validated",
-      "log_odds_diff": -0.1995,
-      "q": 0.11156
+      "status": "Rejected",
+      "log_odds_diff": 0.2844,
+      "q": 0.08488
     },
     {
-      "n": 1685,
+      "n": 1857,
       "feature_a": "account_balance_usd",
       "feature_b": "device_type",
-      "status": "Exploratory",
-      "log_odds_diff": -0.2306,
-      "q": 0.06252
+      "status": "Validated",
+      "log_odds_diff": 0.3948,
+      "q": 0.13787
     },
     {
-      "n": 1422,
+      "n": 570,
       "feature_a": "account_balance_usd",
       "feature_b": "distance_km",
       "status": "Validated",
-      "log_odds_diff": -0.3121,
-      "q": 0.03171
+      "log_odds_diff": 0.4013,
+      "q": 0.10384
     },
     {
-      "n": 1787,
+      "n": 1260,
       "feature_a": "account_balance_usd",
       "feature_b": "merchant_risk_score",
       "status": "Exploratory",
-      "log_odds_diff": 0.2409,
-      "q": 0.11392
+      "log_odds_diff": -0.2289,
+      "q": 0.13862
     },
     {
-      "n": 1876,
+      "n": 1501,
       "feature_a": "account_balance_usd",
       "feature_b": "velocity_1h",
       "status": "Exploratory",
-      "log_odds_diff": 0.321,
-      "q": 0.07729
+      "log_odds_diff": 0.3993,
+      "q": 0.08453
     },
     {
-      "n": 425,
+      "n": 167,
       "feature_a": "account_balance_usd",
       "feature_b": "velocity_24h",
       "status": "Validated",
-      "log_odds_diff": -0.1889,
-      "q": 0.07602
+      "log_odds_diff": 0.4288,
+      "q": 0.04717
     },
     {
-      "n": 377,
+      "n": 524,
       "feature_a": "transaction_hour",
       "feature_b": "transaction_day",
       "status": "Rejected",
-      "log_odds_diff": 0.3793,
-      "q": 0.00434
+      "log_odds_diff": -0.3558,
+      "q": 0.1231
     },
     {
-      "n": 494,
+      "n": 1781,
       "feature_a": "transaction_hour",
       "feature_b": "merchant_id",
-      "status": "Validated",
-      "log_odds_diff": 0.337,
-      "q": 0.03742
+      "status": "Exploratory",
+      "log_odds_diff": 0.4289,
+      "q": 0.04489
     },
     {
-      "n": 1034,
+      "n": 1254,
       "feature_a": "transaction_hour",
       "feature_b": "merchant_category",
       "status": "Validated",
-      "log_odds_diff": 0.418,
-      "q": 0.1057
+      "log_odds_diff": 0.0667,
+      "q": 0.12742
     },
     {
-      "n": 661,
+      "n": 1486,
       "feature_a": "transaction_hour",
       "feature_b": "auth_method",
-      "status": "Exploratory",
-      "log_odds_diff": 0.3235,
-      "q": 0.07577
+      "status": "Rejected",
+      "log_odds_diff": -0.1683,
+      "q": 0.11334
     },
     {
-      "n": 1401,
+      "n": 386,
       "feature_a": "transaction_hour",
       "feature_b": "device_type",
-      "status": "Validated",
-      "log_odds_diff": 0.1812,
-      "q": 0.03629
+      "status": "Rejected",
+      "log_odds_diff": 0.2242,
+      "q": 0.07512
     },
     {
-      "n": 1101,
+      "n": 808,
       "feature_a": "transaction_hour",
       "feature_b": "distance_km",
-      "status": "Rejected",
-      "log_odds_diff": -0.0539,
-      "q": 0.14408
+      "status": "Validated",
+      "log_odds_diff": -0.4023,
+      "q": 0.03482
     },
     {
-      "n": 1071,
+      "n": 255,
       "feature_a": "transaction_hour",
       "feature_b": "merchant_risk_score",
-      "status": "Rejected",
-      "log_odds_diff": 0.0513,
-      "q": 0.05164
+      "status": "Exploratory",
+      "log_odds_diff": 0.1052,
+      "q": 0.09208
     },
     {
-      "n": 1815,
+      "n": 1319,
       "feature_a": "transaction_hour",
       "feature_b": "velocity_1h",
       "status": "Exploratory",
-      "log_odds_diff": 0.249,
-      "q": 0.10333
+      "log_odds_diff": 0.4689,
+      "q": 0.04896
     },
     {
-      "n": 683,
+      "n": 1398,
       "feature_a": "transaction_hour",
       "feature_b": "velocity_24h",
-      "status": "Validated",
-      "log_odds_diff": -0.1134,
-      "q": 0.02444
+      "status": "Exploratory",
+      "log_odds_diff": 0.2835,
+      "q": 0.06758
     },
     {
-      "n": 1271,
+      "n": 567,
       "feature_a": "transaction_day",
       "feature_b": "merchant_id",
-      "status": "Validated",
-      "log_odds_diff": 0.3571,
-      "q": 0.09711
+      "status": "Exploratory",
+      "log_odds_diff": 0.053,
+      "q": 0.05631
     },
     {
-      "n": 1487,
+      "n": 480,
       "feature_a": "transaction_day",
       "feature_b": "merchant_category",
-      "status": "Validated",
-      "log_odds_diff": -0.2309,
-      "q": 0.06143
+      "status": "Rejected",
+      "log_odds_diff": 0.0859,
+      "q": 0.05701
     },
     {
-      "n": 141,
+      "n": 1681,
       "feature_a": "transaction_day",
       "feature_b": "auth_method",
       "status": "Rejected",
-      "log_odds_diff": -0.4911,
-      "q": 0.13673
+      "log_odds_diff": -0.2046,
+      "q": 0.03697
     },
     {
-      "n": 1425,
+      "n": 250,
       "feature_a": "transaction_day",
       "feature_b": "device_type",
       "status": "Validated",
-      "log_odds_diff": 0.1011,
-      "q": 0.00127
+      "log_odds_diff": -0.232,
+      "q": 0.057
     },
     {
-      "n": 616,
+      "n": 1705,
       "feature_a": "transaction_day",
       "feature_b": "distance_km",
       "status": "Rejected",
-      "log_odds_diff": 0.3051,
-      "q": 0.04582
+      "log_odds_diff": -0.3457,
+      "q": 0.05844
     },
     {
-      "n": 1552,
+      "n": 838,
       "feature_a": "transaction_day",
       "feature_b": "merchant_risk_score",
-      "status": "Rejected",
-      "log_odds_diff": -0.2246,
-      "q": 0.13432
+      "status": "Validated",
+      "log_odds_diff": -0.4085,
+      "q": 0.14144
     },
     {
-      "n": 1844,
+      "n": 1010,
       "feature_a": "transaction_day",
       "feature_b": "velocity_1h",
       "status": "Exploratory",
-      "log_odds_diff": -0.041,
-      "q": 0.03273
+      "log_odds_diff": 0.2613,
+      "q": 0.01533
     },
     {
-      "n": 718,
+      "n": 278,
       "feature_a": "transaction_day",
       "feature_b": "velocity_24h",
-      "status": "Rejected",
-      "log_odds_diff": 0.0206,
-      "q": 0.09354
+      "status": "Validated",
+      "log_odds_diff": -0.069,
+      "q": 0.08355
     },
     {
-      "n": 1297,
+      "n": 1149,
       "feature_a": "merchant_id",
       "feature_b": "merchant_category",
-      "status": "Validated",
-      "log_odds_diff": -0.4927,
-      "q": 0.14991
+      "status": "Exploratory",
+      "log_odds_diff": -0.3967,
+      "q": 0.01344
     },
     {
-      "n": 1827,
+      "n": 1235,
       "feature_a": "merchant_id",
       "feature_b": "auth_method",
-      "status": "Exploratory",
-      "log_odds_diff": 0.0615,
-      "q": 0.08907
+      "status": "Validated",
+      "log_odds_diff": 0.0969,
+      "q": 0.11767
     },
     {
-      "n": 678,
+      "n": 1868,
       "feature_a": "merchant_id",
       "feature_b": "device_type",
       "status": "Exploratory",
-      "log_odds_diff": 0.1844,
-      "q": 0.07226
+      "log_odds_diff": -0.4877,
+      "q": 0.06207
     },
     {
-      "n": 788,
+      "n": 1695,
       "feature_a": "merchant_id",
       "feature_b": "distance_km",
-      "status": "Exploratory",
-      "log_odds_diff": 0.1406,
-      "q": 0.12922
+      "status": "Validated",
+      "log_odds_diff": 0.2248,
+      "q": 0.08393
     },
     {
-      "n": 634,
+      "n": 597,
       "feature_a": "merchant_id",
       "feature_b": "merchant_risk_score",
       "status": "Rejected",
-      "log_odds_diff": 0.2111,
-      "q": 0.13386
+      "log_odds_diff": 0.0211,
+      "q": 0.1028
     },
     {
-      "n": 711,
+      "n": 447,
       "feature_a": "merchant_id",
       "feature_b": "velocity_1h",
       "status": "Validated",
-      "log_odds_diff": -0.3501,
-      "q": 0.11482
+      "log_odds_diff": -0.2311,
+      "q": 0.04026
     },
     {
-      "n": 1942,
+      "n": 398,
       "feature_a": "merchant_id",
       "feature_b": "velocity_24h",
       "status": "Validated",
-      "log_odds_diff": 0.3054,
-      "q": 0.12035
+      "log_odds_diff": -0.3328,
+      "q": 0.04139
     },
     {
-      "n": 1328,
+      "n": 713,
       "feature_a": "merchant_category",
       "feature_b": "auth_method",
       "status": "Exploratory",
-      "log_odds_diff": 0.1605,
-      "q": 0.10211
+      "log_odds_diff": 0.2827,
+      "q": 0.05417
     },
     {
-      "n": 1577,
+      "n": 2033,
       "feature_a": "merchant_category",
       "feature_b": "device_type",
       "status": "Validated",
-      "log_odds_diff": 0.1554,
-      "q": 0.14962
+      "log_odds_diff": 0.2209,
+      "q": 0.07437
     },
     {
-      "n": 631,
+      "n": 1362,
       "feature_a": "merchant_category",
       "feature_b": "distance_km",
-      "status": "Exploratory",
-      "log_odds_diff": -0.0954,
-      "q": 0.11051
+      "status": "Validated",
+      "log_odds_diff": -0.0421,
+      "q": 0.02032
     },
     {
-      "n": 1294,
+      "n": 113,
       "feature_a": "merchant_category",
       "feature_b": "merchant_risk_score",
-      "status": "Rejected",
-      "log_odds_diff": 0.4948,
-      "q": 0.1224
+      "status": "Exploratory",
+      "log_odds_diff": -0.1678,
+      "q": 0.09303
     },
     {
-      "n": 802,
+      "n": 1746,
       "feature_a": "merchant_category",
       "feature_b": "velocity_1h",
-      "status": "Rejected",
-      "log_odds_diff": 0.2134,
-      "q": 0.10295
+      "status": "Exploratory",
+      "log_odds_diff": -0.0598,
+      "q": 0.06459
     },
     {
-      "n": 1407,
+      "n": 1786,
       "feature_a": "merchant_category",
       "feature_b": "velocity_24h",
-      "status": "Exploratory",
-      "log_odds_diff": 0.4065,
-      "q": 0.10078
+      "status": "Rejected",
+      "log_odds_diff": 0.4742,
+      "q": 0.02042
     },
     {
-      "n": 1138,
+      "n": 756,
       "feature_a": "auth_method",
       "feature_b": "device_type",
-      "status": "Exploratory",
-      "log_odds_diff": 0.3454,
-      "q": 0.1261
+      "status": "Rejected",
+      "log_odds_diff": 0.4473,
+      "q": 0.03013
     },
     {
-      "n": 1895,
+      "n": 743,
       "feature_a": "auth_method",
       "feature_b": "distance_km",
-      "status": "Rejected",
-      "log_odds_diff": -0.3189,
-      "q": 0.01464
+      "status": "Validated",
+      "log_odds_diff": 0.4646,
+      "q": 0.14531
     },
     {
-      "n": 362,
+      "n": 696,
       "feature_a": "auth_method",
       "feature_b": "merchant_risk_score",
       "status": "Rejected",
-      "log_odds_diff": -0.2413,
-      "q": 0.12125
+      "log_odds_diff": 0.195,
+      "q": 0.07365
     },
     {
-      "n": 1662,
+      "n": 1279,
       "feature_a": "auth_method",
       "feature_b": "velocity_1h",
       "status": "Validated",
-      "log_odds_diff": 0.4469,
-      "q": 0.13494
+      "log_odds_diff": -0.1741,
+      "q": 0.04205
     },
     {
-      "n": 1440,
+      "n": 1709,
       "feature_a": "auth_method",
       "feature_b": "velocity_24h",
-      "status": "Validated",
-      "log_odds_diff": -0.2777,
-      "q": 0.0335
+      "status": "Exploratory",
+      "log_odds_diff": -0.135,
+      "q": 0.13981
     },
     {
-      "n": 1884,
+      "n": 509,
       "feature_a": "device_type",
       "feature_b": "distance_km",
-      "status": "Exploratory",
-      "log_odds_diff": -0.0795,
-      "q": 0.13303
+      "status": "Rejected",
+      "log_odds_diff": 0.4973,
+      "q": 0.02699
     },
     {
-      "n": 861,
+      "n": 1672,
       "feature_a": "device_type",
       "feature_b": "merchant_risk_score",
-      "status": "Exploratory",
-      "log_odds_diff": 0.0856,
-      "q": 0.06956
+      "status": "Rejected",
+      "log_odds_diff": -0.4731,
+      "q": 0.10908
     },
     {
-      "n": 341,
+      "n": 2031,
       "feature_a": "device_type",
       "feature_b": "velocity_1h",
-      "status": "Exploratory",
-      "log_odds_diff": -0.4463,
-      "q": 0.09516
+      "status": "Rejected",
+      "log_odds_diff": -0.2904,
+      "q": 0.11965
     },
     {
-      "n": 1288,
+      "n": 1802,
       "feature_a": "device_type",
       "feature_b": "velocity_24h",
       "status": "Rejected",
-      "log_odds_diff": -0.4288,
-      "q": 0.13341
+      "log_odds_diff": -0.4308,
+      "q": 0.12717
     },
     {
-      "n": 1124,
+      "n": 1728,
       "feature_a": "distance_km",
       "feature_b": "merchant_risk_score",
-      "status": "Validated",
-      "log_odds_diff": 0.3675,
-      "q": 0.05725
+      "status": "Exploratory",
+      "log_odds_diff": 0.173,
+      "q": 0.02088
     },
     {
-      "n": 711,
+      "n": 720,
       "feature_a": "distance_km",
       "feature_b": "velocity_1h",
-      "status": "Exploratory",
-      "log_odds_diff": -0.4459,
-      "q": 0.12814
+      "status": "Validated",
+      "log_odds_diff": -0.2473,
+      "q": 0.02312
     },
     {
-      "n": 381,
+      "n": 966,
       "feature_a": "distance_km",
       "feature_b": "velocity_24h",
-      "status": "Validated",
-      "log_odds_diff": -0.1573,
-      "q": 0.14808
+      "status": "Exploratory",
+      "log_odds_diff": -0.426,
+      "q": 0.14861
     },
     {
-      "n": 1928,
+      "n": 1081,
       "feature_a": "merchant_risk_score",
       "feature_b": "velocity_1h",
-      "status": "Exploratory",
-      "log_odds_diff": -0.3568,
-      "q": 0.12936
+      "status": "Rejected",
+      "log_odds_diff": -0.0992,
+      "q": 0.07599
     },
     {
-      "n": 469,
+      "n": 1984,
       "feature_a": "merchant_risk_score",
       "feature_b": "velocity_24h",
-      "status": "Validated",
-      "log_odds_diff": -0.0124,
-      "q": 0.09465
+      "status": "Rejected",
+      "log_odds_diff": -0.0817,
+      "q": 0.00551
     },
     {
-      "n": 462,
+      "n": 836,
       "feature_a": "velocity_1h",
       "feature_b": "velocity_24h",
-      "status": "Exploratory",
-      "log_odds_diff": 0.1345,
-      "q": 0.00071
+      "status": "Rejected",
+      "log_odds_diff": 0.3955,
+      "q": 0.08054
     }
   ]
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Disc, HelpCircle, Info, ShieldAlert, Table2, XCircle } from "lucide-react";
 import type { DiscoveryStatus } from "./tokens";
 
@@ -55,7 +55,6 @@ export interface WidgetCardProps {
 
 export function WidgetCard({ title, question, source, evidenceNote, children }: WidgetCardProps) {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -81,7 +80,7 @@ export function WidgetCard({ title, question, source, evidenceNote, children }: 
           </p>
         </div>
 
-        <div className="relative" ref={containerRef}>
+        <div className="relative">
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -162,7 +161,7 @@ export function SimulationBanner() {
           <span className="font-semibold">Transparent Additive Surrogate Only — Not the 45-Model Stack</span>
         </div>
         <p className="mt-1 text-xs" style={{ color: "var(--nx-text-2)" }}>
-          Outputs derive strictly from user-supplied hypothetical scenarios over a raw-feature Spline-GAM table (`0.945336` reference OOF AUC).
+          Outputs derive strictly from user-supplied hypothetical scenarios over a raw-feature Spline-GAM table (0.945336 reference OOF AUC).
           Not real customer transactions and never an automated fraud decision system.
         </p>
       </div>

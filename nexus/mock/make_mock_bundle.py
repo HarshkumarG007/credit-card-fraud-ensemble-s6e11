@@ -26,7 +26,6 @@ from nexus.research.export_gate import GATE_VERSION, K_MIN, check_bundle, sha256
 # so importing make_mock_bundle never mutates global random state.
 _rng = random.Random(42)
 BUNDLE = Path(__file__).resolve().parent / "bundle"
-BUNDLE.mkdir(parents=True, exist_ok=True)
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
@@ -75,6 +74,7 @@ def cell_row(n: int | None = None, **kwargs) -> dict:
 
 
 def main() -> int:
+    BUNDLE.mkdir(parents=True, exist_ok=True)
     _rng.seed(42)
     tables_meta = []
 
@@ -125,12 +125,14 @@ def main() -> int:
         "edges": edges[:300],
     }, kind="meta"))
 
-    # 4. corr_matrix (T07)
+    # 4. corr_matrix (T07) — strictly symmetric with unit diagonal
     names = [f"M{i:02d}" for i in range(1, 46)]
-    matrix = [
-        [r4(0.8 + _rng.uniform(0.0, 0.19)) if i != j else 1.0 for j in range(45)]
-        for i in range(45)
-    ]
+    matrix = [[1.0] * 45 for _ in range(45)]
+    for i in range(45):
+        for j in range(i + 1, 45):
+            r = r4(0.8 + _rng.uniform(0.0, 0.19))
+            matrix[i][j] = r
+            matrix[j][i] = r
     tables_meta.append(write_table("corr_matrix", {"model_names": names, "matrix": matrix}, kind="meta"))
 
     # 5. ensemble (T09)

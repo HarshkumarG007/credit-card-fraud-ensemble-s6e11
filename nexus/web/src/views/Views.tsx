@@ -11,7 +11,7 @@ import {
 } from "../design/Charts2D";
 import { DataTableToggle, SimulationBanner, StatusChip, WidgetCard } from "../design/Primitives";
 import { MOCK_BUNDLE, type MockDiscoveryRecord } from "../mock/bundleLoader";
-import { postApiSimulate } from "../api/client";
+import { postApiSimulate, type ApiSimulatePayload } from "../api/client";
 
 export function DesignGalleryView({
   motionMode,
@@ -104,8 +104,8 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
             </h1>
             <p className="text-sm leading-relaxed" style={{ color: "var(--nx-text-2)" }}>
               NEXUS is a read-only scientific companion over the 45-model, six-family S6E11 ensemble
-              (`0.949422` nested OOF ROC-AUC). Raw rows remain offline; only gate-verified aggregate
-              tables with minimum support `n &gt;= 50` reach the interface.
+              (0.949422 nested OOF ROC-AUC). Raw rows remain offline; only gate-verified aggregate
+              tables with minimum support n &gt;= 50 reach the interface.
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
               <button
@@ -152,7 +152,7 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
               })}
             </svg>
             <p className="mt-2 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
-              2D SVG radial fallback (R3F 3D deferred to N4-7) · Bundle `{MOCK_BUNDLE.manifest.bundle_version}`
+              2D SVG radial fallback (R3F 3D deferred to N4-7) · Bundle {MOCK_BUNDLE.manifest.bundle_version}
             </p>
           </div>
         </div>
@@ -288,9 +288,10 @@ export function DiscoveriesView({
   const filtered = MOCK_BUNDLE.discoveries.filter(
     (d) => statusFilter === "ALL" || d.status === statusFilter
   );
-  const matched = selectedId ? MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === selectedId) : undefined;
-  const active: MockDiscoveryRecord | undefined = matched ?? filtered[0];
-  const missingRequestedId = selectedId && !matched ? selectedId : null;
+  const matchedInFilter = selectedId ? filtered.find((d) => d.discovery_id === selectedId) : undefined;
+  const matchedAny = selectedId ? MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === selectedId) : undefined;
+  const active: MockDiscoveryRecord | undefined = matchedInFilter ?? filtered[0] ?? matchedAny;
+  const missingRequestedId = statusFilter === "ALL" && selectedId && !matchedAny ? selectedId : null;
 
   const cmpA = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[0]);
   const cmpB = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[1]);
@@ -466,8 +467,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
   const [bins, setBins] = useState<Record<string, number>>(() =>
     Object.fromEntries(controlFeatures.map((f, idx) => [f, (idx + 3) % 10]))
   );
-  const [apiScore, setApiScore] = useState<number | null>(null);
-  const [apiPercentile, setApiPercentile] = useState<number | null>(null);
+  const [apiResult, setApiResult] = useState<ApiSimulatePayload | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
 
   const contributions = controlFeatures.map((feat) => {
@@ -485,33 +485,36 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
 
   useEffect(() => {
     if (!apiMode) {
-      setApiScore(null);
-      setApiPercentile(null);
+      setApiResult(null);
       setApiError(null);
       return;
     }
-    let cancelled = false;
-    postApiSimulate(JSON.parse(payloadKey) as Record<string, number>)
+    setApiResult(null);
+    const ctrl = new AbortController();
+    postApiSimulate(JSON.parse(payloadKey) as Record<string, number>, "/api/v1", ctrl.signal)
       .then((res) => {
-        if (!cancelled) {
-          setApiScore(res.score);
-          setApiPercentile(res.percentile);
+        if (!ctrl.signal.aborted) {
+          setApiResult(res);
           setApiError(null);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setApiScore(null);
-          setApiPercentile(null);
+        if (!ctrl.signal.aborted) {
+          setApiResult(null);
           setApiError(err instanceof Error ? err.message : "API simulation unavailable");
         }
       });
     return () => {
-      cancelled = true;
+      ctrl.abort();
     };
   }, [apiMode, payloadKey]);
 
-  const shownProb = apiMode && apiScore !== null ? apiScore : clientProb;
+  const shownProb = apiMode && apiResult !== null ? apiResult.score : clientProb;
+  const shownPercentile = apiMode && apiResult !== null ? apiResult.percentile : null;
+  const shownAuc =
+    apiMode && apiResult !== null ? apiResult.surrogate_oof_auc : MOCK_BUNDLE.simulator.surrogate_oof_auc;
+  const shownContributions =
+    apiMode && apiResult !== null ? apiResult.contributions : contributions;
 
   return (
     <div className="space-y-4">
@@ -534,7 +537,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
       <WidgetCard
         title="Transparent Additive Surrogate Playground"
         question="What does an additive bin-score table output for hypothetical user inputs?"
-        source={apiMode && apiScore !== null ? "/api/v1/simulate (API Connected)" : "simulator.json"}
+        source={apiMode && apiResult !== null ? "/api/v1/simulate (API Connected)" : "simulator.json"}
         evidenceNote="Raw-feature Spline-GAM only; excludes the 45-model ensemble and excludes competition rows."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -558,7 +561,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
         <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
             <div style={{ color: "var(--nx-text-2)" }}>
-              Simulated Score {apiPercentile !== null ? `(p${apiPercentile})` : ""}
+              Simulated Score {shownPercentile !== null ? `(p${shownPercentile})` : ""}
             </div>
             <div className="text-xl font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>
               {shownProb.toFixed(6)}
@@ -566,7 +569,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
           </div>
           <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
             <div style={{ color: "var(--nx-text-2)" }}>Surrogate OOF AUC</div>
-            <div className="text-xl font-bold nx-mono">{MOCK_BUNDLE.simulator.surrogate_oof_auc.toFixed(6)}</div>
+            <div className="text-xl font-bold nx-mono">{shownAuc.toFixed(6)}</div>
           </div>
           <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
             <div style={{ color: "var(--nx-text-2)" }}>Required Label</div>
@@ -576,7 +579,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
 
         <div className="mt-4 rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
           <h3 className="mb-2 text-xs font-semibold">Feature Log-Odds Contributions</h3>
-          <LogitContributionBars items={contributions} />
+          <LogitContributionBars items={shownContributions} />
         </div>
       </WidgetCard>
     </div>
@@ -597,7 +600,13 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
     const filteredModels = MOCK_BUNDLE.models.rows.filter(
       (m) => familyFilter === "ALL" || m.family === familyFilter
     );
-    const activeEdges = MOCK_BUNDLE.modelGraph.edges.filter((e) => e.correlation >= corrCutoff).length;
+    const familyIds = new Set(filteredModels.map((m) => m.model_id));
+    const filteredEdges = MOCK_BUNDLE.modelGraph.edges.filter(
+      (e) =>
+        e.correlation >= corrCutoff &&
+        (familyFilter === "ALL" || familyIds.has(e.source) || familyIds.has(e.target))
+    );
+    const activeEdges = filteredEdges.length;
     const modA = MOCK_BUNDLE.models.rows.find((m) => m.model_id === modelPair[0]);
     const modB = MOCK_BUNDLE.models.rows.find((m) => m.model_id === modelPair[1]);
 
@@ -673,11 +682,28 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
             </div>
           </div>
 
-          <div className="mb-3">
+          <div className="mb-3 grid grid-cols-1 gap-4 md:grid-cols-2">
             <CorrelationHeatmapSvg
               names={MOCK_BUNDLE.corrMatrix.model_names}
               matrix={MOCK_BUNDLE.corrMatrix.matrix}
             />
+            <div className="rounded-lg p-3 text-xs" style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}>
+              <div className="mb-2 font-semibold">
+                Strong Collinearity Pairs (r &gt;= {corrCutoff.toFixed(2)})
+              </div>
+              {filteredEdges.length === 0 ? (
+                <p style={{ color: "var(--nx-text-2)" }}>No model edges exceed r = {corrCutoff.toFixed(2)}.</p>
+              ) : (
+                <ul className="max-h-52 space-y-1 overflow-y-auto nx-mono">
+                  {filteredEdges.slice(0, 12).map((e) => (
+                    <li key={`${e.source}-${e.target}`} className="flex justify-between gap-2">
+                      <span>{e.source} &lt;-&gt; {e.target}</span>
+                      <span style={{ color: "var(--nx-cyan)" }}>r={e.correlation.toFixed(4)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
 
           <DataTableToggle
@@ -962,7 +988,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
       <div className="space-y-2 text-xs leading-relaxed" style={{ color: "var(--nx-text-2)" }}>
         <p>
           Competition benchmark: Kaggle Playground Series S6E11 (CC BY 4.0) paired with external reference features (CC0).
-          N1/N4 prototype renders strictly from gated synthetic mock aggregates (`K_MIN = 50`).
+          N1/N4 prototype renders strictly from gated synthetic mock aggregates (K_MIN = 50).
         </p>
         <p>Every empirical claim in this benchmark reflects observational patterns inside synthetic data — association, not causation.</p>
       </div>
