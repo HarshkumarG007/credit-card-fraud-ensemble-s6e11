@@ -249,3 +249,157 @@ export interface V2TimedResult<T> {
   isMockHeader: boolean | null;
 }
 
+export type V2ReleaseGateStatus =
+  | "PASS"
+  | "CONDITIONAL"
+  | "FAIL"
+  | "UNAVAILABLE"
+  | "PENDING_PHASE6";
+
+export interface V2ReleaseGateItem {
+  gate_id: string;
+  area: string;
+  status: V2ReleaseGateStatus;
+  summary: string;
+  blocking_detail: string;
+}
+
+export interface V2VerificationFoldMetric {
+  fold: number;
+  n_samples: number;
+  n_positives: number;
+  pos_rate: number;
+  pred_mean: number;
+  roc_auc: number;
+  pr_auc: number;
+  logloss: number;
+  brier_score: number;
+  ece_quantile15: number;
+  mce_quantile15: number;
+  ece_fixed15: number;
+  mce_fixed15: number;
+  cal_slope: number;
+  cal_intercept: number;
+}
+
+export interface V2AuditedModelSummary {
+  model_id: string;
+  pooled: Record<string, number>;
+  uncertainty: {
+    hanley_mcneil_auc_se?: number;
+    hanley_mcneil_auc_ci95?: number[];
+    fold_roc_auc_mean?: number;
+    fold_roc_auc_std?: number;
+    bootstrap_n?: number;
+    bootstrap_seed?: number;
+    roc_auc_bootstrap_ci95?: number[];
+    roc_auc_bootstrap_se?: number;
+    roc_auc_point?: number;
+    pr_auc_bootstrap_ci95?: number[];
+    pr_auc_bootstrap_se?: number;
+    pr_auc_point?: number;
+  };
+  folds: V2VerificationFoldMetric[];
+}
+
+export interface V2VerificationDiscrepancy {
+  model_id: string;
+  metric: string;
+  source_report: string;
+  computed: number;
+  reported: number | null;
+  abs_delta: number;
+  status: string;
+  note: string;
+}
+
+export interface V2ReproducibilitySummary {
+  audit_version: string;
+  generated_at: string;
+  dataset_rows_verified: number;
+  dataset_positives_verified: number;
+  cv_scheme: string;
+  runtime_sec: number;
+  total_checks: number;
+  exact_match_count: number;
+  rounding_delta_count: number;
+  discrepancy_count: number;
+  surrogate_concordance: Record<string, number>;
+  audited_models: V2AuditedModelSummary[];
+  discrepancies: V2VerificationDiscrepancy[];
+  limitations: string[];
+}
+
+export interface V2ServiceBenchmarkMetrics {
+  service_id: string;
+  uvicorn_app: string;
+  workers: number;
+  startup_ready_ms: number;
+  startup_idle_rss_mb: number;
+  cold_first_score_ms: number;
+  cold_first_score_rss_mb: number;
+  full_ensemble_503_probe_ms: number;
+  peak_concurrent_rss_mb: number;
+  settled_post_burst_rss_mb: number;
+  rss_retention_after_cold_mb: number;
+  render_free_ceiling_mb: number;
+  headroom_under_512_mb: number;
+  free_tier_verdict: string;
+  free_tier_note: string;
+  warm_sequential_score_latency: {
+    count: number;
+    min_ms: number;
+    p50_ms: number;
+    p95_ms: number;
+    p99_ms: number;
+    max_ms: number;
+    mean_ms: number;
+  };
+  concurrent_burst: {
+    concurrency: number;
+    total_requests: number;
+    duration_sec: number;
+    throughput_rps: number;
+    status_counts: Record<string, number>;
+    unexpected_errors_count: number;
+    unexpected_errors_sample: string[];
+    all_endpoints_latency: Record<string, number>;
+    score_valid_latency: Record<string, number>;
+  };
+}
+
+export interface V2BenchmarksSummary {
+  benchmark_version: string;
+  generated_at: string;
+  environment: Record<string, string | number>;
+  clean_room_api: V2ServiceBenchmarkMetrics;
+  workbench_api: V2ServiceBenchmarkMetrics | null;
+}
+
+export interface V2ModeAReadiness {
+  mode_a_status: string;
+  checkpoints_present: boolean;
+  checkpoint_files_found: string[];
+  silent_fallback_permitted: boolean;
+  slot1_kept_models_count: number;
+  outer_folds: number;
+  fold_estimators_required_for_mode_a: number;
+  architecture_requirements: string[];
+  blocking_gates: string[];
+}
+
+export interface V2VerificationResponse {
+  verification_version: string;
+  option: string;
+  data_status: V2DataStatus;
+  artifacts_present: {
+    reproducibility_audit: boolean;
+    benchmark_phase4: boolean;
+  };
+  reproducibility: V2ReproducibilitySummary | null;
+  benchmarks: V2BenchmarksSummary | null;
+  mode_a_readiness: V2ModeAReadiness | null;
+  release_gates: V2ReleaseGateItem[];
+  provenance: ProvenanceEnvelope;
+}
+

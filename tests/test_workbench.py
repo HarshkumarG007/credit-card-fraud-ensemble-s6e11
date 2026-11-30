@@ -1088,3 +1088,37 @@ def test_workbench_v2_provenance_governance_quality_score_and_audit(client: Test
     assert wb_db.duckdb_cache_stats()["query_cache_entries"] >= 2
     gz = client.get("/api/v2/provenance", headers={"Accept-Encoding": "gzip"})
     assert gz.headers.get("content-encoding") == "gzip"
+
+    # Phase 4 verification endpoint + stat-fingerprint hashing cache verification
+    ver_res = client.get("/api/v2/governance/verification")
+    assert ver_res.status_code == 200
+    vj = ver_res.json()
+    assert vj["verification_version"] == "4.0"
+    assert vj["option"] == "A1_NO_RETRAINING"
+    assert vj["data_status"] == "DERIVED"
+    assert vj["reproducibility"]["discrepancy_count"] == 1
+    assert vj["mode_a_readiness"]["mode_a_status"] == "DISABLED_OPTION_A1"
+    gates = {g["gate_id"]: g for g in vj["release_gates"]}
+    assert gates["workbench_memory"]["status"] == "CONDITIONAL"
+
+    import backend.v2.service as v2_svc
+
+    hash_calls = 0
+    orig_sha = v2_svc._sha256_file
+
+    def _counted_sha(path):
+        nonlocal hash_calls
+        hash_calls += 1
+        return orig_sha(path)
+
+    # First call populates or hits cache cleanly; second call with force_hash=False must do zero SHA-256 disk reads
+    v2_svc.verify_runtime_artifacts(force_hash=False)
+    hash_calls_saved = v2_svc._sha256_file
+    v2_svc._sha256_file = _counted_sha
+    try:
+        v2_svc.verify_runtime_artifacts(force_hash=False)
+        assert hash_calls == 0, "Expected stat-fingerprint cache hit to avoid redundant SHA-256 reads"
+        v2_svc.verify_runtime_artifacts(force_hash=True)
+        assert hash_calls >= 1, "Expected force_hash=True to re-compute SHA-256 digests"
+    finally:
+        v2_svc._sha256_file = hash_calls_saved

@@ -57,8 +57,8 @@ class TestOpenAPIMatchesContract:
         assert actual_v1 == expected_v1, f"v1 Mismatch:\nmissing={set(expected_v1)-set(actual_v1)}\nextra={set(actual_v1)-set(expected_v1)}"
         assert len(actual_v1) == 22
         assert actual_v2 == expected_v2, f"v2 Mismatch:\nmissing={set(expected_v2)-set(actual_v2)}\nextra={set(actual_v2)-set(expected_v2)}"
-        assert len(actual_v2) == 10
-        assert len(actual_all) == 32
+        assert len(actual_v2) == 11
+        assert len(actual_all) == 33
 
 
 class TestEndpointsAndContracts:

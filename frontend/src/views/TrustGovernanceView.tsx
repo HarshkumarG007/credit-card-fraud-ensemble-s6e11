@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  CheckSquare,
   ClipboardList,
   Database,
   FileCheck2,
@@ -10,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { v2Api } from "../api";
+import { Phase4VerificationPanel } from "../components/Phase4VerificationPanel";
 import { ProvenanceBanner, ProvenancePill } from "../components/ProvenancePill";
 import type {
   V2AuditPredictionsResponse,
@@ -18,9 +20,10 @@ import type {
   V2ModelCard,
   V2ModelCardsResponse,
   V2ProvenanceResponse,
+  V2VerificationResponse,
 } from "../types/v2";
 
-type TrustTab = "governance" | "quality" | "audit";
+type TrustTab = "governance" | "verification" | "quality" | "audit";
 
 const DEFAULT_BATCH_RECORDS = [
   {
@@ -94,6 +97,11 @@ export function TrustGovernanceView({
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
 
+  const [verData, setVerData] = useState<V2VerificationResponse | null>(null);
+  const [verLatencyMs, setVerLatencyMs] = useState<number | null>(null);
+  const [verLoading, setVerLoading] = useState(false);
+  const [verError, setVerError] = useState<string | null>(null);
+
   const loadGovernance = useCallback(async (signal?: AbortSignal) => {
     setCardsLoading(true);
     setCardsError(null);
@@ -149,10 +157,28 @@ export function TrustGovernanceView({
     }
   }, []);
 
+  const loadVerification = useCallback(async (signal?: AbortSignal) => {
+    setVerLoading(true);
+    setVerError(null);
+    try {
+      const res = await v2Api.verification(signal);
+      if (signal?.aborted) return;
+      setVerData(res.data);
+      setVerLatencyMs(res.latencyMs);
+    } catch (err) {
+      if (signal?.aborted) return;
+      setVerError(err instanceof Error ? err.message : "Failed to load Phase 4 verification report.");
+    } finally {
+      if (!signal?.aborted) setVerLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const ctrl = new AbortController();
     if (activeTab === "governance" && !cardsData) {
       void loadGovernance(ctrl.signal);
+    } else if (activeTab === "verification" && !verData) {
+      void loadVerification(ctrl.signal);
     } else if (activeTab === "quality" && !qualityData) {
       void loadQualityAndProvenance(ctrl.signal);
     } else if (activeTab === "audit" && !auditData) {
@@ -222,6 +248,18 @@ export function TrustGovernanceView({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab("verification")}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === "verification"
+                ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-300"
+                : "nx-panel-alt nx-muted"
+            }`}
+          >
+            <CheckSquare className="h-3.5 w-3.5" />
+            Phase 4 Audit &amp; Benchmarks
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab("quality")}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
               activeTab === "quality"
@@ -246,6 +284,18 @@ export function TrustGovernanceView({
           </button>
         </div>
       </header>
+
+      {activeTab === "verification" && (
+        <section className="space-y-4">
+          <Phase4VerificationPanel
+            data={verData}
+            loading={verLoading}
+            error={verError}
+            latencyMs={verLatencyMs}
+            onReload={() => void loadVerification()}
+          />
+        </section>
+      )}
 
       {activeTab === "governance" && (
         <section className="space-y-4">

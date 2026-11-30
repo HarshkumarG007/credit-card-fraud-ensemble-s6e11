@@ -253,6 +253,12 @@ def main() -> int:
             page.get_by_text("Model Governance Center").wait_for()
             _assert_a11y(page, "real-governance")
 
+            page.get_by_role("button", name="Phase 4 Audit & Benchmarks", exact=True).click()
+            page.get_by_text("Phase 4B Independent Scientific Reproducibility Audit").wait_for()
+            page.get_by_text("DISABLED_OPTION_A1").first.wait_for()
+            page.get_by_text("Slot1_F1_Pruned_RankLogit").first.wait_for()
+            _assert_a11y(page, "real-verification")
+
             page.get_by_role("button", name="Quality", exact=True).click()
             page.get_by_text("HISTORICAL_BENCHMARK_SUMMARY").wait_for()
             page.get_by_role("button", name="Run Batch Check", exact=True).click()

@@ -18,8 +18,9 @@ from __future__ import annotations
 import time
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
+from ....research.phase4_summary import load_phase4_verification
 from ..routers.actions import StrictJsonDep, compute_binned_gam_score
 from ..routers.research import BundleDep, build_overview_payload
 from .audit import PredictionAuditBuffer
@@ -39,6 +40,7 @@ from .schemas import (
     V2ProvenanceResponse,
     V2ScoreRequest,
     V2ScoreResponse,
+    V2VerificationResponse,
 )
 
 router = APIRouter(tags=["NEXUS v2"])
@@ -437,5 +439,28 @@ def v2_audit_predictions(
             model_version="nexus-cleanroom-v2.2",
             sample_count=len(entries),
             limitations=["Ephemeral in-memory buffer clears across restarts/workers."],
+        ),
+    )
+
+
+@router.get("/governance/verification", response_model=V2VerificationResponse)
+def v2_governance_verification(store: BundleDep, reg: RegistryDep, response: Response) -> V2VerificationResponse:
+    summary = load_phase4_verification(reg.registry_dir)
+    if store.is_mock:
+        summary["data_status"] = "DEMO"
+    response.headers["X-Data-Status"] = str(summary["data_status"])
+    repro = summary.get("reproducibility")
+    sample_count = int(repro["dataset_rows_verified"]) if isinstance(repro, dict) else None
+    return V2VerificationResponse(
+        **summary,
+        provenance=reg.build_envelope(
+            store,
+            source="nexus/registry/reproducibility_audit.json + benchmark_phase4.json",
+            default_status=summary["data_status"],  # type: ignore[arg-type]
+            sample_count=sample_count,
+            limitations=[
+                "Phase 4B independently re-audits OOF predictions under Option A1 without checkpoint retraining.",
+                "FULL_ENSEMBLE stays DISABLED_OPTION_A1 until serialized fold estimators pass parity checks.",
+            ],
         ),
     )

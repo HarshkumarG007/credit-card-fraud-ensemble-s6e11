@@ -133,6 +133,7 @@ class NexusSecurityMiddleware:
             "/api/v2/health",
             "/api/v2/provenance",
             "/api/v2/governance/data-quality",
+            "/api/v2/governance/verification",
             "/api/v2/audit/predictions",
         }
         is_cacheable_bundle_get = (
@@ -147,7 +148,10 @@ class NexusSecurityMiddleware:
             hdrs = _set_header(hdrs, b"x-bundle-version", str(store.bundle_version).encode("ascii"))
             hdrs = _set_header(hdrs, b"x-bundle-hash", str(store.manifest_hash).encode("ascii"))
             hdrs = _set_header(hdrs, b"x-bundle-is-mock", b"true" if store.is_mock else b"false")
-            if store.is_mock:
+            existing_status = next((v for k, v in hdrs if k.lower() == b"x-data-status"), None)
+            if existing_status is not None and not store.is_mock:
+                data_status = existing_status
+            elif store.is_mock:
                 data_status = b"DEMO"
             elif path in ("/api/v1/simulate", "/api/v2/score") and status == 200:
                 data_status = b"SIMULATED"

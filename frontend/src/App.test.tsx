@@ -1066,6 +1066,117 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       dataStatusHeader: "REAL",
       isMockHeader: false,
     });
+    const verSpy = vi.spyOn(v2Api, "verification").mockResolvedValue({
+      data: {
+        verification_version: "4.0",
+        option: "A1_NO_RETRAINING",
+        data_status: "DERIVED",
+        artifacts_present: { reproducibility_audit: true, benchmark_phase4: true },
+        reproducibility: {
+          audit_version: "4B-1.0",
+          generated_at: "2026-12-01T00:00:00Z",
+          dataset_rows_verified: 699960,
+          dataset_positives_verified: 11689,
+          cv_scheme: "StratifiedKFold(n_splits=5, shuffle=True, random_state=42)",
+          runtime_sec: 167.68,
+          total_checks: 36,
+          exact_match_count: 30,
+          rounding_delta_count: 5,
+          discrepancy_count: 1,
+          surrogate_concordance: { spearman_rho_vs_slot1: 0.98333, pearson_r_vs_slot1: 0.988046, mae_vs_slot1: 0.002936 },
+          audited_models: [
+            {
+              model_id: "Slot1_F1_Pruned_RankLogit",
+              pooled: { roc_auc: 0.949421, pr_auc: 0.526762, logloss: 0.044626, brier_score: 0.010798, ece_quantile15: 0.000426 },
+              uncertainty: { roc_auc_bootstrap_ci95: [0.947402, 0.951348], hanley_mcneil_auc_ci95: [0.946646, 0.952195] },
+              folds: [
+                { fold: 0, n_samples: 139992, n_positives: 2338, pos_rate: 0.0167, pred_mean: 0.0167, roc_auc: 0.9491, pr_auc: 0.525, logloss: 0.0447, brier_score: 0.0108, ece_quantile15: 0.0005, mce_quantile15: 0.002, ece_fixed15: 0.001, mce_fixed15: 0.003, cal_slope: 1.01, cal_intercept: 0.02 },
+              ],
+            },
+          ],
+          discrepancies: [
+            {
+              model_id: "SURROGATE_LGBM_GAM",
+              metric: "spearman_rho_vs_slot1",
+              source_report: "artifacts/surrogate/surrogate_meta.json",
+              computed: 0.98333,
+              reported: 0.982247,
+              abs_delta: 0.00108,
+              status: "DISCREPANCY_RECORDED",
+              note: "Fold-isolated manifest vs static kept-model list.",
+            },
+          ],
+          limitations: ["OOF audit only."],
+        },
+        benchmarks: {
+          benchmark_version: "4C-4D-1.0",
+          generated_at: "2026-12-01T00:05:00Z",
+          environment: { platform: "win32", python_version: "3.13" },
+          clean_room_api: {
+            service_id: "nexus_cleanroom_api",
+            uvicorn_app: "nexus.api.app.main:app",
+            workers: 1,
+            startup_ready_ms: 820,
+            startup_idle_rss_mb: 159.93,
+            cold_first_score_ms: 22.82,
+            cold_first_score_rss_mb: 162.17,
+            full_ensemble_503_probe_ms: 1.42,
+            peak_concurrent_rss_mb: 167.26,
+            settled_post_burst_rss_mb: 166.31,
+            rss_retention_after_cold_mb: 4.14,
+            render_free_ceiling_mb: 512,
+            headroom_under_512_mb: 344.74,
+            free_tier_verdict: "ELIGIBLE_WITH_HEADROOM",
+            free_tier_note: "Eligible for 512 MiB Free tier.",
+            warm_sequential_score_latency: { count: 40, min_ms: 0.8, p50_ms: 1.09, p95_ms: 1.82, p99_ms: 2.32, max_ms: 3.1, mean_ms: 1.2 },
+            concurrent_burst: { concurrency: 8, total_requests: 160, duration_sec: 1.2, throughput_rps: 133.0, status_counts: { "200": 128, "503": 32 }, unexpected_errors_count: 0, unexpected_errors_sample: [], all_endpoints_latency: { p95_ms: 37.39 }, score_valid_latency: { p95_ms: 12.1 } },
+          },
+          workbench_api: {
+            service_id: "workbench_api",
+            uvicorn_app: "backend.main:app",
+            workers: 1,
+            startup_ready_ms: 1920,
+            startup_idle_rss_mb: 269.08,
+            cold_first_score_ms: 499.96,
+            cold_first_score_rss_mb: 304.98,
+            full_ensemble_503_probe_ms: 20.15,
+            peak_concurrent_rss_mb: 371.93,
+            settled_post_burst_rss_mb: 369.92,
+            rss_retention_after_cold_mb: 64.94,
+            render_free_ceiling_mb: 512,
+            headroom_under_512_mb: 140.07,
+            free_tier_verdict: "CONDITIONAL",
+            free_tier_note: "Pending Linux cgroup verification.",
+            warm_sequential_score_latency: { count: 40, min_ms: 42, p50_ms: 51.62, p95_ms: 53.41, p99_ms: 73.4, max_ms: 88, mean_ms: 52.1 },
+            concurrent_burst: { concurrency: 8, total_requests: 160, duration_sec: 3.2, throughput_rps: 50.0, status_counts: { "200": 140, "503": 20 }, unexpected_errors_count: 0, unexpected_errors_sample: [], all_endpoints_latency: { p95_ms: 355.86 }, score_valid_latency: { p95_ms: 227.74 } },
+          },
+        },
+        mode_a_readiness: {
+          mode_a_status: "DISABLED_OPTION_A1",
+          checkpoints_present: false,
+          checkpoint_files_found: [],
+          silent_fallback_permitted: false,
+          slot1_kept_models_count: 38,
+          outer_folds: 5,
+          fold_estimators_required_for_mode_a: 190,
+          architecture_requirements: ["190 estimators"],
+          blocking_gates: ["Zero serialized checkpoints exist on disk."],
+        },
+        release_gates: [
+          {
+            gate_id: "workbench_memory",
+            area: "Workbench Memory <= 512 MiB (4C)",
+            status: "CONDITIONAL",
+            summary: "Peak concurrent RSS 371.93 MiB.",
+            blocking_detail: "Pending Linux Docker cgroup test.",
+          },
+        ],
+        provenance: envProv,
+      },
+      latencyMs: 5.5,
+      dataStatusHeader: "DERIVED",
+      isMockHeader: false,
+    });
 
     render(<App />);
     await waitFor(() => {
@@ -1073,6 +1184,7 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       expect(screen.getByText(/FULL_ENSEMBLE \[UNAVAILABLE — checkpoints absent\]/i)).toBeTruthy();
     });
     expect(cardsSpy).not.toHaveBeenCalled();
+    expect(verSpy).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: /08 · Governance, Quality & Audit/i }));
     await waitFor(
@@ -1082,6 +1194,16 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       },
       { timeout: 4500 },
     );
+    expect(verSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Phase 4 Audit & Benchmarks/i }));
+    await waitFor(() => {
+      expect(verSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Phase 4B Independent OOF Reproducibility Audit/i)).toBeTruthy();
+      expect(screen.getAllByText(/DISABLED_OPTION_A1/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/0\.98333 vs reported 0\.982247/i)).toBeTruthy();
+      expect(screen.getAllByText(/371\.93 MiB/i).length).toBeGreaterThanOrEqual(1);
+    });
 
     fireEvent.click(screen.getByRole("button", { name: /Data Quality & Provenance/i }));
     await waitFor(
@@ -1114,14 +1236,23 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       },
       { timeout: 4500 },
     );
-    vi.spyOn(v2Api, "score").mockRejectedValueOnce(
+    let rejectPendingScore!: (err: unknown) => void;
+    vi.spyOn(v2Api, "score").mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectPendingScore = reject;
+        }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /FULL_ENSEMBLE \[UNAVAILABLE\]/i }));
+    // Stale surrogate probability must clear synchronously even while 503 request is still in-flight
+    expect(screen.queryByText(/99\.96%/i)).toBeNull();
+    rejectPendingScore(
       new V2ApiError("FULL_ENSEMBLE weights not serialized.", {
         status: 503,
         code: "MODEL_MODE_UNAVAILABLE",
         latencyMs: 2.0,
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /FULL_ENSEMBLE \[UNAVAILABLE\]/i }));
     await waitFor(() => {
       expect(screen.getByText(/MODEL_MODE_UNAVAILABLE/i)).toBeTruthy();
       expect(screen.getByRole("button", { name: /Switch Back to SURROGATE_LGBM_GAM/i })).toBeTruthy();

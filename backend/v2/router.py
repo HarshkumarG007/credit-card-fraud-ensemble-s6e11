@@ -27,6 +27,9 @@ from backend.v2.service import (
     validate_workbench_batch,
     verify_runtime_artifacts,
 )
+from nexus.research.phase4_summary import load_phase4_verification
+
+REGISTRY_DIR = Path(__file__).resolve().parents[2] / "nexus" / "registry"
 
 router = APIRouter(prefix="/api/v2", tags=["NEXUS v2"])
 _AUDIT_BUFFER = WorkbenchAuditBuffer(maxlen=250)
@@ -159,7 +162,7 @@ def v2_provenance(response: Response) -> Dict[str, Any]:
 
 @router.get("/overview")
 def v2_overview() -> Dict[str, Any]:
-    ver = verify_runtime_artifacts()
+    ver = verify_runtime_artifacts(force_hash=False)
     surrogate_ready = (SURROGATE_DIR / "surrogate_meta.json").is_file()
     kpis = wb_db.query_overview_kpis()
     return {
@@ -183,7 +186,7 @@ def v2_models(
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=10_000),
 ) -> Dict[str, Any]:
-    ver = verify_runtime_artifacts()
+    ver = verify_runtime_artifacts(force_hash=False)
     all_models = wb_db.query_models()
     filtered = (
         [m for m in all_models if family.lower() in str(m.get("family", "")).lower()]
@@ -217,7 +220,7 @@ def v2_governance_model_cards(
     family: Optional[str] = Query(default=None, max_length=64),
     live_only: bool = Query(default=False),
 ) -> Dict[str, Any]:
-    ver = verify_runtime_artifacts()
+    ver = verify_runtime_artifacts(force_hash=False)
     surrogate_ready = (SURROGATE_DIR / "surrogate_meta.json").is_file()
     cards = []
     for raw in ver["registry"].get("model_cards", []):
@@ -272,7 +275,7 @@ def v2_governance_data_quality() -> Dict[str, Any]:
 
 @router.post("/data-quality/validate")
 def v2_validate_data_quality(req: WorkbenchV2BatchValidateRequest) -> Dict[str, Any]:
-    ver = verify_runtime_artifacts()
+    ver = verify_runtime_artifacts(force_hash=False)
     res = validate_workbench_batch(req.records)
     return {
         **res,
@@ -289,7 +292,7 @@ def v2_validate_data_quality(req: WorkbenchV2BatchValidateRequest) -> Dict[str, 
 @router.post("/score")
 def v2_score(req: WorkbenchV2ScoreRequest, response: Response) -> Dict[str, Any]:
     t0 = time.perf_counter()
-    ver = verify_runtime_artifacts()
+    ver = verify_runtime_artifacts(force_hash=False)
 
     if req.mode == "FULL_ENSEMBLE":
         pred_id = _AUDIT_BUFFER.record(
@@ -389,7 +392,7 @@ def v2_audit_predictions(
     limit: int = Query(default=50, ge=1, le=250),
     offset: int = Query(default=0, ge=0, le=250),
 ) -> Dict[str, Any]:
-    ver = verify_runtime_artifacts()
+    ver = verify_runtime_artifacts(force_hash=False)
     total, entries = _AUDIT_BUFFER.snapshot(limit=limit, offset=offset)
     return {
         "storage_scope": "in_memory_ephemeral_session_only",
@@ -406,5 +409,28 @@ def v2_audit_predictions(
             default_status="DERIVED",
             sample_count=len(entries),
             limitations=["Ephemeral in-memory buffer clears across restarts/workers."],
+        ),
+    }
+
+
+@router.get("/governance/verification")
+def v2_governance_verification(response: Response) -> Dict[str, Any]:
+    ver = verify_runtime_artifacts(force_hash=False)
+    summary = load_phase4_verification(REGISTRY_DIR)
+    response.headers["X-Data-Status"] = str(summary["data_status"])
+    repro = summary.get("reproducibility")
+    sample_count = int(repro["dataset_rows_verified"]) if isinstance(repro, dict) else None
+    return {
+        **summary,
+        "provenance": build_provenance_envelope(
+            ver,
+            source="nexus/registry/reproducibility_audit.json + benchmark_phase4.json",
+            default_status=summary["data_status"],
+            model_version="workbench-v2.2",
+            sample_count=sample_count,
+            limitations=[
+                "Phase 4B independently re-audits OOF predictions under Option A1 without checkpoint retraining.",
+                "FULL_ENSEMBLE stays DISABLED_OPTION_A1 until serialized fold estimators pass parity checks.",
+            ],
         ),
     }

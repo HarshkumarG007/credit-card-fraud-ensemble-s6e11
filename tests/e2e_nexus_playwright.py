@@ -270,10 +270,15 @@ def run_desktop_journey(page: Page) -> None:
     expect(prob_loc).to_have_text(expected_pct)
     assert score_json["fraud_probability"] < 0.05, f"Expected Safe Harbor < 5%, got {score_json['fraud_probability']}"
 
-    # Env 08 Trust & Governance -> Model Governance, Data Quality & Provenance (+ batch check), Prediction Audit
+    # Env 08 Trust & Governance -> Model Governance, Phase 4 Audit & Benchmarks, Data Quality (+ batch check), Prediction Audit
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Trust & Governance")).click()
     expect(page.get_by_text("Verifiable Model Lineage, SHA-256 Artifact Checks & Session Audit")).to_be_visible()
     expect(page.get_by_text("Slot 1 — Strict Nested Pruned Rank-Logit Ensemble").first).to_be_visible()
+
+    page.get_by_role("button", name="Phase 4 Audit & Benchmarks").click()
+    expect(page.get_by_text("Phase 4B Independent OOF Reproducibility Audit")).to_be_visible()
+    expect(page.get_by_text("DISABLED_OPTION_A1").first).to_be_visible()
+    expect(page.get_by_text("Slot1_F1_Pruned_RankLogit").first).to_be_visible()
 
     page.get_by_role("button", name="Data Quality & Provenance").click()
     expect(page.get_by_text("HISTORICAL_BENCHMARK_SUMMARY")).to_be_visible()

@@ -249,3 +249,40 @@ class TestPhase2V2ProvenanceAndContracts:
             warm_ms = (time.perf_counter() - t0) * 1000.0 / 25.0
             assert warm_ms < 25.0, f"Warm cached /api/v2/models mean latency too slow: {warm_ms:.2f}ms"
             assert client.get("/api/v2/health").json()["query_cache_entries"] >= 2
+
+            # 5. Phase 4 verification endpoint reports audited metrics + Option A1 readiness cleanly
+            ver_res = client.get("/api/v2/governance/verification")
+            assert ver_res.status_code == 200
+            vj = ver_res.json()
+            assert vj["verification_version"] == "4.0"
+            assert vj["option"] == "A1_NO_RETRAINING"
+            assert vj["data_status"] == "DERIVED"
+            assert vj["reproducibility"]["dataset_rows_verified"] == 699960
+            assert vj["reproducibility"]["discrepancy_count"] == 1
+            assert vj["mode_a_readiness"]["mode_a_status"] == "DISABLED_OPTION_A1"
+            assert vj["mode_a_readiness"]["checkpoints_present"] is False
+            assert len(vj["release_gates"]) >= 9
+
+    def test_v2_governance_verification_fails_closed_when_audit_absent(self, tmp_path: Path):
+        empty_reg = tmp_path / "reg"
+        empty_reg.mkdir()
+        (empty_reg / "registry.json").write_text(
+            (DEFAULT_REGISTRY_DIR / "registry.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        cfg = Settings(
+            bundle_dir=REAL_BUNDLE_DIR,
+            strict_startup=True,
+            require_real_data=True,
+            registry_dir=empty_reg,
+            rate_limit_per_min=1000,
+        )
+        with TestClient(create_app(cfg)) as client:
+            res = client.get("/api/v2/governance/verification")
+            assert res.status_code == 200
+            body = res.json()
+            assert body["data_status"] == "UNAVAILABLE"
+            assert body["reproducibility"] is None
+            assert body["benchmarks"] is None
+            assert body["provenance"]["data_status"] == "UNAVAILABLE"
+            assert res.headers.get("x-data-status") == "UNAVAILABLE"

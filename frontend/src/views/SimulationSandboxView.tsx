@@ -142,6 +142,11 @@ export function SimulationSandboxView({
     setScoring(true);
     setError(null);
     setRecourseResult(null);
+    if (activeMode !== "SURROGATE_LGBM_GAM") {
+      // Clear stale surrogate probabilities synchronously before FULL_ENSEMBLE / unavailable calls.
+      setResult(null);
+      setV2ScoreMeta(null);
+    }
     try {
       const res = await v2Api.score({ mode: activeMode, transaction: payload });
       const d = res.data;
@@ -254,6 +259,8 @@ export function SimulationSandboxView({
           <button
             type="button"
             onClick={() => {
+              setResult(null);
+              setV2ScoreMeta(null);
               setInferenceMode("FULL_ENSEMBLE");
               void runScore(form, "FULL_ENSEMBLE");
             }}

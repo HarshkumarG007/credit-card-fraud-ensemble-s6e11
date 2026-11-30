@@ -857,7 +857,11 @@ export function SimulatorView({
             </button>
             <button
               type="button"
-              onClick={() => setInferenceMode("FULL_ENSEMBLE")}
+              onClick={() => {
+                setApiResult(null);
+                setApiError(null);
+                setInferenceMode("FULL_ENSEMBLE");
+              }}
               aria-pressed={inferenceMode === "FULL_ENSEMBLE"}
               className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 font-medium nx-mono"
               style={{

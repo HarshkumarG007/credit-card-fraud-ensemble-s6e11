@@ -12,6 +12,7 @@ import type {
   V2ProvenanceResponse,
   V2ScoreResponse,
   V2TimedResult,
+  V2VerificationResponse,
 } from "../types/v2";
 
 export interface V2CleanOverviewResponse {
@@ -170,6 +171,10 @@ export async function fetchV2Models(
 
 export async function fetchV2ModelCards(signal?: AbortSignal): Promise<V2TimedResult<V2ModelCardsResponse>> {
   return requestV2<V2ModelCardsResponse>("/governance/model-cards", signal ? { signal } : undefined);
+}
+
+export async function fetchV2Verification(signal?: AbortSignal): Promise<V2TimedResult<V2VerificationResponse>> {
+  return requestV2<V2VerificationResponse>("/governance/verification", signal ? { signal } : undefined);
 }
 
 export async function fetchV2DataQuality(signal?: AbortSignal): Promise<V2TimedResult<V2DataQualityResponse>> {

@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import os
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -100,10 +101,28 @@ def load_provenance_manifest(manifest_path: Optional[Path] = None) -> tuple[Dict
     return json.loads(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest()
 
 
+_VERIFY_CACHE_LOCK = threading.Lock()
+_VERIFY_CACHE: Dict[str, Any] = {"fingerprint": None, "result": None}
+
+
+def _stat_fingerprint(entries: List[Dict[str, Any]], manifest_hash: Optional[str], stale_after_hours: Optional[float]) -> tuple[Any, ...]:
+    items = []
+    for item in entries:
+        rel = str(item["path"])
+        fpath = ROOT_DIR / rel
+        if fpath.is_file():
+            st = fpath.stat()
+            items.append((rel, int(st.st_size), int(st.st_mtime_ns)))
+        else:
+            items.append((rel, -1, -1))
+    return (manifest_hash, stale_after_hours, tuple(items))
+
+
 def verify_runtime_artifacts(
     *,
     manifest_path: Optional[Path] = None,
     stale_after_hours: Optional[float] = None,
+    force_hash: bool = True,
 ) -> Dict[str, Any]:
     manifest, manifest_hash = load_provenance_manifest(manifest_path)
     registry = load_registry()
@@ -114,6 +133,13 @@ def verify_runtime_artifacts(
                 stale_after_hours = float(env_stale)
             except ValueError:
                 stale_after_hours = None
+
+    entries = [*manifest.get("workbench_artifacts", []), *manifest.get("clean_room_artifacts", [])]
+    if not force_hash and manifest_path is None:
+        fp = _stat_fingerprint(entries, manifest_hash, stale_after_hours)
+        with _VERIFY_CACHE_LOCK:
+            if _VERIFY_CACHE["fingerprint"] == fp and _VERIFY_CACHE["result"] is not None:
+                return _VERIFY_CACHE["result"]
 
     is_stale = False
     stale_reason: Optional[str] = None
@@ -135,7 +161,6 @@ def verify_runtime_artifacts(
         stale_reason = "Workbench provenance.json manifest is missing."
 
     checks: List[Dict[str, Any]] = []
-    entries = [*manifest.get("workbench_artifacts", []), *manifest.get("clean_room_artifacts", [])]
     for item in entries:
         rel = str(item["path"])
         fpath = ROOT_DIR / rel
@@ -182,7 +207,7 @@ def verify_runtime_artifacts(
     corrupted_cnt = sum(1 for c in checks if c["status"] == "CORRUPTED")
     missing_cnt = sum(1 for c in checks if c["status"] == "MISSING")
 
-    return {
+    out = {
         "manifest": manifest,
         "manifest_hash": manifest_hash or (registry.get("clean_room_bundle_manifest_sha256") or "unverified"),
         "registry": registry,
@@ -194,6 +219,12 @@ def verify_runtime_artifacts(
         "stale_reason": stale_reason,
         "integrity": integrity,
     }
+    if manifest_path is None:
+        fp = _stat_fingerprint(entries, manifest_hash, stale_after_hours)
+        with _VERIFY_CACHE_LOCK:
+            _VERIFY_CACHE["fingerprint"] = fp
+            _VERIFY_CACHE["result"] = out
+    return out
 
 
 def capabilities_summary(surrogate_ready: bool, is_stale: bool, stale_reason: Optional[str]) -> List[Dict[str, Any]]:

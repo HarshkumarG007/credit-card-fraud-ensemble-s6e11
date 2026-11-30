@@ -1,0 +1,143 @@
+{
+  "benchmark_version": "4C-4D-1.0",
+  "generated_at": "2026-11-30T19:41:26.374496+00:00",
+  "option": "A1_NO_RETRAINING",
+  "environment": {
+    "python_version": "3.13.5",
+    "platform": "win32",
+    "cpu_count_logical": 24,
+    "host_ram_total_gb": 15.73
+  },
+  "clean_room_api": {
+    "service_id": "nexus_cleanroom_api",
+    "uvicorn_app": "nexus.api.app.main:app",
+    "workers": 1,
+    "startup_ready_ms": 3477.07,
+    "startup_idle_rss_mb": 159.93,
+    "cold_first_score_ms": 22.82,
+    "cold_first_score_rss_mb": 162.17,
+    "full_ensemble_503_probe_ms": 1.42,
+    "peak_concurrent_rss_mb": 167.26,
+    "settled_post_burst_rss_mb": 166.31,
+    "rss_retention_after_cold_mb": 4.14,
+    "render_free_ceiling_mb": 512.0,
+    "headroom_under_512_mb": 344.74,
+    "free_tier_verdict": "ELIGIBLE_WITH_HEADROOM",
+    "free_tier_note": "Peak RSS 167.26 MiB leaves 344.74 MiB (> 100 MiB safety margin) under 512 MiB ceiling.",
+    "warm_sequential_score_latency": {
+      "count": 40,
+      "min_ms": 1.04,
+      "p50_ms": 1.09,
+      "p95_ms": 1.82,
+      "p99_ms": 2.32,
+      "max_ms": 2.52,
+      "mean_ms": 1.21
+    },
+    "concurrent_burst": {
+      "concurrency": 8,
+      "total_requests": 160,
+      "duration_sec": 8.82,
+      "throughput_rps": 18.14,
+      "status_counts": {
+        "200": 128,
+        "503": 32
+      },
+      "unexpected_errors_count": 0,
+      "unexpected_errors_sample": [],
+      "all_endpoints_latency": {
+        "count": 160,
+        "min_ms": 1.61,
+        "p50_ms": 17.11,
+        "p95_ms": 37.39,
+        "p99_ms": 44.27,
+        "max_ms": 49.74,
+        "mean_ms": 15.58
+      },
+      "score_valid_latency": {
+        "count": 64,
+        "min_ms": 1.61,
+        "p50_ms": 12.96,
+        "p95_ms": 25.74,
+        "p99_ms": 27.74,
+        "max_ms": 30.22,
+        "mean_ms": 12.07
+      }
+    }
+  },
+  "workbench_api": {
+    "service_id": "workbench_api",
+    "uvicorn_app": "backend.main:app",
+    "workers": 1,
+    "startup_ready_ms": 5218.25,
+    "startup_idle_rss_mb": 269.08,
+    "cold_first_score_ms": 499.96,
+    "cold_first_score_rss_mb": 304.98,
+    "full_ensemble_503_probe_ms": 20.15,
+    "peak_concurrent_rss_mb": 371.93,
+    "settled_post_burst_rss_mb": 369.92,
+    "rss_retention_after_cold_mb": 64.94,
+    "render_free_ceiling_mb": 512.0,
+    "headroom_under_512_mb": 140.07,
+    "free_tier_verdict": "ELIGIBLE_WITH_HEADROOM",
+    "free_tier_note": "Peak RSS 371.93 MiB leaves 140.07 MiB (> 100 MiB safety margin) under 512 MiB ceiling.",
+    "warm_sequential_score_latency": {
+      "count": 40,
+      "min_ms": 29.38,
+      "p50_ms": 51.62,
+      "p95_ms": 53.41,
+      "p99_ms": 73.4,
+      "max_ms": 85.81,
+      "mean_ms": 51.77
+    },
+    "concurrent_burst": {
+      "concurrency": 8,
+      "total_requests": 160,
+      "duration_sec": 12.35,
+      "throughput_rps": 12.96,
+      "status_counts": {
+        "200": 140,
+        "503": 20
+      },
+      "unexpected_errors_count": 0,
+      "unexpected_errors_sample": [],
+      "all_endpoints_latency": {
+        "count": 160,
+        "min_ms": 7.68,
+        "p50_ms": 112.81,
+        "p95_ms": 355.86,
+        "p99_ms": 497.35,
+        "max_ms": 760.89,
+        "mean_ms": 145.59
+      },
+      "score_valid_latency": {
+        "count": 40,
+        "min_ms": 35.19,
+        "p50_ms": 162.4,
+        "p95_ms": 227.74,
+        "p99_ms": 261.68,
+        "max_ms": 268.29,
+        "mean_ms": 139.84
+      }
+    }
+  },
+  "mode_a_readiness": {
+    "mode_a_status": "DISABLED_OPTION_A1",
+    "checkpoints_present": false,
+    "checkpoint_files_found": [],
+    "silent_fallback_permitted": false,
+    "slot1_kept_models_count": 38,
+    "outer_folds": 5,
+    "fold_estimators_required_for_mode_a": 190,
+    "architecture_requirements": [
+      "38 Level-1 base models x 5 folds = 190 fold estimators across LightGBM, CatBoost, XGBoost, Spline-GAM, Entity-Embedding SwiGLU PyTorch NN, and TabM.",
+      "Frozen fold-isolated feature transforms for Views B, C, D, D+, and E (including out-of-fold quantile binning & discrete codebook WOE).",
+      "In-memory runtime footprint of multi-framework GBDT + PyTorch stack exceeds 512 MiB Free-tier ceiling."
+    ],
+    "blocking_gates": [
+      "No serialized Level-1 weights exist in oof/ or artifacts/ (Option A1 keeps FULL_ENSEMBLE strictly disabled).",
+      "Single-transaction inference path would require deterministic feature-pipeline replay from raw 24-column inputs to View B-E representations without label leakage.",
+      "End-to-end Mode A outputs would require fold-by-fold parity checks matching stored OOF vectors before enabling.",
+      "Container RSS peak under concurrency would require validation against high-RAM hosting profile (> 512 MiB) or selective slimmed ensemble."
+    ]
+  }
+}

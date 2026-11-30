@@ -262,3 +262,65 @@ class V2AuditPredictionsResponse(StrictModel):
     entries: list[V2AuditPredictionRecord]
     persistence_warning: str
     provenance: ProvenanceEnvelope
+
+
+class V2VerificationArtifactsPresent(StrictModel):
+    reproducibility_audit: bool
+    benchmark_phase4: bool
+
+
+class V2ReleaseGateItem(StrictModel):
+    gate_id: str
+    area: str
+    status: Literal["PASS", "CONDITIONAL", "FAIL", "UNAVAILABLE", "PENDING_PHASE6"]
+    summary: str
+    blocking_detail: str = ""
+
+
+class V2ReproducibilitySummary(StrictModel):
+    audit_version: str
+    generated_at: str
+    dataset_rows_verified: int
+    dataset_positives_verified: int
+    cv_scheme: str
+    runtime_sec: float
+    total_checks: int
+    exact_match_count: int
+    rounding_delta_count: int
+    discrepancy_count: int
+    surrogate_concordance: dict[str, float]
+    audited_models: list[dict[str, Any]]
+    discrepancies: list[dict[str, Any]]
+    limitations: list[str] = Field(default_factory=list)
+
+
+class V2BenchmarksSummary(StrictModel):
+    benchmark_version: str
+    generated_at: str
+    environment: dict[str, Any]
+    clean_room_api: dict[str, Any]
+    workbench_api: dict[str, Any] | None = None
+
+
+class V2ModeAReadiness(StrictModel):
+    mode_a_status: str
+    checkpoints_present: bool
+    checkpoint_files_found: list[str]
+    silent_fallback_permitted: bool
+    slot1_kept_models_count: int
+    outer_folds: int
+    fold_estimators_required_for_mode_a: int
+    architecture_requirements: list[str] = Field(default_factory=list)
+    blocking_gates: list[str] = Field(default_factory=list)
+
+
+class V2VerificationResponse(StrictModel):
+    verification_version: str = "4.0"
+    option: str = "A1_NO_RETRAINING"
+    data_status: DataStatusLiteral
+    artifacts_present: V2VerificationArtifactsPresent
+    reproducibility: V2ReproducibilitySummary | None = None
+    benchmarks: V2BenchmarksSummary | None = None
+    mode_a_readiness: V2ModeAReadiness | None = None
+    release_gates: list[V2ReleaseGateItem]
+    provenance: ProvenanceEnvelope

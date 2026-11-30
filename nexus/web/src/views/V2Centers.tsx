@@ -4,8 +4,10 @@ import {
   fetchV2DataQuality,
   fetchV2ModelCards,
   fetchV2Provenance,
+  fetchV2Verification,
   validateV2Batch,
 } from "../api/v2Client";
+import { Phase4VerificationPanel } from "../components/Phase4VerificationPanel";
 import { DataStatusBadge, UnavailablePanel, WidgetCard } from "../design/Primitives";
 import type {
   V2AuditPredictionsResponse,
@@ -14,6 +16,7 @@ import type {
   V2ModelCard,
   V2ModelCardsResponse,
   V2ProvenanceResponse,
+  V2VerificationResponse,
 } from "../types/v2";
 
 function formatMetric(value: number | null, digits = 6): string {
@@ -25,12 +28,18 @@ export function GovernanceView({
 }: {
   apiMode: boolean;
 }) {
+  const [subTab, setSubTab] = useState<"cards" | "verification">("cards");
   const [cardsData, setCardsData] = useState<V2ModelCardsResponse | null>(null);
   const [provData, setProvData] = useState<V2ProvenanceResponse | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [verData, setVerData] = useState<V2VerificationResponse | null>(null);
+  const [verLatencyMs, setVerLatencyMs] = useState<number | null>(null);
+  const [verLoading, setVerLoading] = useState(false);
+  const [verError, setVerError] = useState<string | null>(null);
 
   const loadGovernance = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -55,12 +64,35 @@ export function GovernanceView({
     }
   }, []);
 
+  const loadVerification = useCallback(async (signal?: AbortSignal) => {
+    setVerLoading(true);
+    setVerError(null);
+    try {
+      const res = await fetchV2Verification(signal);
+      if (signal?.aborted) return;
+      setVerData(res.data);
+      setVerLatencyMs(res.latencyMs);
+    } catch (err) {
+      if (signal?.aborted) return;
+      setVerError(err instanceof Error ? err.message : "Failed to load Phase 4 verification report.");
+    } finally {
+      if (!signal?.aborted) setVerLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!apiMode) return;
     const ctrl = new AbortController();
     void loadGovernance(ctrl.signal);
     return () => ctrl.abort();
   }, [apiMode, loadGovernance]);
+
+  useEffect(() => {
+    if (!apiMode || subTab !== "verification" || verData) return;
+    const ctrl = new AbortController();
+    void loadVerification(ctrl.signal);
+    return () => ctrl.abort();
+  }, [apiMode, subTab, verData, loadVerification]);
 
   const activeCard: V2ModelCard | null = useMemo(() => {
     if (!cardsData?.cards.length) return null;
@@ -78,34 +110,87 @@ export function GovernanceView({
     );
   }
 
+  const subTabBar = (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        onClick={() => setSubTab("cards")}
+        aria-pressed={subTab === "cards"}
+        className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+        style={{
+          border: `1px solid ${subTab === "cards" ? "var(--nx-cyan)" : "var(--nx-line)"}`,
+          backgroundColor: subTab === "cards" ? "var(--nx-glass)" : "transparent",
+          color: subTab === "cards" ? "var(--nx-cyan)" : "var(--nx-text-2)",
+        }}
+      >
+        Model Cards
+      </button>
+      <button
+        type="button"
+        onClick={() => setSubTab("verification")}
+        aria-pressed={subTab === "verification"}
+        className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+        style={{
+          border: `1px solid ${subTab === "verification" ? "var(--nx-cyan)" : "var(--nx-line)"}`,
+          backgroundColor: subTab === "verification" ? "var(--nx-glass)" : "transparent",
+          color: subTab === "verification" ? "var(--nx-cyan)" : "var(--nx-text-2)",
+        }}
+      >
+        Phase 4 Audit &amp; Benchmarks
+      </button>
+    </div>
+  );
+
+  if (subTab === "verification") {
+    return (
+      <div className="space-y-4">
+        {subTabBar}
+        <Phase4VerificationPanel
+          data={verData}
+          loading={verLoading}
+          error={verError}
+          latencyMs={verLatencyMs}
+          onReload={() => void loadVerification()}
+        />
+      </div>
+    );
+  }
+
   if (error) {
     return (
-      <UnavailablePanel
-        title="Model Governance Cards Unavailable"
-        question="Which model lineage, fold metrics, and runtime checkpoint capabilities are verified?"
-        source="/api/v2/governance/model-cards"
-        reason={error}
-        onRetry={() => void loadGovernance()}
-      />
+      <div className="space-y-4">
+        {subTabBar}
+        <UnavailablePanel
+          title="Model Governance Cards Unavailable"
+          question="Which model lineage, fold metrics, and runtime checkpoint capabilities are verified?"
+          source="/api/v2/governance/model-cards"
+          reason={error}
+          onRetry={() => void loadGovernance()}
+        />
+      </div>
     );
   }
 
   if (loading && !cardsData) {
     return (
-      <WidgetCard
-        title="Model Governance Center"
-        question="Loading verified model cards and runtime capability readiness..."
-        source="/api/v2/governance/model-cards"
-      >
-        <p className="text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
-          Fetching model cards and artifact registry provenance...
-        </p>
-      </WidgetCard>
+      <div className="space-y-4">
+        {subTabBar}
+        <WidgetCard
+          title="Model Governance Center"
+          question="Loading verified model cards and runtime capability readiness..."
+          source="/api/v2/governance/model-cards"
+        >
+          <p className="text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
+            Fetching model cards and artifact registry provenance...
+          </p>
+        </WidgetCard>
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
+      {subTabBar}
       <WidgetCard
         title="Model Governance Center"
         question="Which models are historical OOF benchmarks versus executable runtime modes, and what are their limitations?"

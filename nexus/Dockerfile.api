@@ -17,6 +17,7 @@ RUN pip install --no-cache-dir -r /app/nexus/requirements.txt && \
 
 COPY nexus/contracts /app/nexus/contracts
 COPY nexus/research/export_gate.py /app/nexus/research/export_gate.py
+COPY nexus/research/phase4_summary.py /app/nexus/research/phase4_summary.py
 COPY nexus/api /app/nexus/api
 COPY nexus/artifacts/bundle /app/nexus/artifacts/bundle
 COPY nexus/registry /app/nexus/registry

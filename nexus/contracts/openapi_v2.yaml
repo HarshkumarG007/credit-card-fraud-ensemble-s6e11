@@ -90,3 +90,11 @@ paths:
           description: OK
         "503":
           description: Unavailable
+  /governance/verification:
+    get:
+      summary: Phase 4 scientific reproducibility audit, concurrency/RSS benchmarks, Mode A readiness, and release gates
+      responses:
+        "200":
+          description: OK
+        "503":
+          description: Unavailable

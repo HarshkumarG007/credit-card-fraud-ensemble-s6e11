@@ -13,6 +13,7 @@ import type {
   V2ProvenanceResponse,
   V2ScoreResponse,
   V2TimedResult,
+  V2VerificationResponse,
 } from "../types/v2";
 
 export interface V2WorkbenchOverviewResponse {
@@ -158,6 +159,8 @@ export const v2Api = {
   },
   modelCards: (signal?: AbortSignal) =>
     requestV2<V2ModelCardsResponse>("/governance/model-cards", signal ? { signal } : undefined),
+  verification: (signal?: AbortSignal) =>
+    requestV2<V2VerificationResponse>("/governance/verification", signal ? { signal } : undefined),
   dataQuality: (signal?: AbortSignal) =>
     requestV2<V2DataQualityResponse>("/governance/data-quality", signal ? { signal } : undefined),
   validateBatch: (records: Record<string, unknown>[], signal?: AbortSignal) =>
