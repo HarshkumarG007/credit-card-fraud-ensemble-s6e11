@@ -1,0 +1,2 @@
+artifacts/bundle/*.json text eol=lf
+mock/bundle/*.json text eol=lf

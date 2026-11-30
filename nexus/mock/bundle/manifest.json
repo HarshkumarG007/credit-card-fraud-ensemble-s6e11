@@ -1,8 +1,8 @@
 {
   "bundle_version": "0.1.0",
   "is_mock": true,
-  "generated_at": "2026-11-30T10:01:51.585869+00:00",
-  "git_commit": "4e211c1",
+  "generated_at": "2026-11-30T17:20:51.427549+00:00",
+  "git_commit": "63767bc",
   "input_hashes": {
     "train_csv": "0000000000000000000000000000000000000000000000000000000000000000",
     "test_csv": "0000000000000000000000000000000000000000000000000000000000000000",
@@ -14,7 +14,7 @@
       "path": "uncertainty.json",
       "kind": "cell",
       "rows": 3,
-      "sha256": "e787b0884af7c42e2c1f6ec37975e43d5b522cb3ddf7193cc4a423d6398a87d1",
+      "sha256": "520a8fe719fabceb2e5646a482f9bb3ee215b4c9350882074bbc3f8225243e5a",
       "k_min": 50
     },
     {
@@ -22,7 +22,7 @@
       "path": "models.json",
       "kind": "cell",
       "rows": 45,
-      "sha256": "6864611bed3ec244edbf579eded04664aef5a37ebfc40fe631558c128edb5ab8",
+      "sha256": "7b61da943bcd990194bfe74653d2b39eecfa95d731ea39e21afbc17f53655f81",
       "k_min": 50
     },
     {
@@ -30,7 +30,7 @@
       "path": "model_graph.json",
       "kind": "meta",
       "rows": 0,
-      "sha256": "69393530947a101a821727525fc8884c67cf8134104aa82d5e89865a416a9e71",
+      "sha256": "8054dd367d3cf8f945b104b58de71bf4fd4adef4aaeff3df70f636cbf402a660",
       "k_min": 50
     },
     {
@@ -38,7 +38,7 @@
       "path": "corr_matrix.json",
       "kind": "meta",
       "rows": 0,
-      "sha256": "71b30851820d519a5f98fb6fd2e6095d4e600d741b8b81efb80fb2a35c02097b",
+      "sha256": "7bee52a376ce75f83a2f47f8384f16805f0d34e2208b5ef28feb27bfc9610d9e",
       "k_min": 50
     },
     {
@@ -46,7 +46,7 @@
       "path": "ensemble.json",
       "kind": "meta",
       "rows": 0,
-      "sha256": "6d4fda9ca085b2d505f4d0a14ea321be38df701152ff6e17ed7587182e259e69",
+      "sha256": "559b197299f0ce94004e50134ad907553306f466cdf532c8d3a751e232f89456",
       "k_min": 50
     },
     {
@@ -54,7 +54,7 @@
       "path": "features.json",
       "kind": "cell",
       "rows": 24,
-      "sha256": "0e80b3ee5d3186175e1bf506b595371c676dd7752d7ccbb0bfab3987a7f575c3",
+      "sha256": "335396fa5a1941a0ff11647b72949d6a758c5af756e45e8ef826f098a1c0c50e",
       "k_min": 50
     },
     {
@@ -62,7 +62,7 @@
       "path": "codebooks.json",
       "kind": "cell",
       "rows": 13,
-      "sha256": "9ef6463ff781825d69bfb69b71085595079ca72974564a0dab62133daeb1ac7a",
+      "sha256": "ce79603f78d1bc8d7a14de5b1b3b5b8cbc018e05715f8be6c5c59ca31b1d8d02",
       "k_min": 50
     },
     {
@@ -70,7 +70,7 @@
       "path": "shift.json",
       "kind": "cell",
       "rows": 2,
-      "sha256": "a7e763403ea67b96be4841ae221d1787e2b21cdf99e7002896715238bee074af",
+      "sha256": "1ff55f82a790fb968393e15a1fceb43b8b58e5b0ee3092090094f308931136f3",
       "k_min": 50
     },
     {
@@ -78,7 +78,7 @@
       "path": "interactions.json",
       "kind": "cell",
       "rows": 66,
-      "sha256": "aa7e5737e10ffde3ac79ce58ebb7f8a527afcce78ab27336662347fc763ef0e7",
+      "sha256": "222371d1a0048441a950d49d69db155893b08ed5ec14068f617ceed89ae2a272",
       "k_min": 50
     },
     {
@@ -86,7 +86,7 @@
       "path": "archetypes.json",
       "kind": "cell",
       "rows": 5,
-      "sha256": "568b050aec97c719f0365d6832526b0f0a6d33335ae0866ca09cd39adb691017",
+      "sha256": "5a65f5709fe5678271ba9abf8f2f210a265877eaa92a7808622eea71957114bd",
       "k_min": 50
     },
     {
@@ -94,7 +94,7 @@
       "path": "terrain.json",
       "kind": "cell",
       "rows": 100,
-      "sha256": "ef394d80be06c2dfd732168faeee1f2f99d350bd2dc97b863703f6a7a73fdea9",
+      "sha256": "8e6a0e1d0d73bc0bf29ba3e35a197c53ef1487697c85a08cb671368ee7111e10",
       "k_min": 50
     },
     {
@@ -102,7 +102,7 @@
       "path": "hard_segments.json",
       "kind": "cell",
       "rows": 8,
-      "sha256": "4d4cde5cabd97c335896f78e145c415fd4cd3b6a5daa4cfedba7e63086a3d5d4",
+      "sha256": "48174a74faac9a5fac999a93d180254e96dfd9ae2c0e40d039838e4f2b801367",
       "k_min": 50
     },
     {
@@ -110,7 +110,7 @@
       "path": "calibration.json",
       "kind": "cell",
       "rows": 120,
-      "sha256": "9b4d7387527217c8f45531470cc4b5d6d36eeee6254955214511c0bac43ace7a",
+      "sha256": "e43cb9b2eb3e9fc9d40a3d1e9f8f2589d5e007d275c44003dbbe8282c5ef19b3",
       "k_min": 50
     },
     {
@@ -118,7 +118,7 @@
       "path": "score_hist.json",
       "kind": "meta",
       "rows": 2000,
-      "sha256": "0b0c9e0a1d849ec147ecc9c09fd158c771c1bb83608fd3a0b159ad6fa13f090b",
+      "sha256": "b7be582ad327d67f5eff13c6fbdf7e74f2fdba292c0b692d3efd24d4391f6a10",
       "k_min": 50
     },
     {
@@ -126,7 +126,7 @@
       "path": "operating.json",
       "kind": "cell",
       "rows": 5,
-      "sha256": "709b1b9e37d3bc549c66610951e702641acf02a81474b9b6e45c98c5ab8ea5cb",
+      "sha256": "efe84a0b9d318fa41750f168987fb9a16052b513025ebfe5db4f6895b2d0e3a4",
       "k_min": 50
     },
     {
@@ -134,7 +134,7 @@
       "path": "validity.json",
       "kind": "cell",
       "rows": 3,
-      "sha256": "524a6dbf609be3a3af8b76b4a1fc49aeeab0b4188fd8225d8e9ce588fc80ef27",
+      "sha256": "18de4284b18db3bbf49a08a07788d6556c14edbb5045f9106a1e2adb96a49d69",
       "k_min": 50
     },
     {
@@ -142,7 +142,7 @@
       "path": "rejected.json",
       "kind": "cell",
       "rows": 3,
-      "sha256": "6924add6078857affb945dc23556eb916808739888b67000609d65a2d5a06244",
+      "sha256": "f04bd11f46916d133488b99e3277b99676e50649b7602ec67ec570a2332d4d1c",
       "k_min": 50
     },
     {
@@ -150,7 +150,7 @@
       "path": "simulator.json",
       "kind": "cell",
       "rows": 240,
-      "sha256": "15f4a8f6c0bf088eb030ee168b9ca8cb9dc73565bbc386b8865d0783756eebac",
+      "sha256": "b4c4e725f8cb3d35c60f5d92769fec61fba134d86763eda3c3f89e73d959c7e6",
       "k_min": 50
     },
     {
@@ -158,7 +158,7 @@
       "path": "shap_summary.json",
       "kind": "cell",
       "rows": 24,
-      "sha256": "af6681cc216c45377db18aad6721afcbfb29777a81c270ac5d5bf0cb8aa709d5",
+      "sha256": "5f5284e7368159b26f18f1b873b6cb7b75215ac2076016e8a1a8037f5c7e9f90",
       "k_min": 50
     },
     {
@@ -166,7 +166,7 @@
       "path": "discoveries.json",
       "kind": "meta",
       "rows": 4,
-      "sha256": "6c40f80c4b7e8d73bea7ff805b07560e5d575436119ff1adcdf0d43adfe7b517",
+      "sha256": "ba1e556bd6db0f6347df2831ed143ef518a82478b3eddd98ffb0955fd38b09a7",
       "k_min": 50
     }
   ],
