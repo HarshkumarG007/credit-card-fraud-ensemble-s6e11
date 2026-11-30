@@ -61,3 +61,22 @@ jobs:
       - run: npm --prefix nexus/web run check:react
       - run: npm --prefix nexus/web run build
       - run: npm --prefix nexus/web test
+
+  e2e-playwright:
+    name: Headless Chromium Playwright E2E (Mock + API Integrated)
+    needs: [guard, lint, unit-and-contracts, web-verify]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r nexus/requirements.txt playwright==1.65.2
+      - run: python -m playwright install chromium --with-deps
+      - run: npm --prefix nexus/web ci
+      - run: npm --prefix nexus/web run build
+      - run: python -u nexus/web/e2e/n1_smoke.py
+      - run: python -u nexus/web/e2e/n4_fullstack_mock.py

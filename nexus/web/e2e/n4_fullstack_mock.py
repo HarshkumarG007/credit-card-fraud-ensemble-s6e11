@@ -70,6 +70,9 @@ def main() -> int:
             page.goto("http://127.0.0.1:4174/?mode=api", wait_until="networkidle")
             page.get_by_text("API CONNECTED (MOCK)").wait_for()
 
+            page.get_by_role("button", name="Validity", exact=True).click()
+            page.get_by_text("adversarial_auc").wait_for()
+
             page.get_by_role("button", name="Simulator", exact=True).click()
             page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
             sliders = page.locator('input[type="range"]')
@@ -88,6 +91,22 @@ def main() -> int:
             page.get_by_text("/api/v1/report/export").wait_for()
             page.get_by_text("## D001 (T01)").wait_for()
 
+            # Verify full API hydration renders live API response payloads rather than hardcoded mock scalars
+            ctx_dyn = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+            p_dyn = ctx_dyn.new_page()
+            p_dyn.route(
+                "**/api/v1/overview",
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="application/json",
+                    body='{"dataset":{"train_rows":777777,"test_rows":299984,"fraud_cases":11689,"fraud_prior":0.0167,"features":24},"headline":{"slot1_oof_auc":0.951234,"slot1_oof_prauc":0.526712,"best_single_auc":0.948878},"progression":[{"stage":"Slot1","oof_auc":0.951234}],"discovery_counts":{"Validated":1,"Exploratory":1,"Rejected":1,"Inconclusive":1}}',
+                ),
+            )
+            p_dyn.goto("http://127.0.0.1:4174/?mode=api", wait_until="networkidle")
+            p_dyn.get_by_text("777,777").wait_for()
+            p_dyn.get_by_text("0.951234").wait_for()
+            ctx_dyn.close()
+
             ctx.close()
             browser.close()
     finally:
@@ -97,6 +116,9 @@ def main() -> int:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        dbg = ROOT / "debug.log"
+        if dbg.exists():
+            dbg.unlink(missing_ok=True)
 
     assert console_errors == [], f"Console errors: {console_errors}"
     assert page_errors == [], f"Page errors: {page_errors}"

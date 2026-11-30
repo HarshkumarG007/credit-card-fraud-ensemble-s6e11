@@ -133,10 +133,12 @@ Phase 11 publication steps (see [phase11_publication_checklist.md](phase11_publi
 |---|---|
 | `GATE_VERSION` | `1.2.0` |
 | pytest (`nexus/tests/`) | **47/47 PASS** ✅ |
-| Vitest (`nexus/web/`) | **3/3 PASS** ✅ |
+| Vitest (`nexus/web/`) | **4/4 PASS** ✅ |
 | ruff check `nexus/` | **0 errors** ✅ |
-| Playwright E2E (`n1_smoke.py` + `n4_fullstack_mock.py`) | **PASS** (`0` console/page/HTTP/a11y errors, Dark+Light, Desktop+Mobile) ✅ |
+| Playwright E2E (`n1_smoke.py` + `n4_fullstack_mock.py`) | **PASS** (`0` console/page/HTTP/a11y errors, Dark+Light, Desktop+Mobile, dynamic `/api/v1/overview` hydration) ✅ |
 | Legacy pytest (`tests/test_pipeline.py` + `tests/test_workbench.py`) | **32/32 PASS** (CI-safe `9/9` pipeline, `11/11` workbench) ✅ |
+
+- **Post-Audit Full-API Hydration & CI Gate (`nexus/dev`):** Upgraded `nexus/web/src/api/client.ts` (`fetchApiBundleSnapshot`), `App.tsx`, and `Views.tsx` so `?mode=api` hydrates `Landing`, `Command`, `Discoveries`, `Simulator`, and all `/lab/*` routes (`/lab/validity` `adversarial_auc` + leakage audit checks) across the 22 FastAPI routes (with partial-failure banner + `"en-US"` locale-safe integer formatting), split Vite vendor bundles (`react-vendor`, `ui-vendor`) in `nexus/web/vite.config.ts` below `500 kB` (`496.38 kB` max chunk, zero bundle warnings), and added the headless Chromium `e2e-playwright` job (`playwright==1.65.2`) running `n1_smoke.py` + `n4_fullstack_mock.py` in `.github/workflows/nexus.yml`.
 
 **Full Audit Dossier:** [`docs/nexus/qa_security_audit.md`](nexus/qa_security_audit.md) (`SEC-01..SEC-12` Closed; Legacy `[RH-08..RH-12]` preserved untouched on `nexus/dev` for post-freeze deprecation).
 

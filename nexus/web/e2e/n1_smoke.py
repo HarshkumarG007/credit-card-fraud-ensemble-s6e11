@@ -166,6 +166,9 @@ def main() -> int:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
+        dbg = ROOT / "debug.log"
+        if dbg.exists():
+            dbg.unlink(missing_ok=True)
 
     assert console_errors == [], f"Console errors: {console_errors}"
     assert page_errors == [], f"Page errors: {page_errors}"
