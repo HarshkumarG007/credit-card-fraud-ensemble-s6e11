@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import re
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
@@ -22,19 +23,32 @@ from ..schemas import (
 from .research import BundleDep
 
 router = APIRouter(tags=["Actions"])
-DISC_ID_RE = re.compile(r"^D[0-9]{3}$")
+DISC_ID_RE = re.compile(r"^D[0-9]{3}\Z")
+
+
+def _md_safe(val: Any) -> str:
+    text = str(val).replace("\r", " ").replace("\n", " ").strip()
+    return (
+        text.replace("\\", "\\\\")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+        .replace("`", "\\`")
+    )
 
 
 @router.post("/simulate", response_model=SimulationResponse)
 def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationResponse:
     sim_table = store.tables["simulator"]
-    rows_by_feature: dict[str, list[dict]] = {}
-    for r in store.query_dicts(
-        "SELECT feature, bin_index, bin_low, bin_high, logit FROM simulator_tbl ORDER BY feature, bin_index ASC"
-    ):
-        rows_by_feature.setdefault(r["feature"], []).append(r)
+    rows_by_feature = store.simulator_bins
 
     total_logit = float(sim_table["intercept"])
+    if not math.isfinite(total_logit):
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "BUNDLE_UNAVAILABLE", "message": "Simulator table contains invalid intercept."},
+        )
     contributions: list[SimulationContribution] = []
 
     for feat, val in req.features.items():
@@ -59,14 +73,24 @@ def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationRespons
                     "message": f"Feature '{feat}' value {val} outside allowed range [{min_v}, {max_v}].",
                 },
             )
-        chosen = bins[-1]
+        chosen = None
         for idx, b in enumerate(bins):
             in_left = val >= float(b["bin_low"])
             in_right = val <= float(b["bin_high"]) if idx == len(bins) - 1 else val < float(b["bin_high"])
             if in_left and in_right:
                 chosen = b
                 break
+        if chosen is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "FEATURE_OUT_OF_RANGE", "message": f"No contiguous spline bin covers value {val} for '{feat}'."},
+            )
         logit = float(chosen["logit"])
+        if not math.isfinite(logit):
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "BUNDLE_UNAVAILABLE", "message": "Simulator table contains invalid logit."},
+            )
         total_logit += logit
         contributions.append(
             SimulationContribution(
@@ -77,12 +101,7 @@ def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationRespons
         )
 
     score = 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, total_logit))))
-    hist_rows = store.query_dicts(
-        "SELECT bin_high, SUM(count)::DOUBLE AS cnt FROM score_hist_tbl GROUP BY bin_high ORDER BY bin_high ASC"
-    )
-    total_cnt = sum(r["cnt"] for r in hist_rows)
-    below_cnt = sum(r["cnt"] for r in hist_rows if float(r["bin_high"]) <= score)
-    percentile = round((below_cnt / total_cnt) * 100.0, 2) if total_cnt > 0 else 50.0
+    percentile = store.score_percentile(score)
 
     return SimulationResponse(
         label="SIMULATION",
@@ -100,17 +119,17 @@ def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationRespons
 
 @router.post("/report/export", response_class=PlainTextResponse)
 def post_report_export(req: ReportExportRequest, store: BundleDep) -> PlainTextResponse:
-    by_id = {r["discovery_id"]: r for r in store.tables["discoveries"]["records"]}
+    by_id = store.discoveries_by_id
     lines = [
         "# NEXUS Research Discovery Export",
         "",
-        f"- Bundle Version: `{store.bundle_version}`",
-        f"- Bundle Hash: `{store.manifest_hash}`",
+        f"- Bundle Version: `{_md_safe(store.bundle_version)}`",
+        f"- Bundle Hash: `{_md_safe(store.manifest_hash)}`",
         "- Scope: Synthetic benchmark aggregates (`n >= 50` per cell); observational association, not causation.",
         "",
     ]
     for did in req.discovery_ids:
-        if not DISC_ID_RE.match(did):
+        if not DISC_ID_RE.fullmatch(did):
             raise HTTPException(
                 status_code=422,
                 detail={"code": "INVALID_DISCOVERY_ID", "message": f"Invalid discovery ID '{did}' (expected ^D[0-9]{{3}}$)."},
@@ -124,13 +143,16 @@ def post_report_export(req: ReportExportRequest, store: BundleDep) -> PlainTextR
         eff = rec["effect"]
         lines.extend(
             [
-                f"## {did} ({rec['track']}) — {rec['title']}",
-                f"- **Status:** {rec['status']} ({rec['status_rationale']})",
-                f"- **Question:** {rec['question']}",
-                f"- **Method:** {rec['method']}",
+                f"## {did} ({_md_safe(rec['track'])}) — {_md_safe(rec['title'])}",
+                f"- **Status:** {_md_safe(rec['status'])} ({_md_safe(rec['status_rationale'])})",
+                f"- **Question:** {_md_safe(rec['question'])}",
+                f"- **Method:** {_md_safe(rec['method'])}",
                 f"- **Sample Support (n):** {rec['n']}",
-                f"- **Effect:** {eff['value']} [{eff['ci_low']}, {eff['ci_high']}] ({eff['unit']}) · **BH-FDR q:** {rec['test']['q']}",
-                f"- **Caveat:** {rec['caveat']}",
+                (
+                    f"- **Effect:** {eff['value']} [{eff['ci_low']}, {eff['ci_high']}] "
+                    f"({_md_safe(eff['unit'])}) · **BH-FDR q:** {rec['test']['q']}"
+                ),
+                f"- **Caveat:** {_md_safe(rec['caveat'])}",
                 "",
             ]
         )

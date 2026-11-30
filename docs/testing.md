@@ -91,3 +91,12 @@ Configured via `pyproject.toml` (`pythonpath = ["src"]`, custom marker `requires
    - `test_api_contract.py` & `test_api_security.py` (`9`): OpenAPI `1:1` path+method parity (`22` routes), ETag `304`, all analytical GETs, `POST /simulate` `SIMULATION` & bounds (`422`), `POST /report/export` Markdown, fail-closed tamper/missing (`BundleIntegrityError` & `503`), `20`-route crawl (`n >= 50`), `429`/`413` limits, and N3-6 latency (`startup = 225.44 ms`, warm `p50 = 1.66 ms`, `p95 = 2.87 ms < 100 ms`).
 2. **Clean-Room Web Verification (`nexus/web/`):**
    - `npm --prefix nexus/web run check:react` (`react@19.3.1` single deduped copy), `npm --prefix nexus/web run build` (`1617` modules, `120.90 kB` gzip JS), `npm --prefix nexus/web test` (`2/2` Vitest across landing, design gallery, 2D SVG labs, simulator & export), `python -u nexus/web/e2e/n1_smoke.py` (Playwright Desktop `1440×900` + Mobile `390×844`, `0` errors), and `python -u nexus/web/e2e/n4_fullstack_mock.py` (live `uvicorn nexus.api.app.main:app` + Vite preview `?mode=api` Chromium E2E across `/api/v1/health`, `POST /api/v1/simulate`, and `POST /api/v1/report/export`).
+
+
+## Security Hardening & E2E Verification (`2026-11-30`)
+
+Expanded regression coverage added to `nexus/tests/security/test_export_gate.py`, `nexus/tests/security/test_api_security.py`, and `nexus/web/src/App.test.tsx`:
+
+- **Export Gate Regressions:** Path traversal (`../`), scientific notation precision (`1.234567e-05` vs `5.1e-05`), literal `NaN`/`Infinity`, 250+ depth JSON without `RecursionError`, `gate.passed: false`, duplicate keys, `score_hist` `count=1`, `discoveries` HTML injection, and `model_graph` vs `models` AUC mismatch.
+- **API & ASGI Security Regressions:** Unicode/INT128 `cursor` fuzzing (`²`, `2^63` -> `422 INVALID_CURSOR`), streamed chunked `413` without `Content-Length`, negative/signed `Content-Length` -> `400`, `CORSMiddleware` + CSP/cache headers on `413`/`429`/`404`/`405`, post-routing `304`, disabled `/docs`/`/redoc`/`/openapi.json`, sanitized `503`, `bool`/`str` rejection in `/simulate`, `\n`/dup rejection in `/report/export`, escaped `LIKE` `%`, wildcard CORS rejection, trusted-proxy XFF resolution, empty-discoveries DuckDB registration, and closed-store guards.
+- **Web Accessibility & State Regressions:** WCAG AA contrast (`--nx-on-accent`, `#92400E`, `#FB7185`), cleared `/report` preview on zero bookmarks, explicit unknown route/discovery banners, slider `nx-focus` rings, and responsive mobile header flow.

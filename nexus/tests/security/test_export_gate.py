@@ -121,3 +121,125 @@ class TestExportGateViolations:
         mpath.write_text(json.dumps(mdata), encoding="utf-8")
         errors = check_bundle(bundle)
         assert any("decimal places" in e or "precision" in e for e in errors)
+
+    def test_scientific_notation_precision_and_nonfinite_rejected(self, tmp_path: Path):
+        bundle = _make_minimal_bundle(tmp_path)
+        tpath = tmp_path / "sample.json"
+        mpath = tmp_path / "manifest.json"
+
+        # 1.234567e-05 has 11 decimal places (must reject, unlike 5.1e-05 which has 6)
+        bad_sci = '{"rows":[{"n":60,"metric":1.234567e-05}]}'
+        tpath.write_text(bad_sci, encoding="utf-8")
+        mdata = json.loads(mpath.read_text(encoding="utf-8"))
+        mdata["tables"][0]["sha256"] = hashlib.sha256(bad_sci.encode()).hexdigest()
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+        assert any("exceeds 6 decimal places" in e for e in check_bundle(bundle))
+
+        # 5.1e-05 has 6 decimal places -> allowed
+        ok_sci = '{"rows":[{"n":60,"metric":5.1e-05}]}'
+        tpath.write_text(ok_sci, encoding="utf-8")
+        mdata["tables"][0]["sha256"] = hashlib.sha256(ok_sci.encode()).hexdigest()
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+        assert check_bundle(bundle) == []
+
+        # NaN / Infinity must be rejected at strict JSON parse time
+        nan_raw = '{"rows":[{"n":60,"metric":NaN}]}'
+        tpath.write_text(nan_raw, encoding="utf-8")
+        mdata["tables"][0]["sha256"] = hashlib.sha256(nan_raw.encode()).hexdigest()
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+        assert any("invalid strict JSON" in e for e in check_bundle(bundle))
+
+    def test_traversal_deep_nesting_gate_flag_and_dups_rejected(self, tmp_path: Path):
+        # Path traversal test in clean separate directory
+        outside = tmp_path / "outside.json"
+        out_text = '{"rows":[{"n":60}]}'
+        outside.write_text(out_text, encoding="utf-8")
+
+        seed_dir = tmp_path / "seed"
+        seed_dir.mkdir(parents=True, exist_ok=True)
+        trav_dir = tmp_path / "trav"
+        trav_dir.mkdir(parents=True, exist_ok=True)
+        manifest = json.loads((_make_minimal_bundle(seed_dir) / "manifest.json").read_text(encoding="utf-8"))
+        manifest["tables"][0]["path"] = "../outside.json"
+        manifest["tables"][0]["sha256"] = hashlib.sha256(out_text.encode()).hexdigest()
+        (trav_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        trav_errors = check_bundle(trav_dir)
+        assert any("unsafe relative table path" in e or "does not match" in e for e in trav_errors)
+
+        # gate.passed=False rejected
+        bfalse_dir = tmp_path / "bfalse"
+        bfalse_dir.mkdir(parents=True, exist_ok=True)
+        b_false = _make_minimal_bundle(bfalse_dir)
+        mpath = b_false / "manifest.json"
+        mdata = json.loads(mpath.read_text(encoding="utf-8"))
+        mdata["gate"]["passed"] = False
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+        assert any("gate.passed must be true" in e for e in check_bundle(b_false))
+
+        # Deep nesting 250 levels rejected cleanly without RecursionError
+        bdeep_dir = tmp_path / "bdeep"
+        bdeep_dir.mkdir(parents=True, exist_ok=True)
+        b_deep = _make_minimal_bundle(bdeep_dir)
+        old_limit = sys.getrecursionlimit()
+        deep_text = '{"rows":[{"n":60,"nested":' + "[" * 250 + "1" + "]" * 250 + "}]}"
+        (b_deep / "sample.json").write_text(deep_text, encoding="utf-8")
+        m_deep = json.loads((b_deep / "manifest.json").read_text(encoding="utf-8"))
+        m_deep["tables"][0]["sha256"] = hashlib.sha256(deep_text.encode()).hexdigest()
+        (b_deep / "manifest.json").write_text(json.dumps(m_deep), encoding="utf-8")
+        assert sys.getrecursionlimit() == old_limit
+        assert any("MAX_JSON_DEPTH" in e for e in check_bundle(b_deep))
+
+        # Duplicate JSON keys rejected
+        bdup_dir = tmp_path / "bdup"
+        bdup_dir.mkdir(parents=True, exist_ok=True)
+        b_dup = _make_minimal_bundle(bdup_dir)
+        dup_text = '{"rows":[{"n":60,"n":1}]}'
+        (b_dup / "sample.json").write_text(dup_text, encoding="utf-8")
+        m_dup = json.loads((b_dup / "manifest.json").read_text(encoding="utf-8"))
+        m_dup["tables"][0]["sha256"] = hashlib.sha256(dup_text.encode()).hexdigest()
+        (b_dup / "manifest.json").write_text(json.dumps(m_dup), encoding="utf-8")
+        assert any("duplicate JSON object key" in e for e in check_bundle(b_dup))
+
+    def test_score_hist_small_bin_empty_discoveries_and_graph_mismatch(self, tmp_path: Path):
+        mock_src = ROOT / "nexus" / "mock" / "bundle"
+        import shutil
+        copy_dir = tmp_path / "mock_copy"
+        shutil.copytree(mock_src, copy_dir)
+        mpath = copy_dir / "manifest.json"
+        mdata = json.loads(mpath.read_text(encoding="utf-8"))
+
+        # score_hist count=1 rejected even without strict schemas
+        sh_path = copy_dir / "score_hist.json"
+        sh_data = json.loads(sh_path.read_text(encoding="utf-8"))
+        sh_data["rows"][0]["count"] = 1
+        sh_txt = json.dumps(sh_data)
+        sh_path.write_text(sh_txt, encoding="utf-8")
+        for entry in mdata["tables"]:
+            if entry["name"] == "score_hist":
+                entry["sha256"] = hashlib.sha256(sh_txt.encode()).hexdigest()
+
+        # model_graph oof_auc divergence rejected
+        mg_path = copy_dir / "model_graph.json"
+        mg_data = json.loads(mg_path.read_text(encoding="utf-8"))
+        mg_data["nodes"][0]["oof_auc"] = 0.85
+        mg_txt = json.dumps(mg_data)
+        mg_path.write_text(mg_txt, encoding="utf-8")
+        for entry in mdata["tables"]:
+            if entry["name"] == "model_graph":
+                entry["sha256"] = hashlib.sha256(mg_txt.encode()).hexdigest()
+
+        # discoveries empty or unsafe HTML rejected
+        d_path = copy_dir / "discoveries.json"
+        d_data = json.loads(d_path.read_text(encoding="utf-8"))
+        d_data["records"][0]["title"] = "<script>alert(1)</script> synthetic pool"
+        d_txt = json.dumps(d_data)
+        d_path.write_text(d_txt, encoding="utf-8")
+        for entry in mdata["tables"]:
+            if entry["name"] == "discoveries":
+                entry["sha256"] = hashlib.sha256(d_txt.encode()).hexdigest()
+
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+        errs = check_bundle(copy_dir, require_table_schemas=True)
+        assert any("violates score_hist suppression" in e for e in errs)
+        assert any("differs from models.json" in e for e in errs)
+        assert any("unsafe markup" in e for e in errs)

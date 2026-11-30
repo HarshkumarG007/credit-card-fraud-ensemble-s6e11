@@ -22,9 +22,17 @@ sys.path.insert(0, str(ROOT))
 
 from nexus.research.export_gate import GATE_VERSION, K_MIN, check_bundle, sha256
 
-random.seed(42)
+# Alias stdlib module calls in main() to an isolated local Random instance at runtime
+# so importing make_mock_bundle never mutates global random state.
+_rng = random.Random(42)
 BUNDLE = Path(__file__).resolve().parent / "bundle"
 BUNDLE.mkdir(parents=True, exist_ok=True)
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
 
 
 def r6(val: float) -> float:
@@ -50,7 +58,7 @@ def _git_commit() -> str:
 def write_table(name: str, data: dict, kind: str = "cell") -> dict:
     path = BUNDLE / f"{name}.json"
     text = json.dumps(data, indent=2)
-    path.write_text(text, encoding="utf-8")
+    _atomic_write_text(path, text)
     row_count = len(data.get("rows", data.get("records", [])))
     return {
         "name":   name,
@@ -63,10 +71,11 @@ def write_table(name: str, data: dict, kind: str = "cell") -> dict:
 
 
 def cell_row(n: int | None = None, **kwargs) -> dict:
-    return {"n": n if n is not None else (K_MIN + random.randint(50, 5000)), **kwargs}
+    return {"n": n if n is not None else (K_MIN + _rng.randint(50, 5000)), **kwargs}
 
 
 def main() -> int:
+    _rng.seed(42)
     tables_meta = []
 
     # 1. uncertainty (T12)
@@ -92,15 +101,16 @@ def main() -> int:
             name=f"{fam.lower().replace('-', '_')}_v{i // len(families) + 1}",
             family=fam,
             view=f"V{'BCDE'[i % 4]}",
-            oof_auc=r6(0.93 + random.uniform(0.0, 0.019)),
+            oof_auc=r6(0.93 + _rng.uniform(0.0, 0.019)),
         ))
     tables_meta.append(write_table("models", {"rows": models_rows}, kind="cell"))
+    model_auc_map = {r["model_id"]: r["oof_auc"] for r in models_rows}
 
     # 3. model_graph (T07)
     edges = []
     for i in range(1, 46):
         for j in range(i + 1, 46):
-            r = r4(0.8 + random.uniform(0.0, 0.195))
+            r = r4(0.8 + _rng.uniform(0.0, 0.195))
             if r >= 0.95:
                 edges.append({"source": f"M{i:02d}", "target": f"M{j:02d}", "correlation": r})
     tables_meta.append(write_table("model_graph", {
@@ -108,7 +118,7 @@ def main() -> int:
             {
                 "model_id": f"M{i:02d}",
                 "family": families[(i - 1) % len(families)],
-                "oof_auc": r6(0.93 + random.uniform(0.0, 0.019)),
+                "oof_auc": model_auc_map[f"M{i:02d}"],
             }
             for i in range(1, 46)
         ],
@@ -118,7 +128,7 @@ def main() -> int:
     # 4. corr_matrix (T07)
     names = [f"M{i:02d}" for i in range(1, 46)]
     matrix = [
-        [r4(0.8 + random.uniform(0.0, 0.19)) if i != j else 1.0 for j in range(45)]
+        [r4(0.8 + _rng.uniform(0.0, 0.19)) if i != j else 1.0 for j in range(45)]
         for i in range(45)
     ]
     tables_meta.append(write_table("corr_matrix", {"model_names": names, "matrix": matrix}, kind="meta"))
@@ -151,8 +161,8 @@ def main() -> int:
             699960,
             name=fn,
             type_="numeric" if ("usd" in fn or "km" in fn or fn.endswith("_s") or "score" in fn) else "categorical",
-            univariate_auc=r4(0.5 + random.uniform(0.0, 0.3)),
-            mi=round(random.uniform(0.0, 0.08), 5),
+            univariate_auc=r4(0.5 + _rng.uniform(0.0, 0.3)),
+            mi=round(_rng.uniform(0.0, 0.08), 5),
         )
         for fn in feature_names
     ]
@@ -163,9 +173,9 @@ def main() -> int:
         cell_row(
             699960,
             feature=fn,
-            unique_count=random.randint(50, 50000),
-            collision_rate=round(0.952 + random.uniform(0.0, 0.047), 5),
-            orig_overlap=round(0.84 + random.uniform(0.0, 0.16), 5),
+            unique_count=_rng.randint(50, 50000),
+            collision_rate=round(0.952 + _rng.uniform(0.0, 0.047), 5),
+            orig_overlap=round(0.84 + _rng.uniform(0.0, 0.16), 5),
         )
         for fn in feature_names[:13]
     ]
@@ -175,7 +185,7 @@ def main() -> int:
     tables_meta.append(write_table("shift", {
         "rows": [
             cell_row(40000, comparison="train_vs_test", adversarial_auc=0.500631, label="no-shift control"),
-            cell_row(40000, comparison="train_vs_external", adversarial_auc=r4(0.65 + random.uniform(0.0, 0.1)), label="distribution shift"),
+            cell_row(40000, comparison="train_vs_external", adversarial_auc=r4(0.65 + _rng.uniform(0.0, 0.1)), label="distribution shift"),
         ]
     }, kind="cell"))
 
@@ -184,12 +194,12 @@ def main() -> int:
     pairs = [(feature_names[i], feature_names[j]) for i in range(12) for j in range(i + 1, 12)][:66]
     for a, b in pairs:
         inter_rows.append(cell_row(
-            K_MIN + random.randint(50, 2000),
+            K_MIN + _rng.randint(50, 2000),
             feature_a=a,
             feature_b=b,
-            status=random.choice(["Validated", "Exploratory", "Rejected"]),
-            log_odds_diff=r4(random.uniform(-0.5, 0.5)),
-            q=round(random.uniform(0.0, 0.15), 5),
+            status=_rng.choice(["Validated", "Exploratory", "Rejected"]),
+            log_odds_diff=r4(_rng.uniform(-0.5, 0.5)),
+            q=round(_rng.uniform(0.0, 0.15), 5),
         ))
     tables_meta.append(write_table("interactions", {"rows": inter_rows}, kind="cell"))
 
@@ -197,10 +207,10 @@ def main() -> int:
     tables_meta.append(write_table("archetypes", {
         "rows": [
             cell_row(
-                K_MIN + random.randint(50, 500),
+                K_MIN + _rng.randint(50, 500),
                 cluster=i,
-                fraud_rate=r4(random.uniform(0.01, 0.5)),
-                stability_ari=round(random.uniform(0.6, 0.95), 3),
+                fraud_rate=r4(_rng.uniform(0.01, 0.5)),
+                stability_ari=round(_rng.uniform(0.6, 0.95), 3),
             )
             for i in range(5)
         ]
@@ -210,24 +220,24 @@ def main() -> int:
     terrain_rows = []
     for x in range(10):
         for y in range(10):
-            n = K_MIN + random.randint(50, 2000)
+            n = K_MIN + _rng.randint(50, 2000)
             terrain_rows.append({
                 "x": x,
                 "y": y,
                 "n": n,
                 "density": round(n / 50000.0, 5),
-                "fraud_rate": r4(random.uniform(0.0, 0.3)),
+                "fraud_rate": r4(_rng.uniform(0.0, 0.3)),
             })
     tables_meta.append(write_table("terrain", {"rows": terrain_rows}, kind="cell"))
 
     # 12. hard_segments (T06)
     hard_rows = []
     for i in range(8):
-        lo = round(random.uniform(0.05, 0.25), 3)
-        fn = round(lo + random.uniform(0.05, 0.25), 3)
-        hi = round(min(1.0, fn + random.uniform(0.05, 0.25)), 3)
+        lo = round(_rng.uniform(0.05, 0.25), 3)
+        fn = round(lo + _rng.uniform(0.05, 0.25), 3)
+        hi = round(min(1.0, fn + _rng.uniform(0.05, 0.25)), 3)
         hard_rows.append(cell_row(
-            K_MIN + random.randint(50, 300),
+            K_MIN + _rng.randint(50, 300),
             segment=f"seg_{i}",
             fn_rate=fn,
             ci_low=lo,
@@ -242,12 +252,12 @@ def main() -> int:
             for bin_i in range(20):
                 mid = round((bin_i + 0.5) / 20.0, 3)
                 cal_rows.append(cell_row(
-                    K_MIN + random.randint(50, 5000),
+                    K_MIN + _rng.randint(50, 5000),
                     model=model,
                     subgroup=subgroup,
                     bin_mid=mid,
-                    mean_pred=clamp01(r4(mid + random.uniform(-0.03, 0.03))),
-                    observed_rate=clamp01(r4(mid + random.uniform(-0.04, 0.04))),
+                    mean_pred=clamp01(r4(mid + _rng.uniform(-0.03, 0.03))),
+                    observed_rate=clamp01(r4(mid + _rng.uniform(-0.04, 0.04))),
                 ))
     tables_meta.append(write_table("calibration", {"rows": cal_rows}, kind="cell"))
 
@@ -259,15 +269,15 @@ def main() -> int:
                 "class": cls,
                 "bin_low": round(b / 1000.0, 3),
                 "bin_high": round((b + 1) / 1000.0, 3),
-                "count": max(K_MIN, random.randint(50, 2000) if cls == "fraud" else random.randint(50, 20000)),
+                "count": max(K_MIN, _rng.randint(50, 2000) if cls == "fraud" else _rng.randint(50, 20000)),
             })
     tables_meta.append(write_table("score_hist", {"rows": hist_rows}, kind="meta"))
 
     # 15. operating (T11)
     op_rows = []
     for k in [1, 2, 5, 10, 20]:
-        prec = r4(0.3 + random.uniform(0.0, 0.6))
-        rec = r4(min(1.0, (k / 100.0) * random.uniform(3.0, 6.0)))
+        prec = r4(0.3 + _rng.uniform(0.0, 0.6))
+        rec = r4(min(1.0, (k / 100.0) * _rng.uniform(3.0, 6.0)))
         f1 = r4(2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
         op_rows.append(cell_row(
             699960,
@@ -276,7 +286,7 @@ def main() -> int:
             precision=prec,
             recall=rec,
             f1=f1,
-            lift=round(random.uniform(2.0, 20.0), 2),
+            lift=round(_rng.uniform(2.0, 20.0), 2),
         ))
     tables_meta.append(write_table("operating", {"rows": op_rows}, kind="cell"))
 
@@ -304,12 +314,12 @@ def main() -> int:
     # 18. simulator (raw-feature Spline-GAM mock shape functions)
     sim_rows = [
         cell_row(
-            K_MIN + random.randint(50, 2000),
+            K_MIN + _rng.randint(50, 2000),
             feature=fn,
             bin_index=b,
             bin_low=round(b / 10.0, 2),
             bin_high=round((b + 1) / 10.0, 2),
-            logit=round(random.uniform(-0.5, 0.5), 5),
+            logit=round(_rng.uniform(-0.5, 0.5), 5),
         )
         for fn in feature_names
         for b in range(10)
@@ -324,8 +334,8 @@ def main() -> int:
     # 19. shap_summary (T03)
     tables_meta.append(write_table("shap_summary", {
         "rows": [
-            cell_row(699960, feature=fn, mean_abs_shap=round(random.uniform(0.001, 0.15), 5), rank=i + 1)
-            for i, fn in enumerate(sorted(feature_names, key=lambda _: random.random()))
+            cell_row(699960, feature=fn, mean_abs_shap=round(_rng.uniform(0.001, 0.15), 5), rank=i + 1)
+            for i, fn in enumerate(sorted(feature_names, key=lambda _: _rng.random()))
         ]
     }, kind="cell"))
 
@@ -455,7 +465,7 @@ def main() -> int:
             ],
         },
     }
-    (BUNDLE / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    _atomic_write_text(BUNDLE / "manifest.json", json.dumps(manifest, indent=2))
 
     # Verify self-check against export_gate (fail closed if anything violates)
     violations = check_bundle(BUNDLE, require_table_schemas=True)

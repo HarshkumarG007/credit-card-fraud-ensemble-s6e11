@@ -112,7 +112,7 @@ export function LandingView({ onNavigate }: { onNavigate: (route: string) => voi
                 type="button"
                 onClick={() => onNavigate("/command")}
                 className="nx-focus min-h-[44px] rounded-lg px-4 py-2 text-sm font-medium"
-                style={{ backgroundColor: "var(--nx-cyan)", color: "#060A12" }}
+                style={{ backgroundColor: "var(--nx-cyan)", color: "var(--nx-on-accent)" }}
               >
                 Open Command Center
               </button>
@@ -288,14 +288,29 @@ export function DiscoveriesView({
   const filtered = MOCK_BUNDLE.discoveries.filter(
     (d) => statusFilter === "ALL" || d.status === statusFilter
   );
-  const active: MockDiscoveryRecord | undefined =
-    MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === selectedId) ?? filtered[0];
+  const matched = selectedId ? MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === selectedId) : undefined;
+  const active: MockDiscoveryRecord | undefined = matched ?? filtered[0];
+  const missingRequestedId = selectedId && !matched ? selectedId : null;
 
   const cmpA = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[0]);
   const cmpB = MOCK_BUNDLE.discoveries.find((d) => d.discovery_id === compareIds[1]);
 
   return (
     <div className="space-y-4">
+      {missingRequestedId && (
+        <div
+          role="status"
+          className="rounded-xl px-4 py-2.5 text-xs"
+          style={{
+            backgroundColor: "var(--nx-glass)",
+            border: "1px solid var(--nx-amber)",
+            color: "var(--nx-amber)",
+          }}
+        >
+          Discovery <span className="font-bold nx-mono">{missingRequestedId}</span> was not found in the verified
+          bundle — showing {active?.discovery_id ?? "available findings"}.
+        </div>
+      )}
       <WidgetCard
         title="Discovery Feed & Epistemic Evidence Trail"
         question="What was found, and how well does replication support each claim?"
@@ -453,6 +468,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
   );
   const [apiScore, setApiScore] = useState<number | null>(null);
   const [apiPercentile, setApiPercentile] = useState<number | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const contributions = controlFeatures.map((feat) => {
     const binIdx = bins[feat] ?? 5;
@@ -463,31 +479,57 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
   const totalLogit =
     MOCK_BUNDLE.simulator.intercept + contributions.reduce((acc, c) => acc + c.logit, 0);
   const clientProb = 1 / (1 + Math.exp(-totalLogit));
+  const payloadKey = JSON.stringify(
+    Object.fromEntries(contributions.map((c) => [c.feature, Number(c.midVal.toFixed(4))]))
+  );
 
   useEffect(() => {
-    if (!apiMode) return;
+    if (!apiMode) {
+      setApiScore(null);
+      setApiPercentile(null);
+      setApiError(null);
+      return;
+    }
     let cancelled = false;
-    const payload = Object.fromEntries(contributions.map((c) => [c.feature, Number(c.midVal.toFixed(4))]));
-    postApiSimulate(payload)
+    postApiSimulate(JSON.parse(payloadKey) as Record<string, number>)
       .then((res) => {
         if (!cancelled) {
           setApiScore(res.score);
           setApiPercentile(res.percentile);
+          setApiError(null);
         }
       })
-      .catch(() => {
-        if (!cancelled) setApiScore(null);
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setApiScore(null);
+          setApiPercentile(null);
+          setApiError(err instanceof Error ? err.message : "API simulation unavailable");
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [apiMode, totalLogit]);
+  }, [apiMode, payloadKey]);
 
   const shownProb = apiMode && apiScore !== null ? apiScore : clientProb;
 
   return (
     <div className="space-y-4">
       <SimulationBanner />
+
+      {apiMode && apiError && (
+        <div
+          role="alert"
+          className="rounded-xl px-4 py-2.5 text-xs"
+          style={{
+            backgroundColor: "var(--nx-glass)",
+            border: "1px solid var(--nx-amber)",
+            color: "var(--nx-amber)",
+          }}
+        >
+          API simulation unavailable ({apiError}); displaying local Spline-GAM surrogate fallback.
+        </div>
+      )}
 
       <WidgetCard
         title="Transparent Additive Surrogate Playground"
@@ -507,7 +549,7 @@ export function SimulatorView({ apiMode = false }: { apiMode?: boolean }) {
                 max={9}
                 value={bins[feat]}
                 onChange={(e) => setBins((prev) => ({ ...prev, [feat]: Number(e.target.value) }))}
-                className="mt-2 block min-h-[44px] w-full"
+                className="nx-focus mt-2 block min-h-[44px] w-full"
               />
             </label>
           ))}
@@ -596,7 +638,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
                 step={0.01}
                 value={corrCutoff}
                 onChange={(e) => setCorrCutoff(Number(e.target.value))}
-                className="mt-1 block min-h-[44px] w-full"
+                className="nx-focus mt-1 block min-h-[44px] w-full"
               />
             </label>
 
@@ -724,7 +766,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
                 step={0.01}
                 value={threshold}
                 onChange={(e) => setThreshold(Number(e.target.value))}
-                className="mt-1 block min-h-[44px] w-full"
+                className="nx-focus mt-1 block min-h-[44px] w-full"
               />
             </label>
             <label className="block">
@@ -736,7 +778,7 @@ export function LabSummaryView({ route }: { route: string; bookmarks: string[] }
                 step={5}
                 value={costRatio}
                 onChange={(e) => setCostRatio(Number(e.target.value))}
-                className="mt-1 block min-h-[44px] w-full"
+                className="nx-focus mt-1 block min-h-[44px] w-full"
               />
             </label>
           </div>

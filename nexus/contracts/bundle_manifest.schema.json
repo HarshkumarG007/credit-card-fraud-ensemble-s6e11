@@ -29,8 +29,8 @@
         "required": ["name", "path", "kind", "rows", "sha256", "k_min"],
         "additionalProperties": false,
         "properties": {
-          "name":   {"type": "string"},
-          "path":   {"type": "string"},
+          "name":   {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "path":   {"type": "string", "pattern": "^[A-Za-z0-9_.-]+\\.json$"},
           "kind":   {"type": "string", "enum": ["cell", "meta"]},
           "rows":   {"type": "integer", "minimum": 0},
           "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

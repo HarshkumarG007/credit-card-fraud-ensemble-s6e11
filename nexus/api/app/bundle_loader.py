@@ -8,10 +8,11 @@ Refuses to load on any missing, extra, unverified, or tampered artifact.
 from __future__ import annotations
 
 import hashlib
-import json
+import logging
 import sys
 import threading
 import time
+from bisect import bisect_right
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,32 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from nexus.research.export_gate import check_bundle
+from nexus.research.export_gate import check_bundle, load_json_strict
+
+logger = logging.getLogger("nexus.api.bundle")
+
+REQUIRED_TABLES: tuple[str, ...] = (
+    "uncertainty",
+    "models",
+    "model_graph",
+    "corr_matrix",
+    "ensemble",
+    "features",
+    "codebooks",
+    "shift",
+    "interactions",
+    "archetypes",
+    "terrain",
+    "hard_segments",
+    "calibration",
+    "score_hist",
+    "operating",
+    "validity",
+    "rejected",
+    "simulator",
+    "shap_summary",
+    "discoveries",
+)
 
 
 class BundleIntegrityError(RuntimeError):
@@ -40,21 +66,29 @@ class BundleStore:
         self.bundle_dir = Path(bundle_dir)
         self.loaded_at = time.monotonic()
         self.lock = threading.RLock()
+        self._closed = False
         self.manifest: dict[str, Any] = {}
         self.manifest_hash: str = ""
         self.bundle_version: str = ""
         self.gate_version: str = ""
         self.tables: dict[str, Any] = {}
+        self.simulator_bins: dict[str, list[dict[str, Any]]] = {}
+        self.score_hist_cdf: tuple[list[float], list[float], float] = ([], [], 0.0)
+        self.discoveries_by_id: dict[str, dict[str, Any]] = {}
         self._conn = duckdb.connect(":memory:")
         self._load_and_verify()
 
     def _load_and_verify(self) -> None:
         if not self.bundle_dir.is_dir():
-            raise BundleIntegrityError(f"Bundle directory does not exist: {self.bundle_dir}")
+            logger.warning("Missing bundle directory: %s", self.bundle_dir)
+            raise BundleIntegrityError("Bundle directory does not exist.")
 
+        root_resolved = self.bundle_dir.resolve()
         manifest_path = self.bundle_dir / "manifest.json"
-        if not manifest_path.is_file():
+        if not manifest_path.is_file() or manifest_path.is_symlink():
             raise BundleIntegrityError("manifest.json missing from bundle directory")
+        if not manifest_path.resolve().is_relative_to(root_resolved):
+            raise BundleIntegrityError("manifest.json resolves outside bundle directory")
 
         violations = check_bundle(self.bundle_dir, require_table_schemas=True)
         if violations:
@@ -63,7 +97,7 @@ class BundleStore:
 
         manifest_bytes = manifest_path.read_bytes()
         self.manifest_hash = _sha256_bytes(manifest_bytes)
-        self.manifest = json.loads(manifest_bytes.decode("utf-8"))
+        self.manifest = load_json_strict(manifest_bytes.decode("utf-8"))
         self.bundle_version = str(self.manifest["bundle_version"])
         self.gate_version = str(self.manifest["gate"]["version"])
 
@@ -73,10 +107,54 @@ class BundleStore:
         # Load verified JSON tables and register DuckDB analytical tables
         for meta in self.manifest["tables"]:
             name = meta["name"]
-            payload = json.loads((self.bundle_dir / meta["path"]).read_text(encoding="utf-8"))
-            self.tables[name] = payload
+            rel = meta["path"]
+            tpath = self.bundle_dir / rel
+            if tpath.is_symlink() or not tpath.resolve(strict=True).is_relative_to(root_resolved):
+                raise BundleIntegrityError(f"Unsafe table path in manifest: {rel}")
+            raw_bytes = tpath.read_bytes()
+            if _sha256_bytes(raw_bytes) != meta["sha256"]:
+                raise BundleIntegrityError(f"SHA-256 mismatch loading {rel}")
+            self.tables[name] = load_json_strict(raw_bytes.decode("utf-8"))
 
+        missing = [name for name in REQUIRED_TABLES if name not in self.tables]
+        if missing:
+            raise BundleIntegrityError(f"Bundle missing required table(s): {', '.join(missing)}")
+
+        self._precompute_lookups()
         self._register_duckdb_relations()
+
+    def _precompute_lookups(self) -> None:
+        bins_by_feat: dict[str, list[dict[str, Any]]] = {}
+        for r in self.tables["simulator"]["rows"]:
+            bins_by_feat.setdefault(str(r["feature"]), []).append(r)
+        for rows in bins_by_feat.values():
+            rows.sort(key=lambda x: int(x["bin_index"]))
+        self.simulator_bins = bins_by_feat
+
+        counts_by_high: dict[float, float] = {}
+        for r in self.tables["score_hist"]["rows"]:
+            bh = float(r["bin_high"])
+            counts_by_high[bh] = counts_by_high.get(bh, 0.0) + float(r["count"])
+        highs = sorted(counts_by_high.keys())
+        cum: list[float] = []
+        running = 0.0
+        for h in highs:
+            running += counts_by_high[h]
+            cum.append(running)
+        self.score_hist_cdf = (highs, cum, running)
+
+        self.discoveries_by_id = {
+            str(r["discovery_id"]): dict(r)
+            for r in self.tables["discoveries"]["records"]
+        }
+
+    def score_percentile(self, score: float) -> float:
+        highs, cum, total = self.score_hist_cdf
+        if total <= 0 or not highs:
+            return 50.0
+        idx = bisect_right(highs, score) - 1
+        below = cum[idx] if idx >= 0 else 0.0
+        return round((below / total) * 100.0, 2)
 
     def _register_duckdb_relations(self) -> None:
         df_tables = {
@@ -109,22 +187,48 @@ class BundleStore:
             }
             for r in self.tables["discoveries"]["records"]
         ]
-        df_tables["discoveries_index_tbl"] = disc_rows
 
         with self.lock:
             for sql_name, records in df_tables.items():
+                if not records:
+                    raise BundleIntegrityError(f"Empty required relation rows in {sql_name}")
                 df = pd.DataFrame(records)
                 self._conn.register(f"_tmp_{sql_name}", df)
                 self._conn.execute(f"CREATE OR REPLACE TABLE {sql_name} AS SELECT * FROM _tmp_{sql_name}")
                 self._conn.unregister(f"_tmp_{sql_name}")
 
+            if disc_rows:
+                df_disc = pd.DataFrame(disc_rows)
+            else:
+                df_disc = pd.DataFrame({
+                    "id": pd.Series(dtype="string"),
+                    "track": pd.Series(dtype="string"),
+                    "status": pd.Series(dtype="string"),
+                    "title": pd.Series(dtype="string"),
+                    "question": pd.Series(dtype="string"),
+                    "n": pd.Series(dtype="int64"),
+                })
+            self._conn.register("_tmp_discoveries_index_tbl", df_disc)
+            self._conn.execute(
+                "CREATE OR REPLACE TABLE discoveries_index_tbl AS SELECT * FROM _tmp_discoveries_index_tbl"
+            )
+            self._conn.unregister("_tmp_discoveries_index_tbl")
+
     def query_dicts(self, sql: str, params: list[Any] | tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         """Execute parameterized read-only SQL over DuckDB analytical tables."""
         with self.lock:
-            cur = self._conn.execute(sql, params)
-            cols = [desc[0] for desc in cur.description]
-            return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
+            if self._closed:
+                raise BundleIntegrityError("Bundle store is closed.")
+            cur = self._conn.cursor()
+            try:
+                cur.execute(sql, params)
+                cols = [desc[0] for desc in cur.description]
+                return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
+            finally:
+                cur.close()
 
     def close(self) -> None:
         with self.lock:
-            self._conn.close()
+            if not self._closed:
+                self._closed = True
+                self._conn.close()

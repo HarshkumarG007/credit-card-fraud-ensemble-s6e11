@@ -3,227 +3,227 @@
     {
       "model_id": "M01",
       "family": "LightGBM",
-      "oof_auc": 0.94501
+      "oof_auc": 0.942149
     },
     {
       "model_id": "M02",
       "family": "CatBoost",
-      "oof_auc": 0.934521
+      "oof_auc": 0.930475
     },
     {
       "model_id": "M03",
       "family": "XGBoost",
-      "oof_auc": 0.936152
+      "oof_auc": 0.935226
     },
     {
       "model_id": "M04",
       "family": "Spline-GAM",
-      "oof_auc": 0.933311
+      "oof_auc": 0.934241
     },
     {
       "model_id": "M05",
       "family": "TabM",
-      "oof_auc": 0.930996
+      "oof_auc": 0.943993
     },
     {
       "model_id": "M06",
       "family": "NeuralNet",
-      "oof_auc": 0.944093
+      "oof_auc": 0.942857
     },
     {
       "model_id": "M07",
       "family": "LightGBM",
-      "oof_auc": 0.939996
+      "oof_auc": 0.946951
     },
     {
       "model_id": "M08",
       "family": "CatBoost",
-      "oof_auc": 0.944168
+      "oof_auc": 0.931652
     },
     {
       "model_id": "M09",
       "family": "XGBoost",
-      "oof_auc": 0.939049
+      "oof_auc": 0.938017
     },
     {
       "model_id": "M10",
       "family": "Spline-GAM",
-      "oof_auc": 0.944782
+      "oof_auc": 0.930566
     },
     {
       "model_id": "M11",
       "family": "TabM",
-      "oof_auc": 0.939752
+      "oof_auc": 0.934154
     },
     {
       "model_id": "M12",
       "family": "NeuralNet",
-      "oof_auc": 0.932072
+      "oof_auc": 0.939602
     },
     {
       "model_id": "M13",
       "family": "LightGBM",
-      "oof_auc": 0.939573
+      "oof_auc": 0.930504
     },
     {
       "model_id": "M14",
       "family": "CatBoost",
-      "oof_auc": 0.947963
+      "oof_auc": 0.933778
     },
     {
       "model_id": "M15",
       "family": "XGBoost",
-      "oof_auc": 0.930824
+      "oof_auc": 0.942348
     },
     {
       "model_id": "M16",
       "family": "Spline-GAM",
-      "oof_auc": 0.944881
+      "oof_auc": 0.940354
     },
     {
       "model_id": "M17",
       "family": "TabM",
-      "oof_auc": 0.946473
+      "oof_auc": 0.934188
     },
     {
       "model_id": "M18",
       "family": "NeuralNet",
-      "oof_auc": 0.939908
+      "oof_auc": 0.941196
     },
     {
       "model_id": "M19",
       "family": "LightGBM",
-      "oof_auc": 0.938703
+      "oof_auc": 0.945379
     },
     {
       "model_id": "M20",
       "family": "CatBoost",
-      "oof_auc": 0.948316
+      "oof_auc": 0.930123
     },
     {
       "model_id": "M21",
       "family": "XGBoost",
-      "oof_auc": 0.931156
+      "oof_auc": 0.945311
     },
     {
       "model_id": "M22",
       "family": "Spline-GAM",
-      "oof_auc": 0.939101
+      "oof_auc": 0.943265
     },
     {
       "model_id": "M23",
       "family": "TabM",
-      "oof_auc": 0.937631
+      "oof_auc": 0.936465
     },
     {
       "model_id": "M24",
       "family": "NeuralNet",
-      "oof_auc": 0.943036
+      "oof_auc": 0.932954
     },
     {
       "model_id": "M25",
       "family": "LightGBM",
-      "oof_auc": 0.939315
+      "oof_auc": 0.948187
     },
     {
       "model_id": "M26",
       "family": "CatBoost",
-      "oof_auc": 0.947284
+      "oof_auc": 0.936395
     },
     {
       "model_id": "M27",
       "family": "XGBoost",
-      "oof_auc": 0.931396
+      "oof_auc": 0.931762
     },
     {
       "model_id": "M28",
       "family": "Spline-GAM",
-      "oof_auc": 0.931535
+      "oof_auc": 0.931838
     },
     {
       "model_id": "M29",
       "family": "TabM",
-      "oof_auc": 0.941558
+      "oof_auc": 0.946102
     },
     {
       "model_id": "M30",
       "family": "NeuralNet",
-      "oof_auc": 0.931248
+      "oof_auc": 0.941471
     },
     {
       "model_id": "M31",
       "family": "LightGBM",
-      "oof_auc": 0.935225
+      "oof_auc": 0.945335
     },
     {
       "model_id": "M32",
       "family": "CatBoost",
-      "oof_auc": 0.942028
+      "oof_auc": 0.943865
     },
     {
       "model_id": "M33",
       "family": "XGBoost",
-      "oof_auc": 0.940419
+      "oof_auc": 0.940188
     },
     {
       "model_id": "M34",
       "family": "Spline-GAM",
-      "oof_auc": 0.936179
+      "oof_auc": 0.948489
     },
     {
       "model_id": "M35",
       "family": "TabM",
-      "oof_auc": 0.948898
+      "oof_auc": 0.937192
     },
     {
       "model_id": "M36",
       "family": "NeuralNet",
-      "oof_auc": 0.940081
+      "oof_auc": 0.940489
     },
     {
       "model_id": "M37",
       "family": "LightGBM",
-      "oof_auc": 0.938621
+      "oof_auc": 0.945759
     },
     {
       "model_id": "M38",
       "family": "CatBoost",
-      "oof_auc": 0.941503
+      "oof_auc": 0.941752
     },
     {
       "model_id": "M39",
       "family": "XGBoost",
-      "oof_auc": 0.931884
+      "oof_auc": 0.946372
     },
     {
       "model_id": "M40",
       "family": "Spline-GAM",
-      "oof_auc": 0.943334
+      "oof_auc": 0.94097
     },
     {
       "model_id": "M41",
       "family": "TabM",
-      "oof_auc": 0.946203
+      "oof_auc": 0.943387
     },
     {
       "model_id": "M42",
       "family": "NeuralNet",
-      "oof_auc": 0.942367
+      "oof_auc": 0.930871
     },
     {
       "model_id": "M43",
       "family": "LightGBM",
-      "oof_auc": 0.94461
+      "oof_auc": 0.93433
     },
     {
       "model_id": "M44",
       "family": "CatBoost",
-      "oof_auc": 0.943696
+      "oof_auc": 0.935498
     },
     {
       "model_id": "M45",
       "family": "XGBoost",
-      "oof_auc": 0.934085
+      "oof_auc": 0.931516
     }
   ],
   "edges": [

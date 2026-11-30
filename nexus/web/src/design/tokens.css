@@ -13,7 +13,8 @@
   --nx-violet-400: #A78BFA;
   --nx-emerald: #10B981;
   --nx-amber: #F59E0B;
-  --nx-rose: #F43F5E;
+  --nx-rose: #FB7185;
+  --nx-on-accent: #060A12;
 
   --nx-font-display: "Sora", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --nx-font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -33,8 +34,9 @@
   --nx-violet: #6D28D9;
   --nx-violet-400: #5B21B6;
   --nx-emerald: #047857;
-  --nx-amber: #B45309;
+  --nx-amber: #92400E;
   --nx-rose: #BE123C;
+  --nx-on-accent: #FFFFFF;
 }
 
 [data-motion="reduced"],

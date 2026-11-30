@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from nexus.api.app.bundle_loader import BundleIntegrityError
+from nexus.api.app.bundle_loader import BundleIntegrityError, BundleStore
 from nexus.api.app.main import create_app
-from nexus.api.app.settings import Settings
+from nexus.api.app.settings import Settings, resolve_client_ip
 from nexus.research.export_gate import FORBIDDEN_KEYS, K_MIN
 
 MOCK_BUNDLE = ROOT / "nexus" / "mock" / "bundle"
@@ -133,3 +133,151 @@ class TestRateLimitAndPayloadLimits:
             )
             assert res.status_code == 413
             assert res.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+
+
+class TestRedBlackHardeningRegressions:
+    def test_cursor_unicode_and_int128_overflow_return_422_not_500(self):
+        app = create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=1000))
+        with TestClient(app) as client:
+            for bad_cursor in ["²", "١", "9223372036854775808", "999999999999999999999999", "-1"]:
+                resp = client.get(f"/api/v1/discoveries?cursor={bad_cursor}")
+                assert resp.status_code == 422, f"Cursor {bad_cursor!r} returned {resp.status_code}"
+                assert resp.json()["error"]["code"] == "INVALID_CURSOR"
+
+    def test_streaming_size_cap_negative_cl_and_cors_security_headers_on_errors(self):
+        app = create_app(Settings(bundle_dir=MOCK_BUNDLE, max_request_bytes=64, rate_limit_per_min=5))
+
+        # 1. Negative / signed Content-Length rejected cleanly as 400
+        with TestClient(app) as client:
+            for bad_cl in ["-1", "+10", "1_000", "abc"]:
+                r_bad = client.post(
+                    "/api/v1/simulate",
+                    content=b'{"features":{"amount_usd":0.5}}',
+                    headers={"Content-Type": "application/json", "Content-Length": bad_cl, "Origin": "http://127.0.0.1:4174"},
+                )
+                assert r_bad.status_code == 400
+                assert r_bad.json()["error"]["code"] == "INVALID_CONTENT_LENGTH"
+                assert r_bad.headers.get("access-control-allow-origin") == "http://127.0.0.1:4174"
+                assert r_bad.headers.get("x-content-type-options") == "nosniff"
+                assert "etag" not in r_bad.headers
+
+        # 2. Raw ASGI chunked request (omitted Content-Length) > 64 bytes triggers streaming 413
+        import asyncio
+        big_payload = b'{"features":{"amount_usd":0.5,"velocity_1h":0.2,"distance_km":0.3,"ip_risk_score":0.4}}'
+
+        async def _send_chunked():
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "POST",
+                "path": "/api/v1/simulate",
+                "raw_path": b"/api/v1/simulate",
+                "query_string": b"",
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"origin", b"http://127.0.0.1:4174"),
+                ],
+                "client": ("127.0.0.1", 12345),
+                "app": app,
+            }
+            chunks = [big_payload[:30], big_payload[30:]]
+            sent_messages = []
+
+            async def receive():
+                if chunks:
+                    c = chunks.pop(0)
+                    return {"type": "http.request", "body": c, "more_body": bool(chunks)}
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(msg):
+                sent_messages.append(msg)
+
+            await app(scope, receive, send)
+            return sent_messages
+
+        msgs = asyncio.run(_send_chunked())
+        start = next(m for m in msgs if m["type"] == "http.response.start")
+        hdrs = {k.decode().lower(): v.decode() for k, v in start["headers"]}
+        assert start["status"] == 413
+        assert hdrs.get("access-control-allow-origin") == "http://127.0.0.1:4174"
+        assert hdrs.get("x-content-type-options") == "nosniff"
+        assert "default-src 'none'" in hdrs.get("content-security-policy", "")
+
+    def test_304_never_masks_404_or_422_and_options_preflight_exempt_from_rate_limit(self):
+        app = create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=2))
+        with TestClient(app) as client:
+            # OPTIONS preflights never drain rate limit quota
+            for _ in range(5):
+                pre = client.options(
+                    "/api/v1/simulate",
+                    headers={"Origin": "http://127.0.0.1:4174", "Access-Control-Request-Method": "POST"},
+                )
+                assert pre.status_code == 200
+                assert pre.headers.get("access-control-allow-origin") == "http://127.0.0.1:4174"
+
+            h = client.get("/api/v1/health")
+            assert h.status_code == 200
+            etag = h.headers["etag"]
+
+            # Valid matching ETag still yields 404 on unknown D999, NEVER 304
+            missing = client.get("/api/v1/discoveries/D999", headers={"If-None-Match": etag})
+            assert missing.status_code == 404
+            assert "etag" not in missing.headers
+
+            # Next non-preflight hits limit (2 used: /health + /D999) -> 429 includes CORS & CSP
+            r429 = client.get("/api/v1/overview", headers={"Origin": "http://127.0.0.1:4174"})
+            assert r429.status_code == 429
+            assert r429.headers.get("access-control-allow-origin") == "http://127.0.0.1:4174"
+            assert r429.headers.get("cache-control") == "no-store"
+
+    def test_docs_disabled_error_envelope_uniform_and_503_sanitized(self, tmp_path: Path):
+        missing = tmp_path / "secret_missing_dir"
+        app_missing = create_app(Settings(bundle_dir=missing, strict_startup=False))
+        with TestClient(app_missing) as c_missing:
+            r503 = c_missing.get("/api/v1/health")
+            assert r503.status_code == 503
+            assert "secret_missing_dir" not in r503.text
+            assert r503.json()["error"]["code"] == "BUNDLE_UNAVAILABLE"
+
+        app = create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=1000))
+        with TestClient(app) as client:
+            for route in ["/docs", "/redoc", "/openapi.json", "/api/v1/nonexistent"]:
+                r404 = client.get(route)
+                assert r404.status_code == 404
+                assert "error" in r404.json() and r404.json()["error"]["code"] == "HTTP_404"
+            r405 = client.put("/api/v1/health")
+            assert r405.status_code == 405
+            assert r405.json()["error"]["code"] == "HTTP_405"
+
+    def test_simulate_rejects_booleans_export_rejects_dups_newlines_and_like_escaped(self):
+        app = create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=1000))
+        with TestClient(app) as client:
+            assert client.post("/api/v1/simulate", json={"features": {"amount_usd": True}}).status_code == 422
+            assert client.post("/api/v1/simulate", json={"features": {"amount_usd": "0.5"}}).status_code == 422
+            assert client.post("/api/v1/report/export", json={"discovery_ids": ["D001", "D001"]}).status_code == 422
+            assert client.post("/api/v1/report/export", json={"discovery_ids": ["D001\n"]}).status_code == 422
+            assert client.get("/api/v1/discoveries/D001%0A").status_code in (404, 422)
+
+            pct = client.get("/api/v1/discoveries", params={"q": "%"})
+            assert pct.status_code == 200 and len(pct.json()["items"]) == 0
+            by_id = client.get("/api/v1/discoveries", params={"q": "D001"})
+            assert by_id.status_code == 200 and len(by_id.json()["items"]) == 1
+
+    def test_settings_reject_wildcard_cors_proxy_spoof_and_store_guards(self):
+        with pytest.raises(ValueError):
+            Settings(bundle_dir=MOCK_BUNDLE, cors_origins=("*",))
+        assert resolve_client_ip("198.51.100.9", "10.0.0.1", ("127.0.0.1",)) == "198.51.100.9"
+        assert resolve_client_ip("127.0.0.1", "malformed-ip", ("127.0.0.1",)) == "127.0.0.1"
+        assert resolve_client_ip("127.0.0.1", "1.2.3.4, 203.0.113.5", ("127.0.0.1",)) == "203.0.113.5"
+
+        store = BundleStore(MOCK_BUNDLE)
+        try:
+            # Verify empty discoveries relation registration does not raise DuckDB InvalidInputException
+            store.tables["discoveries"]["records"] = []
+            store._register_duckdb_relations()
+            assert store.query_dicts("SELECT COUNT(*)::INT AS c FROM discoveries_index_tbl")[0]["c"] == 0
+        finally:
+            store.close()
+        with pytest.raises(BundleIntegrityError):
+            store.query_dicts("SELECT 1")

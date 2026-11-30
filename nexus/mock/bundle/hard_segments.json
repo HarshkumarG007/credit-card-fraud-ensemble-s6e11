@@ -1,60 +1,60 @@
 {
   "rows": [
     {
-      "n": 216,
+      "n": 210,
       "segment": "seg_0",
-      "fn_rate": 0.39,
-      "ci_low": 0.228,
-      "ci_high": 0.571
+      "fn_rate": 0.342,
+      "ci_low": 0.154,
+      "ci_high": 0.516
     },
     {
-      "n": 157,
+      "n": 273,
       "segment": "seg_1",
-      "fn_rate": 0.363,
-      "ci_low": 0.24,
-      "ci_high": 0.424
+      "fn_rate": 0.282,
+      "ci_low": 0.182,
+      "ci_high": 0.401
     },
     {
-      "n": 253,
+      "n": 328,
       "segment": "seg_2",
-      "fn_rate": 0.335,
-      "ci_low": 0.219,
-      "ci_high": 0.538
+      "fn_rate": 0.258,
+      "ci_low": 0.178,
+      "ci_high": 0.473
     },
     {
-      "n": 129,
+      "n": 140,
       "segment": "seg_3",
-      "fn_rate": 0.326,
-      "ci_low": 0.145,
-      "ci_high": 0.519
+      "fn_rate": 0.309,
+      "ci_low": 0.248,
+      "ci_high": 0.488
     },
     {
-      "n": 190,
+      "n": 142,
       "segment": "seg_4",
-      "fn_rate": 0.251,
-      "ci_low": 0.069,
-      "ci_high": 0.301
+      "fn_rate": 0.295,
+      "ci_low": 0.151,
+      "ci_high": 0.444
     },
     {
-      "n": 233,
+      "n": 348,
       "segment": "seg_5",
-      "fn_rate": 0.459,
-      "ci_low": 0.216,
-      "ci_high": 0.567
+      "fn_rate": 0.213,
+      "ci_low": 0.065,
+      "ci_high": 0.311
     },
     {
-      "n": 226,
+      "n": 196,
       "segment": "seg_6",
-      "fn_rate": 0.196,
-      "ci_low": 0.125,
-      "ci_high": 0.425
+      "fn_rate": 0.257,
+      "ci_low": 0.106,
+      "ci_high": 0.417
     },
     {
-      "n": 127,
+      "n": 305,
       "segment": "seg_7",
-      "fn_rate": 0.271,
-      "ci_low": 0.078,
-      "ci_high": 0.465
+      "fn_rate": 0.228,
+      "ci_low": 0.131,
+      "ci_high": 0.37
     }
   ]
 }

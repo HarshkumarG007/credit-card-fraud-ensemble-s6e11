@@ -1,34 +1,34 @@
 {
   "rows": [
     {
-      "n": 515,
+      "n": 240,
       "cluster": 0,
-      "fraud_rate": 0.2077,
-      "stability_ari": 0.68
+      "fraud_rate": 0.1126,
+      "stability_ari": 0.871
     },
     {
-      "n": 472,
+      "n": 395,
       "cluster": 1,
-      "fraud_rate": 0.4926,
-      "stability_ari": 0.674
+      "fraud_rate": 0.3846,
+      "stability_ari": 0.771
     },
     {
-      "n": 111,
+      "n": 490,
       "cluster": 2,
-      "fraud_rate": 0.2989,
-      "stability_ari": 0.659
+      "fraud_rate": 0.3921,
+      "stability_ari": 0.645
     },
     {
-      "n": 287,
+      "n": 322,
       "cluster": 3,
-      "fraud_rate": 0.3584,
-      "stability_ari": 0.877
+      "fraud_rate": 0.3204,
+      "stability_ari": 0.741
     },
     {
-      "n": 292,
+      "n": 344,
       "cluster": 4,
-      "fraud_rate": 0.4395,
-      "stability_ari": 0.69
+      "fraud_rate": 0.1978,
+      "stability_ari": 0.613
     }
   ]
 }

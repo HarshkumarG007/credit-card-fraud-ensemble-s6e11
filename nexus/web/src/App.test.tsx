@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { App } from "./App";
 
 describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
@@ -52,5 +52,29 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
     expect(screen.getByText(/Artifact Provenance/i)).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByText(/Artifact Provenance/i)).toBeNull();
+  });
+
+  it("clears report preview when unbookmarked and displays route/discovery notices + range focus rings", () => {
+    cleanup();
+    render(<App initialRoute="/nonexistent-path" />);
+    expect(screen.getByText(/Unknown route/i)).toBeTruthy();
+
+    // Unbookmark default D001 and verify /report resets cleanly to empty state
+    fireEvent.click(screen.getByRole("button", { name: /^Discoveries$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Bookmarked$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Report$/i }));
+    expect(screen.getByText(/Select discoveries to preview export\./i)).toBeTruthy();
+
+    // Unknown discovery deep link shows explicit notice
+    cleanup();
+    render(<App initialRoute="/lab/discoveries/D999" />);
+    expect(screen.getByText(/D999/)).toBeTruthy();
+    expect(screen.getByText(/was not found in the verified bundle/i)).toBeTruthy();
+
+    // Simulator sliders preserve keyboard nx-focus class
+    fireEvent.click(screen.getByRole("button", { name: /^Simulator$/i }));
+    const sliders = document.querySelectorAll('input[type="range"]');
+    expect(sliders.length).toBeGreaterThanOrEqual(1);
+    sliders.forEach((s) => expect(s.className).toContain("nx-focus"));
   });
 });

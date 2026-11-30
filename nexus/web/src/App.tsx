@@ -29,11 +29,15 @@ const ROUTES = [
   { path: "/about", label: "About" },
 ];
 
-function parseBrowserRoute(rawPath: string): { route: string; discoveryId: string | null } {
+function parseBrowserRoute(rawPath: string): {
+  route: string;
+  discoveryId: string | null;
+  notFoundPath: string | null;
+} {
   const m = rawPath.match(/^\/lab\/discoveries\/(D\d{3})$/);
-  if (m) return { route: "/lab/discoveries", discoveryId: m[1] };
+  if (m) return { route: "/lab/discoveries", discoveryId: m[1], notFoundPath: null };
   const known = ROUTES.some((r) => r.path === rawPath);
-  return { route: known ? rawPath : "/", discoveryId: null };
+  return { route: known ? rawPath : "/", discoveryId: null, notFoundPath: known ? null : rawPath };
 }
 
 export function App({ initialRoute }: { initialRoute?: string }) {
@@ -42,6 +46,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   );
   const apiMode = isApiModeEnabled();
   const [route, setRoute] = useState(initialParsed.route);
+  const [notFoundPath, setNotFoundPath] = useState<string | null>(initialParsed.notFoundPath);
   const [selectedDiscovery, setSelectedDiscovery] = useState<string | null>(
     initialParsed.discoveryId ?? "D001"
   );
@@ -49,7 +54,9 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [motionMode, setMotionMode] = useState<"full" | "reduced">("reduced");
   const [apiConnected, setApiConnected] = useState(false);
+  const [apiHealthError, setApiHealthError] = useState<string | null>(null);
   const [exportedMd, setExportedMd] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -57,17 +64,54 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   }, [theme, motionMode]);
 
   useEffect(() => {
-    if (!apiMode) return;
+    if (!apiMode) {
+      setApiConnected(false);
+      setApiHealthError(null);
+      return;
+    }
+    let cancelled = false;
     fetchApiHealth()
-      .then(() => setApiConnected(true))
-      .catch(() => setApiConnected(false));
+      .then(() => {
+        if (!cancelled) {
+          setApiConnected(true);
+          setApiHealthError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setApiConnected(false);
+          setApiHealthError(err instanceof Error ? err.message : "API unavailable");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [apiMode]);
 
   useEffect(() => {
-    if (!apiMode || route !== "/report" || bookmarks.length === 0) return;
+    if (bookmarks.length === 0) {
+      setExportedMd(null);
+      setExportError(null);
+      return;
+    }
+    if (!apiMode || route !== "/report") return;
+    let cancelled = false;
     postApiExportMarkdown(bookmarks)
-      .then((txt) => setExportedMd(txt))
-      .catch(() => setExportedMd(null));
+      .then((txt) => {
+        if (!cancelled) {
+          setExportedMd(txt);
+          setExportError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setExportedMd(null);
+          setExportError(err instanceof Error ? err.message : "Markdown export request failed");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [apiMode, route, bookmarks]);
 
   useEffect(() => {
@@ -75,6 +119,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     const onPop = () => {
       const parsed = parseBrowserRoute(window.location.pathname);
       setRoute(parsed.route);
+      setNotFoundPath(parsed.notFoundPath);
       if (parsed.discoveryId) setSelectedDiscovery(parsed.discoveryId);
     };
     window.addEventListener("popstate", onPop);
@@ -83,6 +128,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
 
   const navigate = (nextPath: string, discoveryId?: string) => {
     setRoute(nextPath);
+    setNotFoundPath(null);
     if (discoveryId) setSelectedDiscovery(discoveryId);
     if (!initialRoute && typeof window !== "undefined" && window.history?.pushState) {
       const browserUrl = (discoveryId ? `/lab/discoveries/${discoveryId}` : nextPath) + window.location.search;
@@ -104,7 +150,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     )
     .join("\n\n");
 
-  const activeMd = apiMode && exportedMd ? exportedMd : fallbackMd;
+  const activeMd = bookmarks.length > 0 && apiMode && exportedMd ? exportedMd : fallbackMd;
 
   const downloadMarkdown = () => {
     const blob = new Blob([activeMd || "# NEXUS Empty Export\n"], { type: "text/markdown;charset=utf-8" });
@@ -113,7 +159,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     a.href = url;
     a.download = "nexus_report_export.md";
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const renderMain = () => {
@@ -151,6 +197,15 @@ export function App({ initialRoute }: { initialRoute?: string }) {
           question="What content will be exported from bookmarked findings?"
           source={apiMode && exportedMd ? "/api/v1/report/export" : "discoveries.json (client preview)"}
         >
+          {apiMode && exportError && (
+            <div
+              role="alert"
+              className="mb-3 rounded-lg px-3 py-2 text-xs"
+              style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-amber)", color: "var(--nx-amber)" }}
+            >
+              API export unavailable ({exportError}); showing client preview fallback.
+            </div>
+          )}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span style={{ color: "var(--nx-text-2)" }}>
               Bookmarked findings: <strong className="nx-mono">{bookmarks.length}</strong>
@@ -159,7 +214,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
               type="button"
               onClick={downloadMarkdown}
               className="nx-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium"
-              style={{ backgroundColor: "var(--nx-cyan)", color: "#060A12" }}
+              style={{ backgroundColor: "var(--nx-cyan)", color: "var(--nx-on-accent)" }}
             >
               <Download size={14} aria-hidden="true" />
               <span>Download Markdown</span>
@@ -179,12 +234,12 @@ export function App({ initialRoute }: { initialRoute?: string }) {
       <a
         href="#nexus-main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:px-3 focus:py-2 focus:text-xs"
-        style={{ backgroundColor: "var(--nx-cyan)", color: "#060A12" }}
+        style={{ backgroundColor: "var(--nx-cyan)", color: "var(--nx-on-accent)" }}
       >
         Skip to content
       </a>
 
-      <header className="nx-glass sticky top-0 z-10 px-4 py-3">
+      <header className="nx-glass md:sticky md:top-0 z-10 px-4 py-3">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <ShieldCheck size={18} style={{ color: "var(--nx-cyan)" }} aria-hidden="true" />
@@ -249,7 +304,45 @@ export function App({ initialRoute }: { initialRoute?: string }) {
         </nav>
       </header>
 
-      <main id="nexus-main" className="mx-auto max-w-6xl px-4 py-6">{renderMain()}</main>
+      <main id="nexus-main" className="mx-auto max-w-6xl px-4 py-6">
+        {notFoundPath && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs"
+            style={{
+              backgroundColor: "var(--nx-glass)",
+              border: "1px solid var(--nx-amber)",
+              color: "var(--nx-amber)",
+            }}
+          >
+            <span>
+              Unknown route <code className="nx-mono">{notFoundPath}</code> — showing Entry portal.
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="nx-focus min-h-[36px] rounded px-2.5 py-1 font-medium"
+              style={{ border: "1px solid var(--nx-amber)" }}
+            >
+              Reset URL
+            </button>
+          </div>
+        )}
+        {apiMode && apiHealthError && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl px-4 py-2.5 text-xs"
+            style={{
+              backgroundColor: "var(--nx-glass)",
+              border: "1px solid var(--nx-amber)",
+              color: "var(--nx-amber)",
+            }}
+          >
+            NEXUS API health probe failed ({apiHealthError}); serving local N1 mock fallback where needed.
+          </div>
+        )}
+        {renderMain()}
+      </main>
     </div>
   );
 }

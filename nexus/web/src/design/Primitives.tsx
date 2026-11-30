@@ -155,7 +155,7 @@ export function SimulationBanner() {
         <div className="flex flex-wrap items-center gap-2">
           <span
             className="rounded px-2 py-0.5 text-xs font-bold tracking-wider nx-mono"
-            style={{ backgroundColor: "var(--nx-amber)", color: "#060A12" }}
+            style={{ backgroundColor: "var(--nx-amber)", color: "var(--nx-on-accent)" }}
           >
             SIMULATION
           </span>

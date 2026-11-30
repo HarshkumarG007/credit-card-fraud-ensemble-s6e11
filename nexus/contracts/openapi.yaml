@@ -151,13 +151,14 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [name, oof_auc, ci_low, ci_high, se]
+                      required: [name, oof_auc, ci_low, ci_high, se, n]
                       properties:
                         name:    { type: string }
                         oof_auc: { type: number }
                         ci_low:  { type: number }
                         ci_high: { type: number }
                         se:      { type: number }
+                        n:       { type: integer, minimum: 50 }
 
   /discoveries:
     get:
@@ -270,7 +271,7 @@ paths:
         - in: path
           name: name
           required: true
-          schema: { type: string }
+          schema: { type: string, pattern: "^[a-z][a-z0-9_]{0,63}$", minLength: 1, maxLength: 64 }
       responses:
         "200":
           description: OK
@@ -585,9 +586,15 @@ paths:
                   items: { type: string, pattern: "^D[0-9]{3}$" }
                   minItems: 1
                   maxItems: 20
+                  uniqueItems: true
       responses:
         "200":
           description: OK — Markdown report
           content:
             text/markdown:
               schema: { type: string }
+        "422":
+          description: Validation error (duplicate or invalid discovery ID)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }

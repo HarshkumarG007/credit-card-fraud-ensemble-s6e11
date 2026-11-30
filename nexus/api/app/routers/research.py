@@ -8,13 +8,32 @@ parameterized routes.
 """
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from pydantic import AfterValidator
 
 from ..bundle_loader import BundleStore
 
 router = APIRouter(tags=["Research"])
+_ASCII_CURSOR_RE = re.compile(r"^[0-9]{1,7}\Z")
+_DISC_PATH_RE = re.compile(r"^D[0-9]{3}\Z")
+_FEAT_PATH_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}\Z")
+_MODEL_PATH_RE = re.compile(r"^M[0-9]{2}\Z")
+_MAX_CURSOR_OFFSET = 10_000
+
+
+def _strict_path(pattern: re.Pattern[str]):
+    def _validate(val: str) -> str:
+        if not pattern.fullmatch(val):
+            raise ValueError("Path parameter contains invalid characters or trailing newline.")
+        return val
+    return AfterValidator(_validate)
+
+
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def require_bundle(request: Request) -> BundleStore:
@@ -98,12 +117,17 @@ def list_discoveries(
 ) -> dict[str, Any]:
     offset = 0
     if cursor is not None:
-        if not cursor.isdigit():
+        if not _ASCII_CURSOR_RE.fullmatch(cursor):
             raise HTTPException(
                 status_code=422,
-                detail={"code": "INVALID_CURSOR", "message": "Cursor must be a non-negative integer offset."},
+                detail={"code": "INVALID_CURSOR", "message": "Cursor must be a non-negative ASCII integer offset."},
             )
         offset = int(cursor)
+        if offset > _MAX_CURSOR_OFFSET:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "INVALID_CURSOR", "message": f"Cursor offset exceeds maximum {_MAX_CURSOR_OFFSET}."},
+            )
 
     clauses: list[str] = []
     params: list[Any] = []
@@ -114,9 +138,9 @@ def list_discoveries(
         clauses.append("track = ?")
         params.append(track)
     if q:
-        clauses.append("(LOWER(title) LIKE ? OR LOWER(question) LIKE ?)")
-        like_q = f"%{q.lower()}%"
-        params.extend([like_q, like_q])
+        clauses.append("(LOWER(id) LIKE ? ESCAPE '\\' OR LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(question) LIKE ? ESCAPE '\\')")
+        like_q = f"%{_escape_like(q.lower())}%"
+        params.extend([like_q, like_q, like_q])
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     matched_ids = [
@@ -128,18 +152,21 @@ def list_discoveries(
     ]
     has_more = len(matched_ids) > limit
     page_ids = matched_ids[:limit]
-    by_id = {r["discovery_id"]: _project_discovery(r) for r in store.tables["discoveries"]["records"]}
+    by_id = store.discoveries_by_id
     return {
-        "items": [by_id[did] for did in page_ids if did in by_id],
+        "items": [_project_discovery(by_id[did]) for did in page_ids if did in by_id],
         "next_cursor": str(offset + limit) if has_more else None,
     }
 
 
 @router.get("/discoveries/{id}")
-def get_discovery(id: str, store: BundleDep) -> dict[str, Any]:
-    for rec in store.tables["discoveries"]["records"]:
-        if rec["discovery_id"] == id:
-            return _project_discovery(rec)
+def get_discovery(
+    id: Annotated[str, Path(min_length=4, max_length=4, pattern=r"^D[0-9]{3}$"), _strict_path(_DISC_PATH_RE)],
+    store: BundleDep,
+) -> dict[str, Any]:
+    rec = store.discoveries_by_id.get(id)
+    if rec is not None:
+        return _project_discovery(rec)
     raise HTTPException(
         status_code=404,
         detail={"code": "NOT_FOUND", "message": f"Discovery '{id}' was not found."},
@@ -166,7 +193,10 @@ def get_feature_graph(store: BundleDep) -> dict[str, Any]:
 
 
 @router.get("/features/{name}")
-def get_feature(name: str, store: BundleDep) -> dict[str, Any]:
+def get_feature(
+    name: Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_]{0,63}$"), _strict_path(_FEAT_PATH_RE)],
+    store: BundleDep,
+) -> dict[str, Any]:
     meta = store.query_dicts(
         "SELECT name, type_ AS type, univariate_auc, mi, n FROM features_tbl WHERE name = ?",
         [name],
@@ -218,7 +248,10 @@ def get_model_correlations(store: BundleDep) -> dict[str, Any]:
 
 
 @router.get("/models/{model_id}")
-def get_model(model_id: str, store: BundleDep) -> dict[str, Any]:
+def get_model(
+    model_id: Annotated[str, Path(min_length=3, max_length=3, pattern=r"^M[0-9]{2}$"), _strict_path(_MODEL_PATH_RE)],
+    store: BundleDep,
+) -> dict[str, Any]:
     rows = store.query_dicts(
         "SELECT model_id, name, family, view, oof_auc, n FROM models_tbl WHERE model_id = ?",
         [model_id],

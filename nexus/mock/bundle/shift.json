@@ -9,7 +9,7 @@
     {
       "n": 40000,
       "comparison": "train_vs_external",
-      "adversarial_auc": 0.7317,
+      "adversarial_auc": 0.7127,
       "label": "distribution shift"
     }
   ]
