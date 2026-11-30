@@ -7,7 +7,7 @@
 ![Nested OOF ROC-AUC](https://img.shields.io/badge/Nested%20OOF%20ROC--AUC-0.949422-1f4e79)
 ![Public LB](https://img.shields.io/badge/Public%20LB-0.94960%20(%231%2C700)-d95f02)
 ![PR-AUC](https://img.shields.io/badge/PR--AUC-0.526712%20(31.54x%20Prior)-2ca02c)
-![Verification](https://img.shields.io/badge/Checks-28%2F28%20Pytest%20%C2%B7%20E2E%200%20Errors-10b981)
+![Verification](https://img.shields.io/badge/Checks-58%2F58%20NEXUS%20%C2%B7%2032%2F32%20Legacy%20Pytest%20%C2%B7%204%C3%97E2E-10b981)
 
 > *"See the patterns. Understand the risk. Reveal the unseen."*
 
@@ -43,7 +43,7 @@ This document serves as both the **System Architecture Reference** and the chron
 | **Zero-Leakage Guarantee** | **`max \|va1 - va2\| = 0.00e+00`** across Views B, C, D (`134`), D+ (`151`), E (`143`) | [`tests/test_pipeline.py`](tests/test_pipeline.py) |
 | **Interactive Surrogate (`[Synthetic Simulation]`)** | **`0.948053` OOF ROC-AUC** (`0.80 LightGBM + 0.20 Spline-GAM`, Spearman `r = 0.982247` vs Slot 1, B-spline error `< 1e-10`) | [`backend/surrogate_scorer.py`](backend/surrogate_scorer.py) |
 | **Unified Analytics Layer (`nexus-v2.1`)** | **`22` Parquet OLAP Cubes + Read-Only DuckDB** (`0` runtime SQLite or monolithic JSON reads) | [`src/research/build_nexus_v21_olap.py`](src/research/build_nexus_v21_olap.py) |
-| **Verification Matrix** | **`28/28` pytest** (`5/5` ML CI + `11/11` WB CI), **`2,969` Vite modules**, **Vitest `1/1`**, **Playwright Desktop+Mobile `0` errors** | [`docs/testing.md`](docs/testing.md) |
+| **Verification Matrix** | **`58/58` NEXUS pytest · `32/32` legacy pytest** (`9/9` ML CI + `11/11` WB CI), **`1,620` / `2,969` Vite modules**, **Vitest `5/5` + `1/1`**, **Playwright 4×E2E `0` errors** | [`docs/testing.md`](docs/testing.md) |
 
 ### Kaggle Public Leaderboard Verification
 
@@ -55,19 +55,135 @@ This document serves as both the **System Architecture Reference** and the chron
   <em>Live Kaggle Public Leaderboard verification (personal handle cleanly redacted per <code>ADR-016</code>): Global Rank <strong>#1,700</strong> at <code>0.94960</code> peak Public LB and <code>0.94958</code> latest Slot 1 submission, confirming tight offline-to-online alignment.</em>
 </p>
 
-### NEXUS // FRAUD INTELLIGENCE Platform Captures (`Env 00`, `Env 01`, `Env 02`)
+### NEXUS // FRAUD INTELLIGENCE v2.1 Flagship Platform (`Env 00` – `Env 07` + Mobile)
 
 <p align="center">
   <img src="assets/nexus_entry_landing.png" width="465" alt="NEXUS Env 00 Intelligence Core 3D Fresnel Portal with Camera Preset Controls">
-  <img src="assets/nexus_command_center.png" width="465" alt="NEXUS Env 01 Command Center showing 45-model leaderboard, 3D MDS Space Top Manifold preset, and Autopsy Lab navigation">
+  <img src="assets/nexus_command_center.png" width="465" alt="NEXUS Env 01 Command Center showing 45-model leaderboard and 3D MDS Space">
 </p>
 <p align="center">
-  <img src="assets/nexus_discovery_engine.png" width="820" alt="NEXUS Env 02 Epistemic Discovery Engine with Validated, Exploratory, Rejected, Inconclusive filtering and Markdown/JSON/CSV export">
+  <em>Top Left (<code>Env 00</code>): Three.js/R3F GLSL Fresnel Intelligence Core with accessible camera toolbar (<code>Core Orbit [1]</code>..<code>Core Zoom [4]</code>) and telemetry strip.<br>
+  Top Right (<code>Env 01</code>): Executive Command Center displaying Slot 1 telemetry (<code>0.949422</code> / <code>0.526712</code> PR-AUC / <code>0.010799</code> Brier), 3D MDS Disagreement Space (<code>Top Manifold [2]</code>), and filterable 45-model leaderboard.</em>
+</p>
+
+<p align="center">
+  <img src="assets/nexus_discovery_engine.png" width="465" alt="NEXUS Env 02 Epistemic Discovery Engine with Validated, Exploratory, Rejected, Inconclusive filtering and Markdown/JSON/CSV export">
+  <img src="docs/screenshots/v21_env07_autopsy_lab.png" width="465" alt="NEXUS Env 07 Experiment Autopsy Lab showing 64 Controlled Runs Ledger and Causal Post-Mortem Dossier">
 </p>
 <p align="center">
-  <em>Top Left (<code>Env 00</code>): Three.js/R3F GLSL Fresnel Intelligence Core with Milestone 5 accessible camera toolbar (<code>Core Orbit [1]</code>..<code>Core Zoom [4]</code>) and telemetry bar.<br>
-  Top Right (<code>Env 01</code>): Executive Command Center displaying live Slot 1 telemetry (<code>0.949422</code> / <code>0.526712</code> PR-AUC / <code>0.010799</code> Brier), 3D MDS Disagreement Space (<code>Top Manifold [2]</code>), and filterable 45-model leaderboard.<br>
-  Bottom (<code>Env 02</code>): Epistemic Discovery Engine (<code>12</code> formal findings across <code>6 Validated · 2 Exploratory · 3 Rejected · 1 Inconclusive</code>) with bookmarking, side-by-side comparison, and <code>.md</code>/<code>.json</code>/<code>.csv</code> report export.</em>
+  <em>Left (<code>Env 02</code>): Epistemic Discovery Engine (<code>12</code> formal findings across <code>6 Validated · 2 Exploratory · 3 Rejected · 1 Inconclusive</code>) with bookmarking, comparison, and <code>.md</code>/<code>.json</code>/<code>.csv</code> export.<br>
+  Right (<code>Env 07</code>): Experiment Autopsy Lab indexing <code>64</code> normalized ablation runs (<code>24</code> 5-fold OOF vs <code>35</code> Fold-0 probes vs <code>5</code> transfer checks) with Hypothesis → Delta → Causal Post-Mortem dossiers.</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/v21_env03_data_duckdb.png" width="465" alt="NEXUS Env 03 Data and DuckDB Lab with 3D Feature Copula Graph, OLAP Slicer, Distribution-Shift Stress Simulator, and Codebook Inspector">
+  <img src="docs/screenshots/v21_env04_archetype_ale.png" width="465" alt="NEXUS Env 04 Archetypes and Failures with 3D Fraud Density Terrain, Haldane-Anscombe Interaction GLMs, TreeSHAP, and Bivariate ALE Surfaces">
+</p>
+<p align="center">
+  <em>Left (<code>Env 03</code>): Data &amp; DuckDB Lab — Interactive 3D Feature-Copula Graph, parameterized OLAP segment explorer (<code>435</code> cells), 5-scenario Stress Simulator, and BH-FDR Codebook Point-Mass Inspector (<code>velocity_score = 0.0</code> safe harbor at <code>q &lt; 1e-4</code>).<br>
+  Right (<code>Env 04</code>): Archetype &amp; Failures — 3D Density Terrain (<code>K=4</code> regimes), closed-form <code>2×2×2</code> Haldane-Anscombe GLMs (<code>beta=-0.7964, z=-11.80</code>), FN-vs-TP shifts (<code>r=-0.4489</code>), TreeSHAP, 1D ALE, and centered 2nd-order Bivariate ALE surface.</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/v21_env05_ensemble_rescue.png" width="465" alt="NEXUS Env 05 Ensemble and ROI with Decision Policy Simulator, 15-Bin Reliability Curve, Regime Matrix, and 7x7 Six-Family Rescue Matrix">
+  <img src="docs/screenshots/v21_env06_simulation_cf.png" width="465" alt="NEXUS Env 06 Live Simulation with 24-Feature Scorer, Live TreeSHAP, Constrained Counterfactual Recourse Paths, Sensitivity Sweep, and M2 Lab">
+</p>
+<p align="center">
+  <em>Left (<code>Env 05</code>): Ensemble &amp; ROI Studio — Synchronized financial ROI optimizer (<code>$428,036</code> net benefit, <code>4.53x</code> ROI), Dollar vs Case Capture, Operational Regime Matrix, 15-bin Reliability Curve (<code>ECE=0.00039</code>), and <code>7×7</code> Six-Family Rescue/Conflict Matrix (<code>Neural-Emb</code> <code>113</code> solo TPs / <code>287</code> LGB rescues).<br>
+  Right (<code>Env 06</code>): Live Simulation &amp; Recourse Sandbox — <code>[Synthetic Simulation]</code> 24-feature surrogate scorer, TreeSHAP waterfall, Constrained Beam-Search Counterfactual paths (<code>0</code> immutable violations), Batch Sensitivity Sweep (<code>11</code> scenarios in <code>25.4 ms</code>), and M2 699,960-row discordance lab (<code>0.1656</code> bound).</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/v21_mobile_command.png" width="320" alt="NEXUS v2.1 Mobile Responsive Command Center at 390x844">
+</p>
+<p align="center">
+  <em><strong>NEXUS v2.1 Mobile Layout (<code>390×844</code>)</strong> — Responsive navigation and stacked KPI cards verified by Playwright E2E with <code>0</code> horizontal overflow or console/HTTP errors.</em>
+</p>
+
+### Clean-Room NEXUS Research Portal (`nexus/`, N1–N5 — All 14 Real-Bundle Routes, Accessibility & Design Tokens)
+
+> Hydrated strictly from `nexus/artifacts/bundle/` (`bundle v1.0.0`, `is_mock: false`, `export_gate v1.2.0 PASS`) over FastAPI + in-memory DuckDB (`?mode=api`), with zero raw competition rows and `n >= 50` cell enforcement.
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_landing_desktop.png" width="465" alt="Clean-Room NEXUS Landing Page with WebGL2 49-Column Risk Lattice and Real Bundle v1.0.0">
+  <img src="docs/nexus/screenshots/n4b_real_command_desktop.png" width="465" alt="Clean-Room NEXUS Command Center showing Slot1 0.949421, 95% CI Whiskers, Clone-Pruning Trajectory, Gate PASS v1.2.0, and 12 Discoveries">
+</p>
+<p align="center">
+  <em>Left (<code>/</code> Entry): WebGL2 49-column risk lattice (<code>Isometric / Overhead / Side / Reset View</code>) connected cleanly to <code>/api/v1/overview + /api/v1/health</code>.<br>
+  Right (<code>/command</code>): Headline KPIs (<code>0.949421</code> Slot 1 / <code>0.949380</code> Slot 2 / <code>0.948878</code> single), 95% CI whiskers, Clone-Pruning Trajectory (peak <code>n=38</code> at <code>0.94942</code>), Bundle Integrity (<code>VERIFIED · PASS v1.2.0 · 20 tables</code>), and 12-discovery epistemic snapshot.</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_discoveries_desktop.png" width="465" alt="Clean-Room NEXUS Discovery Feed and Epistemic Evidence Trail D001 to D012">
+  <img src="docs/nexus/screenshots/n4b_real_models_desktop.png" width="465" alt="Clean-Room NEXUS Models Lab with 6-Family Filters, Correlation Heatmap, Collinearity Pairs, and 45-Model Registry">
+</p>
+<p align="center">
+  <em>Left (<code>/lab/discoveries</code>): Full <code>D001..D012</code> Epistemic Ledger with status filters (<code>ALL / Validated / Exploratory / Rejected / Inconclusive</code>) and support counts.<br>
+  Right (<code>/lab/models</code>): 6-Family filters, interactive correlation cutoff slider (<code>r &gt;= 0.95</code>, <code>300</code> edges), strong collinearity pairs, and 45-model leaderboard table.</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_features_desktop.png" width="465" alt="Clean-Room NEXUS Features Lab with WebGL2 3D Feature Network, Discrete Codebook Table, and T03 Out-of-Fold TreeSHAP Ranking">
+  <img src="docs/nexus/screenshots/n4b_real_archetypes_desktop.png" width="465" alt="Clean-Room NEXUS Archetypes Lab with WebGL2 3D Risk Terrain and K=5 Behavioural Cluster Aggregates ARI=0.982">
+</p>
+<p align="center">
+  <em>Left (<code>/lab/features</code>): WebGL2 Feature Network, Discrete Codebook collision table (<code>4..49,123</code> unique values, `1.000` orig overlap), and <strong>T03 Out-of-Fold TreeSHAP Attribution Ranking</strong> (<code>#1 merchant_risk_score 0.6702</code>, <code>#2 velocity_score 0.5345</code>).<br>
+  Right (<code>/lab/archetypes</code>): WebGL2 <code>10×10</code> Fraud Risk Terrain (every cell <code>n &gt;= 50</code>) paired with reproducible <code>K=5</code> clusters (<code>ARI = 0.982</code>).</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_errors_desktop.png" width="465" alt="Clean-Room NEXUS Hard-Miss Errors Segments Table">
+  <img src="docs/nexus/screenshots/n4b_real_calibration_desktop.png" width="465" alt="Clean-Room NEXUS 15-Bin Calibration Reliability Curve SVG and Subgroup Table">
+</p>
+<p align="center">
+  <em>Left (<code>/lab/errors</code>): Hard-Miss False Negative segment table with Wilson CIs (<code>no_flags_active FN Rate 0.749</code> across <code>3,984</code> positives).<br>
+  Right (<code>/lab/calibration</code>): Interactive Model &amp; Subgroup Reliability Curve SVG against the ideal diagonal with 11+ probability support bins.</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_operating_desktop.png" width="465" alt="Clean-Room NEXUS Operating Points and Client-Side Cost-Ratio Threshold Simulator">
+  <img src="docs/nexus/screenshots/n4b_real_validity_desktop.png" width="465" alt="Clean-Room NEXUS Validity Audits, Rejected Experiments Table, and T02 Covariate Shift Controls">
+</p>
+<p align="center">
+  <em>Left (<code>/lab/operating</code>): Client-side score threshold &amp; cost-ratio simulator (<code>56.6% / 49.3%</code>, <code>10,166</code> flagged) paired with Top-<code>1%..20%</code> operational alert tiers.<br>
+  Right (<code>/lab/validity</code>): Leakage audit matrix (<code>leakage_permutation_max_delta = 0</code>, <code>adversarial_auc = 0.500144</code>), Rejected experiments ledger, and <strong>T02 Covariate Shift Controls</strong> (<code>train_vs_test = 0.500144</code> vs <code>train_vs_external = 0.88703</code>).</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_sim_desktop.png" width="465" alt="Clean-Room NEXUS Simulation View in Dark Theme with Dynamic 0.942682 OOF AUC Banner and API Connected Score">
+  <img src="docs/nexus/screenshots/n4b_real_sim_light_desktop.png" width="465" alt="Clean-Room NEXUS Simulation View in WCAG AA Verified Light Theme">
+</p>
+<p align="center">
+  <em>Left (<code>/sim</code> Dark) &amp; Right (<code>/sim</code> Light): Transparent Additive Surrogate Playground hydrated from <code>/api/v1/simulate</code> — dynamic <code>0.942682 reference OOF AUC</code> banner, top-6 numeric feature bin sliders, <code>SIMULATION</code> label, log-odds contribution bars, and Playwright-verified WCAG AA contrast (<code>&gt;= 4.5:1</code>) in both themes.</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_2dsafe_features_desktop.png" width="465" alt="Clean-Room NEXUS 2D WebGL Safe Fallback SVG Feature Constellation">
+  <img src="docs/nexus/screenshots/n4b_real_2dsafe_archetypes_desktop.png" width="465" alt="Clean-Room NEXUS 2D WebGL Safe Fallback 10x10 Terrain Heatmap">
+</p>
+<p align="center">
+  <em><strong><code>2D: WebGL Safe: ON</code> Accessibility Mode:</strong> Instant SVG fallbacks replace WebGL2 canvases without losing interactivity — Feature Constellation + TreeSHAP (Left) and <code>10×10</code> Archetype Risk Heatmap (Right).</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n4b_real_report_desktop.png" width="465" alt="Clean-Room NEXUS Markdown Report Export Preview from /api/v1/report/export">
+  <img src="docs/nexus/screenshots/n4b_real_about_desktop.png" width="465" alt="Clean-Room NEXUS About Boundaries and Verified Bundle v1.0.0 Attestations">
+</p>
+<p align="center">
+  <em>Left (<code>/report</code>): Live Markdown Discovery Export Preview hydrated from <code>POST /api/v1/report/export</code> with SHA-256 bundle hash &amp; non-causal caveats.<br>
+  Right (<code>/about</code>): Dynamic boundary attestation reflecting active bundle metadata (<code>v1.0.0 · gate v1.2.0 · 20 verified tables · K_MIN = 50</code>).</em>
+</p>
+
+<p align="center">
+  <img src="docs/nexus/screenshots/n1_design_desktop.png" width="465" alt="Clean-Room NEXUS Design Tokens and Accessible Colour Palette WCAG AA Ratios">
+  <img src="docs/nexus/screenshots/n1_command_desktop.png" width="465" alt="Clean-Room NEXUS N1 Mock Bundle Command Center Verification View">
+</p>
+<p align="center">
+  <img src="docs/nexus/screenshots/n1_sim_desktop.png" width="465" alt="Clean-Room NEXUS N1 Mock Bundle Simulator in Light Theme">
+  <img src="docs/nexus/screenshots/n4b_real_command_mobile.png" width="240" alt="Clean-Room NEXUS Command Center Mobile 390x844 Connected to Real Bundle API">
+</p>
+<p align="center">
+  <em><strong>Design System, Mock Isolation &amp; Mobile Parity:</strong> Design Token palette with exact Dark/Light WCAG AA contrast ratios (Top Left), standalone <code>N1 MOCK BUNDLE</code> Command &amp; Light Simulator verification views (Top Right / Bottom Left), and <code>390×844</code> Mobile Command Center connected to the real bundle API (Bottom Right).</em>
 </p>
 
 ---
@@ -424,10 +540,11 @@ v2.0.0-nexus (c2d506e, FROZEN)               nexus-v2.1 (40ffeb1, Complete M1–
 ## Repository Map & Full Documentation Index
 
 ```text
-├── .github/workflows/ci.yml              # 4 CI jobs: verify (5/5), workbench-verify (11/11), frontend-verify, docker-smoke
+├── .github/workflows/{ci,nexus}.yml      # CI suites: ML/Workbench/Docker + Clean-Room NEXUS Guard/Ruff/E2E
 ├── AGENTS.md                             # Persistent three-layer engineering constitution & verification cadence
 ├── Dockerfile.{backend,frontend}         # Non-root read-only Python 3.13 DuckDB/SHAP + Vite/Nginx containers
 ├── docker-compose.yml                    # Local-first 127.0.0.1 stack (:4173 & :8000, :ro mounts, optional redis profile)
+├── nexus/                                # Clean-room NEXUS N0-N5 portal (research, contracts, export gate, DuckDB API, React 19 UI, notebook, compose)
 ├── artifacts/
 │   ├── parquet/                          # 22 unified columnar Parquet OLAP cubes (8 core -> 22 in v2.1)
 │   ├── surrogate/                        # Pickle-free LightGBM boosters + B-spline metadata JSON (0.948053 OOF)
@@ -441,7 +558,7 @@ v2.0.0-nexus (c2d506e, FROZEN)               nexus-v2.1 (40ffeb1, Complete M1–
 │   ├── recourse_solver.py                # Beam-search counterfactual recourse with hard immutability & auth rank
 │   ├── rate_limit.py                     # Bounded OrderedDict LRU + shared RESP2 Redis sliding-window limiter
 │   └── telemetry.py                      # Thread-safe Prometheus 0.0.4 registry with bounded route cardinality
-├── docs/                                 # 17 synced architectural, governance, methodological & release docs
+├── docs/                                 # Synced architecture, governance, ADRs, screenshots/ (v2.1 + clean-room) & release docs
 ├── frontend/                             # React 18 + TS + Tailwind v4 + Three.js R3F + Plotly + Recharts SPA (Env 00..07)
 ├── notebooks/
 │   ├── s6e11_final_pipeline.ipynb        # Self-contained 8-cell Kaggle competition reproduction notebook
@@ -482,12 +599,14 @@ v2.0.0-nexus (c2d506e, FROZEN)               nexus-v2.1 (40ffeb1, Complete M1–
 
 | Verification Gate | Command | Result |
 |---|---|---|
-| **Full Python Suite (Local)** | `python -m pytest -v tests/test_pipeline.py tests/test_workbench.py` | **28/28 passed** (`19.14s`) |
-| **CI-Safe ML Gate** | `python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py` | **5/5 passed** (`3.80s`) |
-| **CI-Safe Workbench Gate** | `python -m pytest -v -m "not requires_workbench_artifacts" tests/test_workbench.py` | **11/11 passed** (`5.82s`) |
-| **TypeScript & Vite Build** | `npm --prefix frontend run build` | **Clean** (`2,969` modules, `8.03s`) |
-| **Frontend Vitest Suite** | `npm --prefix frontend test` | **1/1 passed** (`2.32s`) |
-| **Playwright Chromium E2E** | `python tests/e2e_nexus_playwright.py` | **PASS** — `1440×900` desktop + `390×844` mobile (`0` console/page/HTTP errors) |
+| **Clean-Room NEXUS Suite** | `python -m pytest nexus/tests/ -v` | **58/58 passed** (`13.40s`) |
+| **Full Legacy Suite (Local)** | `python -m pytest -v tests/test_pipeline.py tests/test_workbench.py` | **32/32 passed** (`19.03s`) |
+| **CI-Safe ML Gate** | `python -m pytest -v -m "not requires_kaggle_data" tests/test_pipeline.py` | **9/9 passed** (`3.84s`) |
+| **CI-Safe Workbench Gate** | `python -m pytest -v -m "not requires_workbench_artifacts" tests/test_workbench.py` | **11/11 passed** (`5.92s`) |
+| **Clean-Room Web Build & Vitest** | `npm --prefix nexus/web run build && npm --prefix nexus/web test` | **Clean** (`1,620` modules, max `271.45 kB`) · **5/5 Vitest** |
+| **NEXUS Playwright E2E (3 Suites)** | `python -u nexus/web/e2e/{n1_smoke,n4_fullstack_mock,n4b_real_bundle}.py` | **3× PASS** — WCAG AA DOM audit + `0` errors |
+| **v2.1 Frontend Build & Vitest** | `npm --prefix frontend run build && npm --prefix frontend test` | **Clean** (`2,969` modules, `8.03s`) · **1/1 Vitest** |
+| **v2.1 Playwright E2E** | `python tests/e2e_nexus_playwright.py` | **PASS** — `1440×900` desktop + `390×844` mobile (`0` errors) |
 
 ### Branch & Release Preservation Map
 
@@ -495,8 +614,9 @@ v2.0.0-nexus (c2d506e, FROZEN)               nexus-v2.1 (40ffeb1, Complete M1–
 |---|---|---|
 | **`main`** | `a379233` | Stage A+B baseline — **untouched** until explicit post-competition authorization |
 | **`origin/main`** | `3a864bc` | Remote ML pipeline + CI fix anchor — **untouched** |
-| **`nexus-workbench` / `v2.0.0-nexus`** | `c2d506e` | Frozen v2.0.0 release candidate (`artifacts/nexus-workbench-release.zip`, Phase 11 publication **HOLD** until `2026-11-30 23:59 UTC`) |
+| **`nexus-workbench` / `v2.0.0-nexus`** | `c2d506e` | Frozen v2.0.0 release candidate (`artifacts/nexus-workbench-release.zip`, tag **pushed** `2026-11-30`) |
 | **`nexus-v2.1`** | `40ffeb1` (+ `README.md`) | Completed v2.1 Research Intelligence Platform (`M1`–`M5`, additive evolution) |
+| **`nexus/dev`** | `26f7c6c` | Clean-room NEXUS N0–N5: 12-track research, DuckDB API, WebGL2 UI, T03 TreeSHAP, T02 Shift, WCAG AA E2E, containers, notebook — **pushed** `2026-11-30` |
 
 ### Reproducibility Quickstart
 
