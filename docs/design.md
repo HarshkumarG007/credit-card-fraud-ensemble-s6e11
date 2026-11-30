@@ -74,3 +74,10 @@ Validated `8`-cell self-contained notebook (`6` Python cells + `2` markdown narr
 ## 6. Assistant Report Structure & Accessibility
 
 Every engineering update cites executed commands, exact printed metrics (`ROC-AUC`, `PR-AUC`, `LogLoss`, runtime), file paths, ADR links, and explicit open next steps. In `nexus-v2.1`, Bivariate ALE and Counterfactual Recourse outputs carry explicit non-causal epistemic notices (observational surrogate prediction surface, never proven real-world interventions), and stress tests are explicitly labeled synthetic Fold-0 perturbations rather than observed distribution drift. All docs use plain GitHub-Flavored Markdown tables for clean diffs and universal readability.
+
+## 7. Clean-Room NEXUS Design System (`N1`, `nexus/web/`)
+
+Under **`ADR-021`–`ADR-023`** (`NEXUS_AGENTIC_PLAN.md` N1), a separate clean-room React 19 + Tailwind v4 frontend (`nexus/web/`) enforces contract-first epistemic and visual rigor before touching real competition bundles:
+- **Semantic Palette & Contrast (`nexus/web/src/design/tokens.ts`):** `bg-0` (`#060A12`), `bg-1` (`#0B1220`), `text-1` (`#E6EDF7`, `15.9:1`), `text-2` (`#9AA7BD`, `7.7:1`), `cyan` (`#22D3EE`), `violet-400` (`#A78BFA`), `emerald` (`#10B981`), `amber` (`#F59E0B`), `rose` (`#F43F5E`), with secondary daylight light theme and zero external font CDN requests.
+- **Structural Primitives (`Primitives.tsx` & `Charts2D.tsx`):** Every widget enforces `question`, `source`, `n >= 50` footer, and keyboard `Escape`-dismissible **Evidence** provenance dialog; every `StatusChip` pairs icon + accessible text across `Validated`, `Exploratory`, `Rejected`, and `Inconclusive`; `/sim` renders a permanent `SIMULATION` banner (`not the 45-model stack`); 2D-only SVG plots (`<= 90 kB` gzip JS in N1) defer 3D R3F 9 scenes to N4b.
+- **Automated Honesty & A11y Gates (`Q10`/`Q11`):** `nexus/tests/security/test_web_honesty.py` statically blocks misleading `"live"`, `"real-time"`, or `"analyzing"` UI copy alongside Vitest component/keyboard checks.

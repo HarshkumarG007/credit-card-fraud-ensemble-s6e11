@@ -38,6 +38,13 @@
 ### Phase 11 — Release Publication (`⏳ PENDING — Hold Until After 2026-11-30 23:59 UTC`)
 - [ ] **Phase 11 (Post-Deadline):** Complete `M6-6` Private LB retrospective, verify `v2.0.0-nexus` (`c2d506e`) & `artifacts/nexus-workbench-release.zip`, push `v2.0.0-nexus` tag & publish GitHub Release after explicit user authorization ([phase11_publication_checklist.md](phase11_publication_checklist.md)).
 
+### Clean-Room NEXUS Product Roadmap (`N0`–`N6` under `nexus/`)
+- [x] **N0 (`2026-11-30`, Pre-Freeze Read-Only):** Verified endgame submission SHA-256 digests (`6` CSVs) & `oof/` (`92` top-level / `126` recursive `.npy`), completed [docs/nexus/N0_autopsy.md](nexus/N0_autopsy.md), logged `ADR-019..023` in [decisions.md](decisions.md), locked MVP tracks (`T01`, `T07`, `T10`, `T12`).
+- [x] **N1 (`2026-11-30`, Mock-Only Contract + Prototype Foundation):** Froze Draft 2020-12 schemas (`manifest` + `discovery` + `20` tables in `nexus/contracts/tables/`), OpenAPI 3.1 contract (`22` paths), strict mock bundle + fail-closed `export_gate.py` (`0` violations), protected-path + AST guard + contract/security pytest (`21/21`), clean-room CI `.github/workflows/nexus.yml`, and `nexus/web/` design system + 2D mock prototype.
+- [ ] **N2 (`2026-12-01+`, Post-Freeze Research Engine):** Read-only `common/` stats/IO helpers, `hypotheses.yaml`, Waves 1–3 (`T01..T12`), staging Slot 1 blend OOF derivation, clean bundle export (`n >= 50`).
+- [x] **N3 (`2026-11-30`, Pre-Freeze Mock-Backed Clean-Room API):** Implemented `nexus/api/` (`BundleStore` fail-closed integrity + in-memory DuckDB SQL views, all `22` OpenAPI `3.1` endpoints, `POST /simulate` `SIMULATION`, `POST /report/export`, bounded LRU throttling + headers + `503` tamper/missing handlers, `startup = 225 ms`, `p95 = 2.87 ms`, `33/33` pytest passing on `nexus/mock/bundle/`; post-freeze switch to `nexus/artifacts/bundle` via `NEXUS_BUNDLE_DIR`).
+- [ ] **N4–N6 (`Post-Freeze`, Full Real-Bundle Frontend Integration, 3D R3F9 Polish, QA & Release):** Switch API/Web from mock bundle to `nexus/artifacts/bundle` after `G-N2`, Plotly + R3F9 scenes, axe/Lighthouse/Playwright verification, `G-N6` release checklist.
+
 ---
 
 ## Detailed Executed Task Checklist

@@ -121,3 +121,30 @@
   4. **Bivariate ALE & Synthetic Distribution-Shift Stress (`M3`, `/api/research/robustness-ale`) + Production Serving (`M4`, `/api/metrics`, `/api/score/sweep`):** Publish centered 2nd-order Apley-Zhu ALE surfaces (`4` pairs, `8×8` quantile grids, `< 10` sparse cell flags) and `5` Fold-0 stress scenarios explicitly labeled non-causal / synthetic, paired with Prometheus 0.0.4 telemetry (`/api/metrics`), optional RESP2 Redis shared rate limiting (`NEXUS_REDIS_URL`, graceful fallback unless `NEXUS_REDIS_FAIL_CLOSED=1`), and max-100 vectorized batch sweeps.
   5. **Spatial Experience (`M5`, `/api/research/codebook`, `/api/research/family-rescue`, `CameraPresetControls.tsx`):** Surface `138` BH-FDR codebook point-masses (`MIN_PRIVACY_SUPPORT=50`), `7×7` 6-family directional rescue/conflict cubes (`98` cells across `2` regimes), and ARIA/keyboard-accessible 3D camera presets across all 4 Three.js canvases.
 - **Consequences:** All `v2.0.0-nexus` artifacts, `main` (`a379233`), `92` OOF arrays, and `6` competition submissions remain untouched; `nexus-v2.1` passes `28/28` pytest (`5/5` ML CI + `11/11` workbench CI), `tsc && vite build`, Vitest, and Playwright E2E cleanly. Phase 11 publication stays gated until after deadline + explicit user authorization.
+
+---
+
+## Clean-Room NEXUS Research Product ADRs (`N0`–`N6`: `ADR-019` – `ADR-023`)
+
+> Note: `NEXUS_AGENTIC_PLAN.md` §12 provisionally referenced `ADR-016..020`. Because `ADR-016..018` are already assigned above, clean-room `nexus/` decisions continue sequentially at `ADR-019`–`ADR-023`.
+
+## ADR-019: Repository Visibility & Competition Endgame Priority (N0-5)
+- **Status:** Accepted / Participant Hold Until `2026-11-30 23:59 UTC`
+- **Decision:** Keep all experimental branches non-public ahead of the competition deadline (`2026-11-30 23:59 UTC`); prioritize final submission verification (`submission.csv`, `submission_rank_blend.csv`) ahead of post-deadline N2 execution (`2026-12-01` recommended).
+
+## ADR-020: Minimal Exposure & Protected-Path Guardrail (`N1-5`)
+- **Status:** Accepted
+- **Decision:** Only offline Stage N2+ Research scripts (`A1`) may read `playground-series-s6e11/**`, `oof/**`, and `reports/**` strictly read-only. Backend (`nexus/api/`), Frontend (`nexus/web/`), Mock (`nexus/mock/`), and Contracts (`nexus/contracts/`) remain completely decoupled from raw competition files and never import competition `src/**` or legacy `backend/**`. Enforced automatically via [nexus/tests/guard/test_protected_paths.py](../nexus/tests/guard/test_protected_paths.py).
+
+## ADR-021: Clean-Room Scope & Phased Sequencing (`N0`–`N6`)
+- **Status:** Accepted
+- **Decision:** Build the clean-room read-only product strictly under `nexus/**`, `docs/nexus/**`, and `.github/workflows/nexus.yml`. Phases `N0` (autopsy) and `N1` (frozen Draft 2020-12 contracts, OpenAPI 3.1, design system + 2D mock prototype, guard/CI) run pre-freeze on mock data only; `N2`–`N6` execute post-freeze. MVP vertical slice locks to `T01`, `T07`, `T10`, `T12` plus transparent surrogate `/sim`.
+
+## ADR-022: Two-Layer Architecture with Fail-Closed Structural Export Gate
+- **Status:** Accepted
+- **Decision:** Unlike legacy `v2.1` OLAP serving (where `163/435` `olap_segment_cubes` rows leaked `< 50` cell counts), clean-room `nexus/` places a hard structural gate ([nexus/research/export_gate.py](../nexus/research/export_gate.py)) between staging aggregates and servable bundles: Draft 2020-12 JSON Schema validation on `manifest.json` + all 20 table schemas, `K_MIN = 50` on all `cell` tables, `FORBIDDEN_KEYS = {"id", "row_id", "transaction_id", "index"}` (with bundle `discoveries.json` storing `discovery_id` and API mapping to `id`), SHA-256 hash checks, `6`-decimal precision caps, size limits, and causal-word lint.
+
+## ADR-023: Clean-Room Dependency & OSI Licence Pinning (`N1-6`)
+- **Status:** Accepted
+- **Decision:** Pin Python dependencies (`Python 3.13.5`, `duckdb==2.0.1`, `fastapi==0.118.0`, `pydantic==2.12.0`, `jsonschema==4.25.1`, etc., all `MIT`/`BSD-3-Clause`/`Apache-2.0`) separately in [nexus/requirements.txt](../nexus/requirements.txt) without modifying root `requirements.txt`. Pin clean-room React `19` frontend toolchain (`react@19.3.1`, `react-dom@19.3.1`, `framer-motion@12.43.0`, `lucide-react@0.475.0`, `tailwindcss@4.3.5`, `vite@7.3.8`, `typescript@5.9.3`, `vitest@3.2.7`, `jsdom@26.1.0`, `@testing-library/react@16.3.3` — compatible with `@react-three/fiber` `9` / `@react-three/drei` `10` for N4b, 2D-only in N1) in [nexus/web/package.json](../nexus/web/package.json) verified single-React copy (`npm ls react`).
+- **Licences:** All clean-room Python and Node packages verified OSI-approved (`MIT`, `BSD-3-Clause`, `Apache-2.0`, `ISC`); zero commercial template code copied.
