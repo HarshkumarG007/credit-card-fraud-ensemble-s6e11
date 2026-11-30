@@ -1,0 +1,364 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "model_id": "M01",
+      "name": "lightgbm_v1",
+      "family": "LightGBM",
+      "view": "VB",
+      "oof_auc": 0.942149
+    },
+    {
+      "n": 699960,
+      "model_id": "M02",
+      "name": "catboost_v1",
+      "family": "CatBoost",
+      "view": "VC",
+      "oof_auc": 0.930475
+    },
+    {
+      "n": 699960,
+      "model_id": "M03",
+      "name": "xgboost_v1",
+      "family": "XGBoost",
+      "view": "VD",
+      "oof_auc": 0.935226
+    },
+    {
+      "n": 699960,
+      "model_id": "M04",
+      "name": "spline_gam_v1",
+      "family": "Spline-GAM",
+      "view": "VE",
+      "oof_auc": 0.934241
+    },
+    {
+      "n": 699960,
+      "model_id": "M05",
+      "name": "tabm_v1",
+      "family": "TabM",
+      "view": "VB",
+      "oof_auc": 0.943993
+    },
+    {
+      "n": 699960,
+      "model_id": "M06",
+      "name": "neuralnet_v1",
+      "family": "NeuralNet",
+      "view": "VC",
+      "oof_auc": 0.942857
+    },
+    {
+      "n": 699960,
+      "model_id": "M07",
+      "name": "lightgbm_v2",
+      "family": "LightGBM",
+      "view": "VD",
+      "oof_auc": 0.946951
+    },
+    {
+      "n": 699960,
+      "model_id": "M08",
+      "name": "catboost_v2",
+      "family": "CatBoost",
+      "view": "VE",
+      "oof_auc": 0.931652
+    },
+    {
+      "n": 699960,
+      "model_id": "M09",
+      "name": "xgboost_v2",
+      "family": "XGBoost",
+      "view": "VB",
+      "oof_auc": 0.938017
+    },
+    {
+      "n": 699960,
+      "model_id": "M10",
+      "name": "spline_gam_v2",
+      "family": "Spline-GAM",
+      "view": "VC",
+      "oof_auc": 0.930566
+    },
+    {
+      "n": 699960,
+      "model_id": "M11",
+      "name": "tabm_v2",
+      "family": "TabM",
+      "view": "VD",
+      "oof_auc": 0.934154
+    },
+    {
+      "n": 699960,
+      "model_id": "M12",
+      "name": "neuralnet_v2",
+      "family": "NeuralNet",
+      "view": "VE",
+      "oof_auc": 0.939602
+    },
+    {
+      "n": 699960,
+      "model_id": "M13",
+      "name": "lightgbm_v3",
+      "family": "LightGBM",
+      "view": "VB",
+      "oof_auc": 0.930504
+    },
+    {
+      "n": 699960,
+      "model_id": "M14",
+      "name": "catboost_v3",
+      "family": "CatBoost",
+      "view": "VC",
+      "oof_auc": 0.933778
+    },
+    {
+      "n": 699960,
+      "model_id": "M15",
+      "name": "xgboost_v3",
+      "family": "XGBoost",
+      "view": "VD",
+      "oof_auc": 0.942348
+    },
+    {
+      "n": 699960,
+      "model_id": "M16",
+      "name": "spline_gam_v3",
+      "family": "Spline-GAM",
+      "view": "VE",
+      "oof_auc": 0.940354
+    },
+    {
+      "n": 699960,
+      "model_id": "M17",
+      "name": "tabm_v3",
+      "family": "TabM",
+      "view": "VB",
+      "oof_auc": 0.934188
+    },
+    {
+      "n": 699960,
+      "model_id": "M18",
+      "name": "neuralnet_v3",
+      "family": "NeuralNet",
+      "view": "VC",
+      "oof_auc": 0.941196
+    },
+    {
+      "n": 699960,
+      "model_id": "M19",
+      "name": "lightgbm_v4",
+      "family": "LightGBM",
+      "view": "VD",
+      "oof_auc": 0.945379
+    },
+    {
+      "n": 699960,
+      "model_id": "M20",
+      "name": "catboost_v4",
+      "family": "CatBoost",
+      "view": "VE",
+      "oof_auc": 0.930123
+    },
+    {
+      "n": 699960,
+      "model_id": "M21",
+      "name": "xgboost_v4",
+      "family": "XGBoost",
+      "view": "VB",
+      "oof_auc": 0.945311
+    },
+    {
+      "n": 699960,
+      "model_id": "M22",
+      "name": "spline_gam_v4",
+      "family": "Spline-GAM",
+      "view": "VC",
+      "oof_auc": 0.943265
+    },
+    {
+      "n": 699960,
+      "model_id": "M23",
+      "name": "tabm_v4",
+      "family": "TabM",
+      "view": "VD",
+      "oof_auc": 0.936465
+    },
+    {
+      "n": 699960,
+      "model_id": "M24",
+      "name": "neuralnet_v4",
+      "family": "NeuralNet",
+      "view": "VE",
+      "oof_auc": 0.932954
+    },
+    {
+      "n": 699960,
+      "model_id": "M25",
+      "name": "lightgbm_v5",
+      "family": "LightGBM",
+      "view": "VB",
+      "oof_auc": 0.948187
+    },
+    {
+      "n": 699960,
+      "model_id": "M26",
+      "name": "catboost_v5",
+      "family": "CatBoost",
+      "view": "VC",
+      "oof_auc": 0.936395
+    },
+    {
+      "n": 699960,
+      "model_id": "M27",
+      "name": "xgboost_v5",
+      "family": "XGBoost",
+      "view": "VD",
+      "oof_auc": 0.931762
+    },
+    {
+      "n": 699960,
+      "model_id": "M28",
+      "name": "spline_gam_v5",
+      "family": "Spline-GAM",
+      "view": "VE",
+      "oof_auc": 0.931838
+    },
+    {
+      "n": 699960,
+      "model_id": "M29",
+      "name": "tabm_v5",
+      "family": "TabM",
+      "view": "VB",
+      "oof_auc": 0.946102
+    },
+    {
+      "n": 699960,
+      "model_id": "M30",
+      "name": "neuralnet_v5",
+      "family": "NeuralNet",
+      "view": "VC",
+      "oof_auc": 0.941471
+    },
+    {
+      "n": 699960,
+      "model_id": "M31",
+      "name": "lightgbm_v6",
+      "family": "LightGBM",
+      "view": "VD",
+      "oof_auc": 0.945335
+    },
+    {
+      "n": 699960,
+      "model_id": "M32",
+      "name": "catboost_v6",
+      "family": "CatBoost",
+      "view": "VE",
+      "oof_auc": 0.943865
+    },
+    {
+      "n": 699960,
+      "model_id": "M33",
+      "name": "xgboost_v6",
+      "family": "XGBoost",
+      "view": "VB",
+      "oof_auc": 0.940188
+    },
+    {
+      "n": 699960,
+      "model_id": "M34",
+      "name": "spline_gam_v6",
+      "family": "Spline-GAM",
+      "view": "VC",
+      "oof_auc": 0.948489
+    },
+    {
+      "n": 699960,
+      "model_id": "M35",
+      "name": "tabm_v6",
+      "family": "TabM",
+      "view": "VD",
+      "oof_auc": 0.937192
+    },
+    {
+      "n": 699960,
+      "model_id": "M36",
+      "name": "neuralnet_v6",
+      "family": "NeuralNet",
+      "view": "VE",
+      "oof_auc": 0.940489
+    },
+    {
+      "n": 699960,
+      "model_id": "M37",
+      "name": "lightgbm_v7",
+      "family": "LightGBM",
+      "view": "VB",
+      "oof_auc": 0.945759
+    },
+    {
+      "n": 699960,
+      "model_id": "M38",
+      "name": "catboost_v7",
+      "family": "CatBoost",
+      "view": "VC",
+      "oof_auc": 0.941752
+    },
+    {
+      "n": 699960,
+      "model_id": "M39",
+      "name": "xgboost_v7",
+      "family": "XGBoost",
+      "view": "VD",
+      "oof_auc": 0.946372
+    },
+    {
+      "n": 699960,
+      "model_id": "M40",
+      "name": "spline_gam_v7",
+      "family": "Spline-GAM",
+      "view": "VE",
+      "oof_auc": 0.94097
+    },
+    {
+      "n": 699960,
+      "model_id": "M41",
+      "name": "tabm_v7",
+      "family": "TabM",
+      "view": "VB",
+      "oof_auc": 0.943387
+    },
+    {
+      "n": 699960,
+      "model_id": "M42",
+      "name": "neuralnet_v7",
+      "family": "NeuralNet",
+      "view": "VC",
+      "oof_auc": 0.930871
+    },
+    {
+      "n": 699960,
+      "model_id": "M43",
+      "name": "lightgbm_v8",
+      "family": "LightGBM",
+      "view": "VD",
+      "oof_auc": 0.93433
+    },
+    {
+      "n": 699960,
+      "model_id": "M44",
+      "name": "catboost_v8",
+      "family": "CatBoost",
+      "view": "VE",
+      "oof_auc": 0.935498
+    },
+    {
+      "n": 699960,
+      "model_id": "M45",
+      "name": "xgboost_v8",
+      "family": "XGBoost",
+      "view": "VB",
+      "oof_auc": 0.931516
+    }
+  ]
+}

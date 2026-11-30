@@ -1,0 +1,28 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "name": "Slot1_F1_Pruned_RankLogit",
+      "oof_auc": 0.949422,
+      "ci_low": 0.9487,
+      "ci_high": 0.9501,
+      "se": 0.00035
+    },
+    {
+      "n": 699960,
+      "name": "Slot2_D_Nested_Rank_NM",
+      "oof_auc": 0.949371,
+      "ci_low": 0.94865,
+      "ci_high": 0.95005,
+      "se": 0.000355
+    },
+    {
+      "n": 699960,
+      "name": "lgb_vd_3seed",
+      "oof_auc": 0.948878,
+      "ci_low": 0.9481,
+      "ci_high": 0.9496,
+      "se": 0.00038
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:bundle_manifest",
+  "title": "NEXUS Bundle Manifest",
+  "description": "Manifest for the gated aggregate bundle. Verified at API startup; fail closed on any mismatch.",
+  "type": "object",
+  "required": ["bundle_version", "generated_at", "git_commit", "input_hashes", "tables", "discoveries", "gate"],
+  "additionalProperties": false,
+  "properties": {
+    "bundle_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "is_mock": {"type": "boolean"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "git_commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+    "input_hashes": {
+      "type": "object",
+      "required": ["train_csv", "test_csv", "external_csv"],
+      "properties": {
+        "train_csv":    {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "test_csv":     {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "external_csv": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "oof_index":    {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "additionalProperties": false
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "path", "kind", "rows", "sha256", "k_min"],
+        "additionalProperties": false,
+        "properties": {
+          "name":   {"type": "string"},
+          "path":   {"type": "string"},
+          "kind":   {"type": "string", "enum": ["cell", "meta"]},
+          "rows":   {"type": "integer", "minimum": 0},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "k_min":  {"type": "integer", "minimum": 50}
+        }
+      },
+      "minItems": 1
+    },
+    "discoveries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id":     {"type": "string", "pattern": "^D[0-9]{3}$"},
+          "status": {"type": "string", "enum": ["Validated","Exploratory","Rejected","Inconclusive"]}
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": ["passed", "version", "checks"],
+      "properties": {
+        "passed":  {"type": "boolean"},
+        "version": {"type": "string"},
+        "checks":  {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    }
+  }
+}

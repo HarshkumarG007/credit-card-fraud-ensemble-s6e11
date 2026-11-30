@@ -1,0 +1,49 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "tier": "Top-1%",
+      "threshold": 0.99,
+      "precision": 0.5683,
+      "recall": 0.0362,
+      "f1": 0.0681,
+      "lift": 17.79
+    },
+    {
+      "n": 699960,
+      "tier": "Top-2%",
+      "threshold": 0.98,
+      "precision": 0.4798,
+      "recall": 0.1077,
+      "f1": 0.1759,
+      "lift": 14.23
+    },
+    {
+      "n": 699960,
+      "tier": "Top-5%",
+      "threshold": 0.95,
+      "precision": 0.8511,
+      "recall": 0.2905,
+      "f1": 0.4332,
+      "lift": 14.92
+    },
+    {
+      "n": 699960,
+      "tier": "Top-10%",
+      "threshold": 0.9,
+      "precision": 0.8491,
+      "recall": 0.5971,
+      "f1": 0.7011,
+      "lift": 12.49
+    },
+    {
+      "n": 699960,
+      "tier": "Top-20%",
+      "threshold": 0.8,
+      "precision": 0.6669,
+      "recall": 0.9063,
+      "f1": 0.7684,
+      "lift": 17.26
+    }
+  ]
+}

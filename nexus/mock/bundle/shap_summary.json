@@ -1,0 +1,148 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "feature": "geo_distance_km",
+      "mean_abs_shap": 0.01779,
+      "rank": 1
+    },
+    {
+      "n": 699960,
+      "feature": "distance_km",
+      "mean_abs_shap": 0.02323,
+      "rank": 2
+    },
+    {
+      "n": 699960,
+      "feature": "transaction_day",
+      "mean_abs_shap": 0.12672,
+      "rank": 3
+    },
+    {
+      "n": 699960,
+      "feature": "active_flags",
+      "mean_abs_shap": 0.13681,
+      "rank": 4
+    },
+    {
+      "n": 699960,
+      "feature": "zip_fraud_rate",
+      "mean_abs_shap": 0.07513,
+      "rank": 5
+    },
+    {
+      "n": 699960,
+      "feature": "transaction_hour",
+      "mean_abs_shap": 0.0248,
+      "rank": 6
+    },
+    {
+      "n": 699960,
+      "feature": "amount_usd",
+      "mean_abs_shap": 0.13848,
+      "rank": 7
+    },
+    {
+      "n": 699960,
+      "feature": "velocity_1h",
+      "mean_abs_shap": 0.00905,
+      "rank": 8
+    },
+    {
+      "n": 699960,
+      "feature": "velocity_24h",
+      "mean_abs_shap": 0.05526,
+      "rank": 9
+    },
+    {
+      "n": 699960,
+      "feature": "account_balance_usd",
+      "mean_abs_shap": 0.03223,
+      "rank": 10
+    },
+    {
+      "n": 699960,
+      "feature": "browser_fingerprint_flag",
+      "mean_abs_shap": 0.03846,
+      "rank": 11
+    },
+    {
+      "n": 699960,
+      "feature": "ip_risk_score",
+      "mean_abs_shap": 0.09291,
+      "rank": 12
+    },
+    {
+      "n": 699960,
+      "feature": "avg_transaction_amount",
+      "mean_abs_shap": 0.13362,
+      "rank": 13
+    },
+    {
+      "n": 699960,
+      "feature": "merchant_category",
+      "mean_abs_shap": 0.06852,
+      "rank": 14
+    },
+    {
+      "n": 699960,
+      "feature": "device_type",
+      "mean_abs_shap": 0.01656,
+      "rank": 15
+    },
+    {
+      "n": 699960,
+      "feature": "account_age_days",
+      "mean_abs_shap": 0.00882,
+      "rank": 16
+    },
+    {
+      "n": 699960,
+      "feature": "time_since_last_txn_s",
+      "mean_abs_shap": 0.08107,
+      "rank": 17
+    },
+    {
+      "n": 699960,
+      "feature": "merchant_id",
+      "mean_abs_shap": 0.02455,
+      "rank": 18
+    },
+    {
+      "n": 699960,
+      "feature": "auth_method",
+      "mean_abs_shap": 0.00533,
+      "rank": 19
+    },
+    {
+      "n": 699960,
+      "feature": "merchant_risk_score",
+      "mean_abs_shap": 0.07772,
+      "rank": 20
+    },
+    {
+      "n": 699960,
+      "feature": "session_duration_s",
+      "mean_abs_shap": 0.01156,
+      "rank": 21
+    },
+    {
+      "n": 699960,
+      "feature": "credit_score",
+      "mean_abs_shap": 0.03606,
+      "rank": 22
+    },
+    {
+      "n": 699960,
+      "feature": "customer_age_years",
+      "mean_abs_shap": 0.06728,
+      "rank": 23
+    },
+    {
+      "n": 699960,
+      "feature": "failed_attempts_24h",
+      "mean_abs_shap": 0.08738,
+      "rank": 24
+    }
+  ]
+}

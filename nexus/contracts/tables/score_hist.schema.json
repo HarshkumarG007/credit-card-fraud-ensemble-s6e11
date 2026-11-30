@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:table:score_hist",
+  "title": "Table: score_hist (T11)",
+  "type": "object",
+  "required": ["rows"],
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["class", "bin_low", "bin_high", "count"],
+        "additionalProperties": false,
+        "properties": {
+          "class": { "type": "string", "enum": ["fraud", "non_fraud"] },
+          "bin_low": { "type": "number", "minimum": 0, "maximum": 1 },
+          "bin_high": { "type": "number", "minimum": 0, "maximum": 1 },
+          "count": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

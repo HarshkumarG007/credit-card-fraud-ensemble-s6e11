@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:table:archetypes",
+  "title": "Table: archetypes (T05)",
+  "type": "object",
+  "required": ["rows"],
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["n", "cluster", "fraud_rate", "stability_ari"],
+        "additionalProperties": false,
+        "properties": {
+          "n": { "type": "integer", "minimum": 50 },
+          "cluster": { "type": "integer", "minimum": 0 },
+          "fraud_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+          "stability_ari": { "type": "number", "minimum": -1, "maximum": 1 }
+        }
+      }
+    }
+  }
+}

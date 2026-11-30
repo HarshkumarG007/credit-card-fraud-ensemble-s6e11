@@ -1,0 +1,593 @@
+openapi: "3.1.0"
+info:
+  title: NEXUS Fraud Intelligence API
+  version: "1.0.0"
+  description: |
+    Read-only research API serving aggregate statistics from the NEXUS bundle.
+    Every cell in every table has n >= 50. No ids, per-row values or raw coordinates are exposed.
+    /simulate responses always carry label "SIMULATION" and the surrogate's measured OOF AUC.
+    Contract routes prioritize static sub-paths (/features/graph, /models/graph, /models/correlations)
+    ahead of parameterized routes (/features/{name}, /models/{model_id}).
+  contact:
+    name: NEXUS Engineering
+servers:
+  - url: http://127.0.0.1:8001/api/v1
+    description: Local development
+
+components:
+  headers:
+    X-Bundle-Version:
+      description: Semantic version of the loaded bundle
+      schema: { type: string }
+    X-Bundle-Hash:
+      description: SHA-256 hex digest of manifest.json
+      schema: { type: string }
+    ETag:
+      description: Strong ETag derived from manifest hash
+      schema: { type: string }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:    { type: string }
+            message: { type: string }
+            detail:  { type: string }
+    PaginationParams:
+      type: object
+      properties:
+        limit:  { type: integer, minimum: 1, maximum: 100, default: 20 }
+        cursor: { type: string }
+
+  responses:
+    BundleError:
+      description: Bundle missing or tampered — fail closed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Service health, bundle integrity and uptime
+      tags: [Infrastructure]
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Bundle-Version: { $ref: '#/components/headers/X-Bundle-Version' }
+            X-Bundle-Hash:    { $ref: '#/components/headers/X-Bundle-Hash' }
+            ETag:             { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, bundle_version, bundle_hash, gate_version, uptime_s]
+                properties:
+                  status:         { type: string, enum: [ok] }
+                  bundle_version: { type: string }
+                  bundle_hash:    { type: string }
+                  gate_version:   { type: string }
+                  uptime_s:       { type: number }
+        "503": { $ref: '#/components/responses/BundleError' }
+
+  /overview:
+    get:
+      operationId: getOverview
+      summary: Dataset facts, headline metrics, progression series and discovery counts
+      tags: [Overview]
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Bundle-Version: { $ref: '#/components/headers/X-Bundle-Version' }
+            X-Bundle-Hash:    { $ref: '#/components/headers/X-Bundle-Hash' }
+            ETag:             { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dataset, headline, progression, discovery_counts]
+                properties:
+                  dataset:
+                    type: object
+                    properties:
+                      train_rows:  { type: integer }
+                      test_rows:   { type: integer }
+                      fraud_cases: { type: integer }
+                      fraud_prior: { type: number }
+                      features:    { type: integer }
+                  headline:
+                    type: object
+                    properties:
+                      slot1_oof_auc:   { type: number }
+                      slot1_oof_prauc: { type: number }
+                      best_single_auc: { type: number }
+                  progression:
+                    type: array
+                    items:
+                      type: object
+                      required: [stage, oof_auc]
+                      properties:
+                        stage:   { type: string }
+                        oof_auc: { type: number }
+                  discovery_counts:
+                    type: object
+                    properties:
+                      Validated:    { type: integer }
+                      Exploratory:  { type: integer }
+                      Rejected:     { type: integer }
+                      Inconclusive: { type: integer }
+
+  /uncertainty:
+    get:
+      operationId: getUncertainty
+      summary: Confidence intervals and standard errors for final candidates
+      tags: [Overview]
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Bundle-Version: { $ref: '#/components/headers/X-Bundle-Version' }
+            X-Bundle-Hash:    { $ref: '#/components/headers/X-Bundle-Hash' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidates]
+                properties:
+                  candidates:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, oof_auc, ci_low, ci_high, se]
+                      properties:
+                        name:    { type: string }
+                        oof_auc: { type: number }
+                        ci_low:  { type: number }
+                        ci_high: { type: number }
+                        se:      { type: number }
+
+  /discoveries:
+    get:
+      operationId: listDiscoveries
+      summary: Paginated discovery feed with filters
+      tags: [Discoveries]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [Validated, Exploratory, Rejected, Inconclusive] }
+        - in: query
+          name: track
+          schema: { type: string, pattern: "^T(0[1-9]|1[0-2])$" }
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Bundle-Version: { $ref: '#/components/headers/X-Bundle-Version' }
+            X-Bundle-Hash:    { $ref: '#/components/headers/X-Bundle-Hash' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: 'discovery.schema.json' }
+                  next_cursor: { type: ["string","null"] }
+
+  /discoveries/{id}:
+    get:
+      operationId: getDiscovery
+      summary: Full discovery record with evidence
+      tags: [Discoveries]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: "^D[0-9]{3}$" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: 'discovery.schema.json' }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /features:
+    get:
+      operationId: listFeatures
+      summary: All features with headline signal metrics
+      tags: [Features]
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Bundle-Version: { $ref: '#/components/headers/X-Bundle-Version' }
+            X-Bundle-Hash:    { $ref: '#/components/headers/X-Bundle-Hash' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [features]
+                properties:
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, type, univariate_auc, mi, n]
+                      properties:
+                        name:           { type: string }
+                        type:           { type: string, enum: [numeric, categorical, flag] }
+                        univariate_auc: { type: number }
+                        mi:             { type: number }
+                        n:              { type: integer, minimum: 50 }
+
+  /features/graph:
+    get:
+      operationId: getFeatureGraph
+      summary: Feature interaction graph nodes and edges
+      tags: [Features]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, edges]
+                properties:
+                  nodes: { type: array }
+                  edges: { type: array }
+
+  /features/{name}:
+    get:
+      operationId: getFeature
+      summary: Feature detail — bins, fraud-rate curve, codebook, shift, SHAP summary
+      tags: [Features]
+      parameters:
+        - in: path
+          name: name
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  bins: { type: array }
+                  shap_summary: { type: array }
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /models:
+    get:
+      operationId: listModels
+      summary: All 45 models with family, view and OOF AUC
+      tags: [Models]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models]
+                properties:
+                  models:
+                    type: array
+                    items:
+                      type: object
+                      required: [model_id, name, family, view, oof_auc, n]
+                      properties:
+                        model_id: { type: string, pattern: "^M[0-9]{2}$" }
+                        name:     { type: string }
+                        family:   { type: string }
+                        view:     { type: string }
+                        oof_auc:  { type: number }
+                        n:        { type: integer, minimum: 50 }
+
+  /models/graph:
+    get:
+      operationId: getModelGraph
+      summary: Model diversity graph nodes and edges (for 3D Intelligence Core)
+      tags: [Models]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, edges]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [model_id, family, oof_auc]
+                      properties:
+                        model_id: { type: string, pattern: "^M[0-9]{2}$" }
+                        family:   { type: string }
+                        oof_auc:  { type: number }
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, target, correlation]
+                      properties:
+                        source:      { type: string }
+                        target:      { type: string }
+                        correlation: { type: number }
+
+  /models/correlations:
+    get:
+      operationId: getModelCorrelations
+      summary: Spearman correlation matrix across 45 models
+      tags: [Models]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [model_names, matrix]
+                properties:
+                  model_names: { type: array, items: { type: string } }
+                  matrix:      { type: array, items: { type: array, items: { type: number } } }
+
+  /models/{model_id}:
+    get:
+      operationId: getModel
+      summary: Single model detail
+      tags: [Models]
+      parameters:
+        - in: path
+          name: model_id
+          required: true
+          schema: { type: string, pattern: "^M[0-9]{2}$" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        "404": { $ref: '#/components/responses/NotFound' }
+
+  /ensemble:
+    get:
+      operationId: getEnsemble
+      summary: Ensemble strategies, weights and pruning curve
+      tags: [Models]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [strategies, pruning_curve]
+                properties:
+                  strategies:    { type: array }
+                  pruning_curve: { type: array }
+
+  /archetypes:
+    get:
+      operationId: listArchetypes
+      summary: Fraud behavioural clusters with sizes and stability
+      tags: [Archetypes]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [clusters]
+                properties:
+                  clusters: { type: array }
+
+  /archetypes/terrain:
+    get:
+      operationId: getArchetypeTerrain
+      summary: Aggregated density grid for 3D terrain (n >= 50 per cell)
+      tags: [Archetypes]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grid]
+                properties:
+                  grid: { type: array }
+
+  /errors/segments:
+    get:
+      operationId: getHardSegments
+      summary: Hard-miss segments with CI — where does Slot 1 miss fraud?
+      tags: [Errors]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [segments]
+                properties:
+                  segments: { type: array }
+
+  /calibration:
+    get:
+      operationId: getCalibration
+      summary: Reliability curves by model and subgroup
+      tags: [Calibration]
+      parameters:
+        - in: query
+          name: model
+          schema: { type: string }
+        - in: query
+          name: subgroup
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [curves]
+                properties:
+                  curves: { type: array }
+
+  /operating/histograms:
+    get:
+      operationId: getScoreHistograms
+      summary: Per-class score histograms (1000 bins) for threshold analysis
+      tags: [Operating]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fraud, non_fraud]
+                properties:
+                  fraud:     { type: array, items: { type: object } }
+                  non_fraud: { type: array, items: { type: object } }
+
+  /operating/tiers:
+    get:
+      operationId: getOperatingTiers
+      summary: Top-K alert tier table (precision, recall, F1, lift)
+      tags: [Operating]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tiers]
+                properties:
+                  tiers: { type: array }
+
+  /validity:
+    get:
+      operationId: getValidity
+      summary: Leakage audits and rejected hypotheses
+      tags: [Validity]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [leakage_audits, rejected]
+                properties:
+                  leakage_audits: { type: array }
+                  rejected:       { type: array }
+
+  /simulate:
+    post:
+      operationId: postSimulate
+      summary: |
+        Transparent additive surrogate score for a user-supplied scenario.
+        ALWAYS returns label "SIMULATION". This is NOT the 45-model stack.
+        Inputs are user-entered hypothetical values, never dataset rows.
+      tags: [Simulator]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [features]
+              properties:
+                features:
+                  type: object
+                  description: 24 raw feature values (validated against ranges in simulator table)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [label, model, surrogate_oof_auc, score, percentile, contributions, notes]
+                properties:
+                  label:             { type: string, enum: [SIMULATION] }
+                  model:             { type: string, const: "transparent additive surrogate (not the 45-model stack)" }
+                  surrogate_oof_auc: { type: number }
+                  score:             { type: number, minimum: 0, maximum: 1 }
+                  percentile:        { type: number, minimum: 0, maximum: 100 }
+                  contributions:
+                    type: array
+                    items:
+                      type: object
+                      required: [feature, bin, logit]
+                      properties:
+                        feature: { type: string }
+                        bin:     { type: string }
+                        logit:   { type: number }
+                  notes:             { type: array, items: { type: string } }
+        "422":
+          description: Input validation error (feature out of range)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /report/export:
+    post:
+      operationId: postReportExport
+      summary: Export bookmarked discoveries as a Markdown report
+      tags: [Report]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [discovery_ids]
+              properties:
+                discovery_ids:
+                  type: array
+                  items: { type: string, pattern: "^D[0-9]{3}$" }
+                  minItems: 1
+                  maxItems: 20
+      responses:
+        "200":
+          description: OK — Markdown report
+          content:
+            text/markdown:
+              schema: { type: string }

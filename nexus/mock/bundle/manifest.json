@@ -1,0 +1,204 @@
+{
+  "bundle_version": "0.1.0",
+  "is_mock": true,
+  "generated_at": "2026-11-30T08:00:22.555460+00:00",
+  "git_commit": "d65fbba",
+  "input_hashes": {
+    "train_csv": "0000000000000000000000000000000000000000000000000000000000000000",
+    "test_csv": "0000000000000000000000000000000000000000000000000000000000000000",
+    "external_csv": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "tables": [
+    {
+      "name": "uncertainty",
+      "path": "uncertainty.json",
+      "kind": "cell",
+      "rows": 3,
+      "sha256": "e787b0884af7c42e2c1f6ec37975e43d5b522cb3ddf7193cc4a423d6398a87d1",
+      "k_min": 50
+    },
+    {
+      "name": "models",
+      "path": "models.json",
+      "kind": "cell",
+      "rows": 45,
+      "sha256": "6864611bed3ec244edbf579eded04664aef5a37ebfc40fe631558c128edb5ab8",
+      "k_min": 50
+    },
+    {
+      "name": "model_graph",
+      "path": "model_graph.json",
+      "kind": "meta",
+      "rows": 0,
+      "sha256": "850f370ff1a92945311c7b9732ee2363cae6f7724604e67797be5024f558f65a",
+      "k_min": 50
+    },
+    {
+      "name": "corr_matrix",
+      "path": "corr_matrix.json",
+      "kind": "meta",
+      "rows": 0,
+      "sha256": "0d06b00d3e8a5d6b5cbf537fa5dc0378235ed9a12671430d89e01d23b4438589",
+      "k_min": 50
+    },
+    {
+      "name": "ensemble",
+      "path": "ensemble.json",
+      "kind": "meta",
+      "rows": 0,
+      "sha256": "6d4fda9ca085b2d505f4d0a14ea321be38df701152ff6e17ed7587182e259e69",
+      "k_min": 50
+    },
+    {
+      "name": "features",
+      "path": "features.json",
+      "kind": "cell",
+      "rows": 24,
+      "sha256": "7e892957b3c710a5683a3633c272aee1e03c1b6bc7d484f76654e895fd66bcdf",
+      "k_min": 50
+    },
+    {
+      "name": "codebooks",
+      "path": "codebooks.json",
+      "kind": "cell",
+      "rows": 13,
+      "sha256": "0675660c1375214a7d743b5f5f4fddec4c6c81b80e5f3cd381edcd79e396029e",
+      "k_min": 50
+    },
+    {
+      "name": "shift",
+      "path": "shift.json",
+      "kind": "cell",
+      "rows": 2,
+      "sha256": "9eb968075d8443a61ed3930dc82654a1fdb61a184553f75f493ab8359a9b62a4",
+      "k_min": 50
+    },
+    {
+      "name": "interactions",
+      "path": "interactions.json",
+      "kind": "cell",
+      "rows": 66,
+      "sha256": "ef2aeb1b563aed36cde585f6a4dd3cb9d77effdca89a8aec79c5bf692728346f",
+      "k_min": 50
+    },
+    {
+      "name": "archetypes",
+      "path": "archetypes.json",
+      "kind": "cell",
+      "rows": 5,
+      "sha256": "2cb3fee2529a345e98f8a8f492eba461222a30513ffe0a8610a10766ff321515",
+      "k_min": 50
+    },
+    {
+      "name": "terrain",
+      "path": "terrain.json",
+      "kind": "cell",
+      "rows": 100,
+      "sha256": "dff7c8693966eaf193bf3e62589971d649fed24ad00bdca272f68647455df957",
+      "k_min": 50
+    },
+    {
+      "name": "hard_segments",
+      "path": "hard_segments.json",
+      "kind": "cell",
+      "rows": 8,
+      "sha256": "fcc17079db24e68ddedebdc20b2ea293b58b0fb85b278f7998f88af23e7cd20f",
+      "k_min": 50
+    },
+    {
+      "name": "calibration",
+      "path": "calibration.json",
+      "kind": "cell",
+      "rows": 120,
+      "sha256": "5d70bbe84b57c3ff9c32e5047eab4291f587554e8b344cc7c8a8493cdcb02a3d",
+      "k_min": 50
+    },
+    {
+      "name": "score_hist",
+      "path": "score_hist.json",
+      "kind": "meta",
+      "rows": 2000,
+      "sha256": "1500e7b90859f9767f6d91d7a0c531fdd55b39802df9edc72c115c23102d8913",
+      "k_min": 50
+    },
+    {
+      "name": "operating",
+      "path": "operating.json",
+      "kind": "cell",
+      "rows": 5,
+      "sha256": "eca871afbef41bca8e293f511db7024f75c86f99b10a311f210bea3f7dec4493",
+      "k_min": 50
+    },
+    {
+      "name": "validity",
+      "path": "validity.json",
+      "kind": "cell",
+      "rows": 3,
+      "sha256": "524a6dbf609be3a3af8b76b4a1fc49aeeab0b4188fd8225d8e9ce588fc80ef27",
+      "k_min": 50
+    },
+    {
+      "name": "rejected",
+      "path": "rejected.json",
+      "kind": "cell",
+      "rows": 3,
+      "sha256": "6924add6078857affb945dc23556eb916808739888b67000609d65a2d5a06244",
+      "k_min": 50
+    },
+    {
+      "name": "simulator",
+      "path": "simulator.json",
+      "kind": "cell",
+      "rows": 240,
+      "sha256": "7fe0caf5907256d0d37c4ff885bd149809f1818224162d7d45f15ec97f5f97c9",
+      "k_min": 50
+    },
+    {
+      "name": "shap_summary",
+      "path": "shap_summary.json",
+      "kind": "cell",
+      "rows": 24,
+      "sha256": "3dbd06b44f6df4dfc6aa911b1b349063198ee6920be511b72408e25790455024",
+      "k_min": 50
+    },
+    {
+      "name": "discoveries",
+      "path": "discoveries.json",
+      "kind": "meta",
+      "rows": 4,
+      "sha256": "ad7a72234d399d57d422f8697c6e5a87bda144f06fba5c0120ef4c4c8d44ef62",
+      "k_min": 50
+    }
+  ],
+  "discoveries": [
+    {
+      "id": "D001",
+      "status": "Validated"
+    },
+    {
+      "id": "D002",
+      "status": "Exploratory"
+    },
+    {
+      "id": "D003",
+      "status": "Rejected"
+    },
+    {
+      "id": "D004",
+      "status": "Inconclusive"
+    }
+  ],
+  "gate": {
+    "passed": true,
+    "version": "1.1.0",
+    "checks": [
+      "manifest_schema_draft2020_12",
+      "table_schemas_draft2020_12",
+      "k_min_50",
+      "forbidden_keys",
+      "causal_language_lint",
+      "sha256_integrity",
+      "size_caps"
+    ]
+  }
+}

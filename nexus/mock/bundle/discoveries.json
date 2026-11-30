@@ -1,0 +1,197 @@
+{
+  "note": "Mock discoveries covering all 4 rubric states (zero competition data)",
+  "records": [
+    {
+      "discovery_id": "D001",
+      "track": "T01",
+      "title": "Finite discrete value pools across numeric features (mock)",
+      "question": "Do numeric features sample repeated discrete codebooks shared with external data?",
+      "hypothesis_ref": "0000000000000000000000000000000000000000000000000000000000000000",
+      "method": "Mock collision-rate & external value overlap summary with bootstrap intervals.",
+      "inputs": [
+        {
+          "name": "mock_codebooks",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 0.9852,
+        "ci_low": 0.9841,
+        "ci_high": 0.9863,
+        "unit": "repetition_rate"
+      },
+      "test": {
+        "statistic": 412.5,
+        "p": 0.0,
+        "q": 0.0,
+        "family": "T01_codebooks"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 1.0
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Pre-registered direction, BH-FDR q < 0.05, 5/5 fold consistency, all cells n >= 50.",
+      "evidence": [
+        {
+          "table": "codebooks",
+          "key": "amount_usd"
+        }
+      ],
+      "caveat": "Mock UI data for a synthetic benchmark; observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T08:00:22.555460+00:00",
+      "git_commit": "d65fbba"
+    },
+    {
+      "discovery_id": "D002",
+      "track": "T05",
+      "title": "Behavioral fraud clusters along velocity and ticket size (mock)",
+      "question": "Do mock fraud observations group into stable latent clusters under BIC selection?",
+      "hypothesis_ref": "0000000000000000000000000000000000000000000000000000000000000000",
+      "method": "GMM clustering over standardized aggregates with bootstrap adjusted Rand index.",
+      "inputs": [
+        {
+          "name": "mock_archetypes",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "n": 11689,
+      "effect": {
+        "value": 0.742,
+        "ci_low": 0.65,
+        "ci_high": 0.82,
+        "unit": "bootstrap_ari"
+      },
+      "test": {
+        "statistic": 19.4,
+        "p": 0.002,
+        "q": 0.008,
+        "family": "T05_archetypes"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.78
+      },
+      "stability": {
+        "folds_passing": 3,
+        "folds_total": 5
+      },
+      "status": "Exploratory",
+      "status_rationale": "Signal present on discovery split; fold stability below 4/5 validation bar.",
+      "evidence": [
+        {
+          "table": "archetypes",
+          "key": "cluster_0"
+        }
+      ],
+      "caveat": "Mock UI data for a synthetic benchmark; observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T08:00:22.555460+00:00",
+      "git_commit": "d65fbba"
+    },
+    {
+      "discovery_id": "D003",
+      "track": "T10",
+      "title": "Dense collinear ratio transform group underperforms baseline (mock)",
+      "question": "Does appending pairwise collinear ratio blocks improve 5-fold ROC-AUC?",
+      "hypothesis_ref": "0000000000000000000000000000000000000000000000000000000000000000",
+      "method": "5-fold paired comparison against baseline raw 24-feature LightGBM.",
+      "inputs": [
+        {
+          "name": "mock_rejected",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": -0.000371,
+        "ci_low": -0.00051,
+        "ci_high": -0.00023,
+        "unit": "auc_delta"
+      },
+      "test": {
+        "statistic": -5.12,
+        "p": 0.001,
+        "q": 0.004,
+        "family": "T10_ablations"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.95
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Rejected",
+      "status_rationale": "Confidence interval excludes positive threshold; consistently degrades generalization.",
+      "evidence": [
+        {
+          "table": "rejected",
+          "key": "View_B_alone"
+        }
+      ],
+      "caveat": "Mock UI data for a synthetic benchmark; negative ablation result, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T08:00:22.555460+00:00",
+      "git_commit": "d65fbba"
+    },
+    {
+      "discovery_id": "D004",
+      "track": "T12",
+      "title": "Narrow rank-margin between top two candidate blends (mock)",
+      "question": "Does Slot 1 exceed Slot 2 by more than empirical model noise floor?",
+      "hypothesis_ref": "0000000000000000000000000000000000000000000000000000000000000000",
+      "method": "Paired bootstrap test over aligned candidate OOF score distributions.",
+      "inputs": [
+        {
+          "name": "mock_uncertainty",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 5.1e-05,
+        "ci_low": -2e-05,
+        "ci_high": 0.00012,
+        "unit": "auc_delta"
+      },
+      "test": {
+        "statistic": 1.42,
+        "p": 0.155,
+        "q": 0.31,
+        "family": "T12_uncertainty"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.55
+      },
+      "stability": {
+        "folds_passing": 2,
+        "folds_total": 5
+      },
+      "status": "Inconclusive",
+      "status_rationale": "Confidence interval spans zero and observed fold stability is insufficient.",
+      "evidence": [
+        {
+          "table": "uncertainty",
+          "key": "Slot1_F1_Pruned_RankLogit"
+        }
+      ],
+      "caveat": "Mock UI data for a synthetic benchmark; statistical proximity, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T08:00:22.555460+00:00",
+      "git_commit": "d65fbba"
+    }
+  ]
+}

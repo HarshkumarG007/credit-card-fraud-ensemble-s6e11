@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:table:features",
+  "title": "Table: features (T03)",
+  "type": "object",
+  "required": ["rows"],
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["n", "name", "type_", "univariate_auc", "mi"],
+        "additionalProperties": false,
+        "properties": {
+          "n": { "type": "integer", "minimum": 50 },
+          "name": { "type": "string", "minLength": 1 },
+          "type_": { "type": "string", "enum": ["numeric", "categorical", "flag"] },
+          "univariate_auc": { "type": "number", "minimum": 0, "maximum": 1 },
+          "mi": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

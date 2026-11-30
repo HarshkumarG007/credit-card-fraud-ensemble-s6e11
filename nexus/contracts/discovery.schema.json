@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:discovery",
+  "title": "NEXUS Discovery Record",
+  "description": "One entry in the discovery registry. Every field is required. Caveat must state: synthetic benchmark; association, not causation.",
+  "type": "object",
+  "required": ["id","track","title","question","hypothesis_ref","method","inputs","n","effect","test","replication","stability","status","status_rationale","evidence","caveat","post_hoc","created_at","git_commit"],
+  "additionalProperties": false,
+  "properties": {
+    "id":               {"type": "string", "pattern": "^D[0-9]{3}$"},
+    "track":            {"type": "string", "pattern": "^T(0[1-9]|1[0-2])$"},
+    "title":            {"type": "string", "minLength": 5},
+    "question":         {"type": "string", "minLength": 10},
+    "hypothesis_ref":   {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the hypotheses.yaml entry at time of pre-registration"},
+    "method":           {"type": "string", "minLength": 10},
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name","sha256"],
+        "properties": {
+          "name":   {"type": "string"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "n":    {"type": "integer", "minimum": 50},
+    "effect": {
+      "type": "object",
+      "required": ["value","ci_low","ci_high","unit"],
+      "properties": {
+        "value":   {"type": "number"},
+        "ci_low":  {"type": "number"},
+        "ci_high": {"type": "number"},
+        "unit":    {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "test": {
+      "type": "object",
+      "required": ["statistic","p","q","family"],
+      "properties": {
+        "statistic": {"type": "number"},
+        "p":         {"type": "number", "minimum": 0, "maximum": 1},
+        "q":         {"type": "number", "minimum": 0, "maximum": 1},
+        "family":    {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "replication": {
+      "type": "object",
+      "required": ["split","direction_match","effect_ratio"],
+      "properties": {
+        "split":         {"type": "string"},
+        "direction_match": {"type": "boolean"},
+        "effect_ratio":  {"type": ["number","null"]}
+      },
+      "additionalProperties": false
+    },
+    "stability": {
+      "type": "object",
+      "required": ["folds_passing","folds_total"],
+      "properties": {
+        "folds_passing": {"type": "integer", "minimum": 0, "maximum": 5},
+        "folds_total":   {"type": "integer", "enum": [5]}
+      },
+      "additionalProperties": false
+    },
+    "status":           {"type": "string", "enum": ["Validated","Exploratory","Rejected","Inconclusive"]},
+    "status_rationale": {"type": "string", "minLength": 10},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["table","key"],
+        "properties": {
+          "table": {"type": "string"},
+          "key":   {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "caveat":     {"type": "string", "minLength": 20},
+    "post_hoc":   {"type": "boolean"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "git_commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"}
+  }
+}

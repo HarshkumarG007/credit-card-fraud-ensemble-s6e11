@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:table:terrain",
+  "title": "Table: terrain (T05)",
+  "type": "object",
+  "required": ["rows"],
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["n", "x", "y", "density", "fraud_rate"],
+        "additionalProperties": false,
+        "properties": {
+          "n": { "type": "integer", "minimum": 50 },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "density": { "type": "number", "minimum": 0 },
+          "fraud_rate": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    }
+  }
+}

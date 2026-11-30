@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:table:codebooks",
+  "title": "Table: codebooks (T01)",
+  "type": "object",
+  "required": ["rows"],
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["n", "feature", "unique_count", "collision_rate", "orig_overlap"],
+        "additionalProperties": false,
+        "properties": {
+          "n": { "type": "integer", "minimum": 50 },
+          "feature": { "type": "string", "minLength": 1 },
+          "unique_count": { "type": "integer", "minimum": 1 },
+          "collision_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+          "orig_overlap": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    }
+  }
+}

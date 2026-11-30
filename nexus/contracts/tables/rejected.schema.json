@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus:table:rejected",
+  "title": "Table: rejected (T10)",
+  "type": "object",
+  "required": ["rows"],
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["n", "experiment", "delta", "root_cause", "folds"],
+        "additionalProperties": false,
+        "properties": {
+          "n": { "type": "integer", "minimum": 50 },
+          "experiment": { "type": "string", "minLength": 1 },
+          "delta": { "type": "number" },
+          "root_cause": { "type": "string", "minLength": 1 },
+          "folds": { "type": "integer", "minimum": 1, "maximum": 5 }
+        }
+      }
+    }
+  }
+}

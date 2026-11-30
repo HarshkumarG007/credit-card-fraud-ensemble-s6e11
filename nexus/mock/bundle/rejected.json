@@ -1,0 +1,25 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "experiment": "View_B_alone",
+      "delta": -0.00012,
+      "root_cause": "Redundant signals with View_D pruned feature mask",
+      "folds": 5
+    },
+    {
+      "n": 699960,
+      "experiment": "GSAP_polish_v1",
+      "delta": -8e-05,
+      "root_cause": "exceeded GPU millisecond budget on integrated laptop",
+      "folds": 5
+    },
+    {
+      "n": 699960,
+      "experiment": "PostgreSQL_backend",
+      "delta": -1e-05,
+      "root_cause": "Single-user static bundle; DuckDB views avoid server state",
+      "folds": 5
+    }
+  ]
+}
