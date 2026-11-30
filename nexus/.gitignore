@@ -1,0 +1,36 @@
+# NEXUS — gitignore
+# Competition environment (never touched by NEXUS)
+# NEXUS virtual environment
+.venv/
+
+# Node
+node_modules/
+web/node_modules/
+web/dist/
+
+# Staging artifacts (pre-gate; never committed)
+artifacts/staging/
+
+# Generated bundle (committed only after gate passes)
+# artifacts/bundle/   <- intentionally tracked after gate passes
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs and temp
+*.log
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Reference models (large; not committed)
+artifacts/staging/ref_models/

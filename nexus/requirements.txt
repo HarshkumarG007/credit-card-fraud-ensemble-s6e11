@@ -1,0 +1,31 @@
+# NEXUS Python dependencies — separate from competition venv (ADR-023 / C7)
+# Aligned to exact Python 3.13.5 verified wheel versions; install into nexus/.venv:
+#   python -m venv nexus/.venv
+#   nexus\.venv\Scripts\Activate.ps1
+#   python -m pip install -r nexus/requirements.txt
+#
+# Every package below uses an OSI-approved licence.
+
+# Core serving
+fastapi==0.118.0          # MIT
+uvicorn==0.37.0           # BSD-3-Clause
+pydantic==2.12.0          # MIT
+httpx==0.28.1             # BSD-3-Clause
+
+# Data & analysis
+numpy==2.2.4              # BSD-3-Clause
+pandas==2.3.3             # BSD-3-Clause
+scipy==1.15.2             # BSD-3-Clause
+scikit-learn==1.6.1       # BSD-3-Clause
+lightgbm==4.6.0           # MIT
+duckdb==2.0.1             # MIT
+
+# Research utilities
+pyyaml==6.0.3             # MIT
+jsonschema==4.25.1        # MIT
+psutil==7.0.0             # BSD-3-Clause
+
+# Testing & linting
+pytest==9.1.1             # MIT
+pytest-asyncio==1.4.0     # Apache-2.0
+ruff==0.16.1              # MIT
