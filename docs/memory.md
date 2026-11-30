@@ -1,7 +1,7 @@
 # Project Context & Persistent Memory Log (`playground-series-s6e11`)
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v8 · last updated 2026-11-29 · **v2.0.0-nexus FROZEN + NEXUS v2.1 Complete (Milestones 1–5, nexus-v2.1 `7cb9639`)**
+- **Status:** v9 · last updated 2026-11-30 · **v2.0.0-nexus FROZEN + NEXUS Wave-4 Security Hardening COMPLETE (`nexus/dev` `2b5a38c`, GATE_VERSION=1.2.0, 42 pytest, 3 Vitest)**
 - **Related:** [task.md](task.md) · [decisions.md](decisions.md) · [rules.md](rules.md) · [PRD.md](PRD.md) · [methodology.md](methodology.md)
 
 ---
@@ -124,6 +124,32 @@ Phase 11 publication steps (see [phase11_publication_checklist.md](phase11_publi
 2. **Confirm competition closure & record Private LB outcome (`M6-6`):** Log final Private LB score and rank in `memory.md §2` and `task.md` after reveal.
 3. **Publish frozen v2.0.0 tag & GitHub release (without v2.1 changes):** Push `v2.0.0-nexus` (and `nexus-workbench` if authorized), then create the GitHub Release attaching `artifacts/nexus-workbench-release.zip` and documenting its SHA-256.
 4. **Post-release v2.1 governance decision (separate authorization):** Decide whether to merge `nexus-v2.1` (`7cb9639` + docs) to `main` or preserve `nexus-v2.1` as the showcase research branch.
+
+## 10. NEXUS Wave-4 Security Hardening (`2026-11-30`, `nexus/dev` commit `2b5a38c`)
+
+**Security hardening cycle completed** — white-box audit + black-box fuzzing + grey-box integration probing + red/black-hat adversarial analysis + white-hat remediation. 12 SEC- findings (SEC-01..SEC-12) fully remediated, regression-tested, and committed.
+
+| Metric | Result |
+|---|---|
+| `GATE_VERSION` | `1.2.0` |
+| pytest (nexus/) | 42/42 ✅ |
+| Vitest (nexus/web/) | 3/3 ✅ |
+| ruff check nexus/ | 0 errors ✅ |
+| Playwright E2E | N1+N4 desktop+mobile PASS ✅ |
+| CI pipeline pytest | 9/9 (`not requires_kaggle_data`) ✅ |
+| CI workbench pytest | 11/11 (`not requires_workbench_artifacts`) ✅ |
+| Git commit | `nexus/dev` `2b5a38c` — 40 files, 5255 ins, 4057 del |
+
+**Key hardening highlights:**
+- Pure ASGI `NexusSecurityMiddleware` (streaming body cap, negative `Content-Length` → 400, thread-safe rate limiter, RFC-9110 ETag, CSP/Permissions-Policy)
+- `load_json_strict()`: rejects `NaN`/`Infinity` and duplicate JSON keys
+- `MAX_JSON_DEPTH=64` iterative tree walker (DoS/traversal fix)
+- Wildcard CORS guard + trusted-proxy CIDR-aware XFF resolution
+- `StrictFloat|StrictInt` feature inputs (blocks `bool` coercion)
+- Cross-table AUC consistency gate + `score_hist` K_MIN suppression
+- `docs/nexus/qa_security_audit.md` — full 12-finding SEC-01..SEC-12 dossier
+
+**Pending (~2026-12-05T17:52Z quota reset):** Wave-4 live adversarial re-verification via `red_black_hat_specialist` + `black_box_specialist` subagents (all regressions already covered in 42-test suite).
 
 ## 9. Clean-Room NEXUS Agentic N0–N1 Execution Log (`2026-11-30`, Pre-Freeze)
 
