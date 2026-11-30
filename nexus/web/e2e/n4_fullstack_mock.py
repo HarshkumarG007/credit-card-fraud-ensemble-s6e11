@@ -8,6 +8,7 @@ POST /api/v1/report/export, asserting 0 console/page/HTTP errors.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -36,10 +37,14 @@ def _wait_ready(url: str, timeout_s: float = 20.0) -> None:
 
 def main() -> int:
     npm_cmd = shutil.which("npm.cmd") or shutil.which("npm") or "npm"
+    env_api = os.environ.copy()
+    env_api["NEXUS_BUNDLE_DIR"] = str(ROOT / "nexus" / "mock" / "bundle")
+    env_api["NEXUS_REQUIRE_REAL_DATA"] = "false"
 
     api_proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "nexus.api.app.main:app", "--host", "127.0.0.1", "--port", "8001"],
         cwd=str(ROOT),
+        env=env_api,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -67,8 +72,9 @@ def main() -> int:
             page.on("pageerror", lambda e: page_errors.append(str(e)))
             page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
 
-            page.goto("http://127.0.0.1:4174/?mode=api", wait_until="networkidle")
+            page.goto("http://127.0.0.1:4174/", wait_until="networkidle")
             page.get_by_text("API CONNECTED (MOCK)").wait_for()
+            page.locator('[data-data-status="DEMO"]').first.wait_for()
 
             page.get_by_role("button", name="Validity", exact=True).click()
             page.get_by_text("adversarial_auc").wait_for()
@@ -108,7 +114,7 @@ def main() -> int:
                     body='{"dataset":{"train_rows":777777,"test_rows":299984,"fraud_cases":11689,"fraud_prior":0.0167,"features":24},"headline":{"slot1_oof_auc":0.951234,"slot1_oof_prauc":0.526712,"best_single_auc":0.948878},"progression":[{"stage":"Slot1","oof_auc":0.951234}],"discovery_counts":{"Validated":1,"Exploratory":1,"Rejected":1,"Inconclusive":1}}',
                 ),
             )
-            p_dyn.goto("http://127.0.0.1:4174/?mode=api", wait_until="networkidle")
+            p_dyn.goto("http://127.0.0.1:4174/", wait_until="networkidle")
             p_dyn.get_by_text("777,777").wait_for()
             p_dyn.get_by_text("0.951234").wait_for()
             ctx_dyn.close()

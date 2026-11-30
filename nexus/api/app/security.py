@@ -139,11 +139,21 @@ class NexusSecurityMiddleware:
         if store is not None and status < 500:
             hdrs = _set_header(hdrs, b"x-bundle-version", str(store.bundle_version).encode("ascii"))
             hdrs = _set_header(hdrs, b"x-bundle-hash", str(store.manifest_hash).encode("ascii"))
+            hdrs = _set_header(hdrs, b"x-bundle-is-mock", b"true" if store.is_mock else b"false")
+            if store.is_mock:
+                data_status = b"DEMO"
+            elif path == "/api/v1/simulate" and status == 200:
+                data_status = b"SIMULATED"
+            else:
+                data_status = b"DERIVED"
+            hdrs = _set_header(hdrs, b"x-data-status", data_status)
             if emit_etag and status in (200, 304) and method in ("GET", "HEAD"):
                 hdrs = _set_header(hdrs, b"etag", f'"{store.manifest_hash[:16]}"'.encode("ascii"))
             else:
                 hdrs = _remove_header(hdrs, b"etag")
         else:
+            if status == 503:
+                hdrs = _set_header(hdrs, b"x-data-status", b"UNAVAILABLE")
             hdrs = _remove_header(hdrs, b"etag")
         return hdrs
 

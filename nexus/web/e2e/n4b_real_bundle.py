@@ -144,6 +144,7 @@ def main() -> int:
     env_api = os.environ.copy()
     env_api["NEXUS_BUNDLE_DIR"] = str(REAL_BUNDLE)
     env_api["NEXUS_STRICT_STARTUP"] = "true"
+    env_api["NEXUS_REQUIRE_REAL_DATA"] = "true"
 
     api_proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "nexus.api.app.main:app", "--host", "127.0.0.1", "--port", str(api_port)],
@@ -177,9 +178,10 @@ def main() -> int:
             page.on("pageerror", lambda e: page_errors.append(str(e)))
             page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
 
-            page.goto(f"{base}/?mode=api", wait_until="networkidle")
+            page.goto(f"{base}/", wait_until="networkidle")
             badge_text = page.locator("header").inner_text()
             assert "API CONNECTED" in badge_text and "(MOCK)" not in badge_text, f"Expected real badge, got: {badge_text}"
+            assert "DEMO FIXTURE" not in badge_text, f"Unexpected demo badge on default route: {badge_text}"
             page.get_by_text("699,960 synthetic credit card transactions").wait_for()
             page.get_by_text("0.949421 nested OOF ROC-AUC").wait_for()
             page.locator('canvas[data-spatial-scene="hero_manifold"]').wait_for()
@@ -251,11 +253,29 @@ def main() -> int:
             m_page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
             m_page.on("pageerror", lambda e: page_errors.append(str(e)))
             m_page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
-            m_page.goto(f"{base}/command?mode=api", wait_until="networkidle")
+            m_page.goto(f"{base}/command", wait_until="networkidle")
             m_page.get_by_text("0.949421").first.wait_for()
             _assert_a11y(m_page, "real-command-mobile")
             m_ctx.close()
             ctx.close()
+
+            # Verify fail-closed production behavior with API stopped (zero mock fallback, ?mode=demo blocked)
+            api_proc.terminate()
+            try:
+                api_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                api_proc.kill()
+
+            down_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+            down_page = down_ctx.new_page()
+            down_page.goto(f"{base}/?mode=demo", wait_until="networkidle")
+            down_page.get_by_text("API UNAVAILABLE").first.wait_for()
+            down_page.get_by_role("button", name="Retry API Fetch").wait_for()
+            down_page.get_by_text("Demo fixture mode (`?mode=demo`) is disabled in production builds").wait_for()
+            body_text = down_page.locator("body").inner_text()
+            assert "DEMO FIXTURE" not in body_text
+            assert "0.945336" not in body_text
+            down_ctx.close()
             browser.close()
     finally:
         for proc in (web_proc, api_proc):

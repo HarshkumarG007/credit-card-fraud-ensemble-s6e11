@@ -5,7 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OMP_NUM_THREADS=4 \
     MKL_NUM_THREADS=4 \
     NEXUS_BUNDLE_DIR=/app/nexus/artifacts/bundle \
-    NEXUS_STRICT_STARTUP=true
+    NEXUS_STRICT_STARTUP=true \
+    NEXUS_REQUIRE_REAL_DATA=true
 
 WORKDIR /app
 
@@ -17,9 +18,9 @@ RUN pip install --no-cache-dir -r /app/nexus/requirements.txt && \
 COPY nexus/contracts /app/nexus/contracts
 COPY nexus/research/export_gate.py /app/nexus/research/export_gate.py
 COPY nexus/api /app/nexus/api
-COPY nexus/mock/bundle /app/nexus/mock/bundle
+COPY nexus/artifacts/bundle /app/nexus/artifacts/bundle
 
-RUN mkdir -p /app/nexus/artifacts/bundle && chown -R nexususer:nexusgrp /app/nexus
+RUN chown -R nexususer:nexusgrp /app/nexus
 
 USER nexususer
 EXPOSE 8001

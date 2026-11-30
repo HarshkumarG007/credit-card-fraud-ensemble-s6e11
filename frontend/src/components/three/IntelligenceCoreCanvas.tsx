@@ -79,7 +79,7 @@ function CoreScene({ features, models, animate }: { features: FeatureNode3D[]; m
       return {
         family: fam,
         label: fam.replace(" (Kaggle T4)", "").replace(" CUDA", "").replace(" GPU", ""),
-        auc: m?.oof_auc ?? 0.947,
+        auc: m?.oof_auc ?? null,
         pos: [Math.cos(angle) * r, elevations[idx] ?? 0, Math.sin(angle) * r] as [number, number, number],
         color: FAMILY_COLORS[fam] ?? "#00e5ff",
       };
@@ -142,7 +142,7 @@ function CoreScene({ features, models, animate }: { features: FeatureNode3D[]; m
             <Line points={[[0, 0, 0], [-orb.pos[0], -orb.pos[1], -orb.pos[2]]]} color={orb.color} transparent opacity={0.35} lineWidth={1.2} />
             <Html distanceFactor={8} position={[0, 0.28, 0]} center>
               <div className="pointer-events-none select-none rounded bg-slate-950/85 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-slate-100 ring-1 ring-white/15 whitespace-nowrap">
-                {orb.label} <span className="text-cyan-400">{orb.auc.toFixed(4)}</span>
+                {orb.label} <span className="text-cyan-400">{orb.auc !== null ? orb.auc.toFixed(4) : "N/A"}</span>
               </div>
             </Html>
           </group>

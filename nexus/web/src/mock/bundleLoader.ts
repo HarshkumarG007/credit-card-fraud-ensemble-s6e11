@@ -20,54 +20,9 @@ import hardSegmentsJson from "../../../mock/bundle/hard_segments.json";
 import shapSummaryJson from "../../../mock/bundle/shap_summary.json";
 import shiftJson from "../../../mock/bundle/shift.json";
 import type { DiscoveryStatus } from "../design/tokens";
+import type { DiscoveryRecord, NexusBundleData } from "../types/bundle";
 
-export interface MockDiscoveryRecord {
-  discovery_id: string;
-  id?: string;
-  track: string;
-  title: string;
-  question: string;
-  hypothesis_ref: string;
-  method: string;
-  n: number;
-  effect: { value: number; ci_low: number; ci_high: number; unit: string };
-  test: { statistic: number; p: number; q: number; family: string };
-  replication: { split: string; direction_match: boolean; effect_ratio: number | null };
-  stability: { folds_passing: number; folds_total: number };
-  status: DiscoveryStatus;
-  status_rationale: string;
-  caveat: string;
-}
-
-export interface NexusBundleData {
-  overview: {
-    dataset: { train_rows: number; test_rows: number; fraud_cases: number; fraud_prior: number; features: number };
-    headline: { slot1_oof_auc: number; slot1_oof_prauc: number; best_single_auc: number };
-    progression: { stage: string; oof_auc: number }[];
-    discovery_counts: Record<DiscoveryStatus, number>;
-  };
-  manifest: typeof manifestJson;
-  uncertainty: typeof uncertaintyJson;
-  models: typeof modelsJson;
-  modelGraph: typeof modelGraphJson;
-  corrMatrix: typeof corrMatrixJson;
-  ensemble: typeof ensembleJson;
-  features: typeof featuresJson;
-  codebooks: typeof codebooksJson;
-  interactions: typeof interactionsJson;
-  discoveries: MockDiscoveryRecord[];
-  simulator: typeof simulatorJson;
-  validity: typeof validityJson;
-  rejected: typeof rejectedJson;
-  operating: typeof operatingJson;
-  scoreHist: typeof scoreHistJson;
-  archetypes: typeof archetypesJson;
-  terrain: typeof terrainJson;
-  calibration: typeof calibrationJson;
-  hardSegments: typeof hardSegmentsJson;
-  shapSummary: typeof shapSummaryJson;
-  shift: typeof shiftJson;
-}
+export type { DiscoveryRecord, MockDiscoveryRecord, NexusBundleData } from "../types/bundle";
 
 const mockUnc = uncertaintyJson.rows;
 const mockEns = ensembleJson.strategies;
@@ -87,7 +42,7 @@ export const MOCK_BUNDLE: NexusBundleData = {
       best_single_auc: mockEns[mockEns.length - 1]?.oof_auc ?? 0.948878,
     },
     progression: mockEns.map((s) => ({ stage: s.name, oof_auc: s.oof_auc })),
-    discovery_counts: (discoveriesJson.records as MockDiscoveryRecord[]).reduce<Record<DiscoveryStatus, number>>(
+    discovery_counts: (discoveriesJson.records as DiscoveryRecord[]).reduce<Record<DiscoveryStatus, number>>(
       (acc, d) => ({ ...acc, [d.status]: acc[d.status] + 1 }),
       { Validated: 0, Exploratory: 0, Rejected: 0, Inconclusive: 0 }
     ),
@@ -101,7 +56,7 @@ export const MOCK_BUNDLE: NexusBundleData = {
   features: featuresJson,
   codebooks: codebooksJson,
   interactions: interactionsJson,
-  discoveries: discoveriesJson.records as MockDiscoveryRecord[],
+  discoveries: discoveriesJson.records as DiscoveryRecord[],
   simulator: simulatorJson,
   validity: validityJson,
   rejected: rejectedJson,

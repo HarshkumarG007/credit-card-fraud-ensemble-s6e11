@@ -75,14 +75,39 @@ def _assert_a11y_and_layout(page, base_url: str, min_touch_px: int = 44) -> None
 
 
 def main() -> int:
+    import os
+
     SHOTS_DIR.mkdir(parents=True, exist_ok=True)
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
     npm_cmd = shutil.which("npm.cmd") or shutil.which("npm") or "npm"
+    demo_dist = WEB_DIR / ".dist-demo"
+    shutil.rmtree(demo_dist, ignore_errors=True)
+    demo_env = os.environ.copy()
+    demo_env["VITE_ALLOW_DEMO_MODE"] = "true"
+    subprocess.run(
+        [npm_cmd, "exec", "--", "vite", "build", "--outDir", ".dist-demo"],
+        cwd=str(WEB_DIR),
+        env=demo_env,
+        check=True,
+    )
 
     proc = subprocess.Popen(
-        [npm_cmd, "--prefix", str(WEB_DIR), "run", "preview", "--", "--host", "127.0.0.1", "--port", str(port), "--strictPort"],
-        cwd=str(ROOT),
+        [
+            npm_cmd,
+            "exec",
+            "--",
+            "vite",
+            "preview",
+            "--outDir",
+            ".dist-demo",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--strictPort",
+        ],
+        cwd=str(WEB_DIR),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -106,17 +131,18 @@ def main() -> int:
             page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
             page.on("request", lambda req: external_urls.append(req.url) if not req.url.startswith(base_url) and not req.url.startswith("data:") else None)
 
-            page.goto(base_url, wait_until="networkidle")
+            page.goto(f"{base_url}/?mode=demo", wait_until="networkidle")
             page.wait_for_selector("h1")
+            page.get_by_text("DEMO FIXTURE").wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/")
             page.screenshot(path=str(SHOTS_DIR / "n1_landing_desktop.png"), full_page=False)
 
-            page.goto(f"{base_url}/design", wait_until="networkidle")
+            page.goto(f"{base_url}/design?mode=demo", wait_until="networkidle")
             page.get_by_label("Status: Validated").wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/design")
             page.screenshot(path=str(SHOTS_DIR / "n1_design_desktop.png"), full_page=False)
 
-            page.goto(f"{base_url}/command", wait_until="networkidle")
+            page.goto(f"{base_url}/command?mode=demo", wait_until="networkidle")
             page.get_by_text("0.949422").wait_for()
             page.get_by_role("button", name="Evidence").first.click()
             page.get_by_text("Artifact Provenance").wait_for()
@@ -125,12 +151,12 @@ def main() -> int:
             _assert_a11y_and_layout(page, f"{base_url}/command")
             page.screenshot(path=str(SHOTS_DIR / "n1_command_desktop.png"), full_page=False)
 
-            page.goto(f"{base_url}/lab/discoveries/D003", wait_until="networkidle")
+            page.goto(f"{base_url}/lab/discoveries/D003?mode=demo", wait_until="networkidle")
             page.get_by_text("D003 — Dense collinear ratio").wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/lab/discoveries/D003")
 
             # Verify lazy WebGL2 spatial scenes, ARIA camera presets, and 2D: WebGL Safe toggle
-            page.goto(f"{base_url}/lab/archetypes", wait_until="networkidle")
+            page.goto(f"{base_url}/lab/archetypes?mode=demo", wait_until="networkidle")
             terrain_canvas = page.locator('canvas[data-spatial-scene="terrain"]')
             terrain_canvas.wait_for()
             box = terrain_canvas.bounding_box()
@@ -149,19 +175,19 @@ def main() -> int:
             page.get_by_role("button", name="2D: WebGL Safe: ON").click()
             page.get_by_role("button", name="2D: WebGL Safe: OFF").wait_for()
 
-            page.goto(f"{base_url}/lab/features", wait_until="networkidle")
+            page.goto(f"{base_url}/lab/features?mode=demo", wait_until="networkidle")
             page.locator('canvas[data-spatial-scene="feature_network"]').wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/lab/features (3D)")
 
-            page.goto(f"{base_url}/lab/discoveries/D999", wait_until="networkidle")
+            page.goto(f"{base_url}/lab/discoveries/D999?mode=demo", wait_until="networkidle")
             page.get_by_text("was not found in the verified bundle").wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/lab/discoveries/D999")
 
-            page.goto(f"{base_url}/nonexistent-route", wait_until="networkidle")
+            page.goto(f"{base_url}/nonexistent-route?mode=demo", wait_until="networkidle")
             page.get_by_text("Unknown route").wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/nonexistent-route")
 
-            page.goto(f"{base_url}/sim", wait_until="networkidle")
+            page.goto(f"{base_url}/sim?mode=demo", wait_until="networkidle")
             page.get_by_label("Simulation disclaimer").wait_for()
             # Toggle to Light Theme and verify a11y + zero layout breaks
             page.get_by_role("button", name="Theme: dark").click()
@@ -178,12 +204,12 @@ def main() -> int:
             m_page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
             m_page.on("request", lambda req: external_urls.append(req.url) if not req.url.startswith(base_url) and not req.url.startswith("data:") else None)
 
-            m_page.goto(f"{base_url}/command", wait_until="networkidle")
+            m_page.goto(f"{base_url}/command?mode=demo", wait_until="networkidle")
             m_page.get_by_text("0.949422").wait_for()
             _assert_a11y_and_layout(m_page, f"{base_url}/command (mobile)")
             m_page.screenshot(path=str(SHOTS_DIR / "n1_command_mobile.png"), full_page=False)
             for mroute in ["/lab/models", "/sim", "/nonexistent-route"]:
-                m_page.goto(f"{base_url}{mroute}", wait_until="networkidle")
+                m_page.goto(f"{base_url}{mroute}?mode=demo", wait_until="networkidle")
                 _assert_a11y_and_layout(m_page, f"{base_url}{mroute} (mobile)")
             m_ctx.close()
             browser.close()
@@ -193,6 +219,7 @@ def main() -> int:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
+        shutil.rmtree(demo_dist, ignore_errors=True)
         dbg = ROOT / "debug.log"
         if dbg.exists():
             dbg.unlink(missing_ok=True)

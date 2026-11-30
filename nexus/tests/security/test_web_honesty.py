@@ -44,3 +44,33 @@ def test_sec_ids_never_leak_into_bundle_content():
         if sec_re.search(p.read_text(encoding="utf-8"))
     ]
     assert leaks == [], f"Internal SEC- audit markers leaked into mock bundle: {leaks}"
+
+
+def test_phase1_no_static_mock_imports_in_production_web_src():
+    offenses: list[str] = []
+    for path in sorted(WEB_SRC.rglob("*")):
+        if path.suffix not in {".ts", ".tsx"} or path.name.endswith(".test.tsx"):
+            continue
+        if path.name == "bundleLoader.ts":
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "from \"../mock/" in text or "from \"./mock/" in text:
+            offenses.append(f"{path.relative_to(ROOT)}: static import from mock/ is forbidden")
+        if path.name != "App.tsx" and "MOCK_BUNDLE" in text:
+            offenses.append(f"{path.relative_to(ROOT)}: MOCK_BUNDLE reference outside App demo branch")
+        if path.name == "App.tsx" and "VITE_ALLOW_DEMO_MODE" not in text:
+            offenses.append("App.tsx: missing VITE_ALLOW_DEMO_MODE build guard around demo loader")
+    assert offenses == [], "\n".join(offenses)
+
+
+def test_phase1_production_dist_purged_of_mock_markers():
+    dist_assets = ROOT / "nexus" / "web" / "dist" / "assets"
+    if not dist_assets.is_dir():
+        return
+    leaks: list[str] = []
+    for js_file in sorted(dist_assets.glob("*.js")):
+        txt = js_file.read_text(encoding="utf-8", errors="ignore")
+        for marker in ("0.945336", "N1 MOCK BUNDLE", "mock/bundle"):
+            if marker in txt:
+                leaks.append(f"{js_file.name}: leaked {marker!r}")
+    assert leaks == [], f"Mock fixture markers leaked into production dist bundle: {leaks}"

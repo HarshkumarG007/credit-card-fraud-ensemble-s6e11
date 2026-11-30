@@ -10,8 +10,21 @@ import {
   ShapRankingBars,
   TerrainDensityHeatmapSvg,
 } from "../design/Charts2D";
-import { DataTableToggle, SimulationBanner, StatusChip, WidgetCard } from "../design/Primitives";
-import { MOCK_BUNDLE, type MockDiscoveryRecord, type NexusBundleData } from "../mock/bundleLoader";
+import {
+  DataStatusBadge,
+  DataTableToggle,
+  SimulationBanner,
+  StatusChip,
+  UnavailablePanel,
+  WidgetCard,
+} from "../design/Primitives";
+import type {
+  DataStatus,
+  DiscoveryRecord,
+  PartialNexusBundle,
+  SectionErrorMap,
+  SectionStatusMap,
+} from "../types/bundle";
 import { postApiSimulate, type ApiHealthPayload, type ApiSimulatePayload } from "../api/client";
 import {
   LazySpatialHero3D,
@@ -19,6 +32,10 @@ import {
   LazySpatialTerrain3D,
   SpatialSwitch,
 } from "../spatial/SpatialFrame";
+
+function errText(sectionErrors: SectionErrorMap | undefined, key: keyof SectionErrorMap, fallback: string): string {
+  return sectionErrors?.[key] ?? fallback;
+}
 
 export function DesignGalleryView({
   motionMode,
@@ -28,6 +45,7 @@ export function DesignGalleryView({
   onToggleMotion: () => void;
 }) {
   const statuses: DiscoveryStatus[] = ["Validated", "Exploratory", "Rejected", "Inconclusive"];
+  const dataStatuses: DataStatus[] = ["REAL", "DERIVED", "SIMULATED", "DEMO", "STALE", "UNAVAILABLE"];
 
   return (
     <div className="space-y-6">
@@ -78,12 +96,17 @@ export function DesignGalleryView({
 
       <WidgetCard
         title="Epistemic Status Chips & Structural Primitives"
-        question="Does every discovery state pair icon, border, and accessible text?"
+        question="Does every discovery and provenance state pair icon, border, and accessible text?"
         source="nexus/web/src/design/Primitives.tsx"
       >
         <div className="flex flex-wrap gap-3">
           {statuses.map((s) => (
             <StatusChip key={s} status={s} />
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {dataStatuses.map((ds) => (
+            <DataStatusBadge key={ds} status={ds} />
           ))}
         </div>
         <div className="mt-4">
@@ -96,29 +119,47 @@ export function DesignGalleryView({
 
 export function LandingView({
   onNavigate,
-  bundle = MOCK_BUNDLE,
+  bundle,
+  sectionErrors,
   apiHealth = null,
   webglSafe = false,
   theme = "dark",
   motionMode = "reduced",
+  onRetry,
 }: {
   onNavigate: (route: string) => void;
-  bundle?: NexusBundleData;
+  bundle: PartialNexusBundle | null;
+  sectionErrors?: SectionErrorMap;
   apiHealth?: ApiHealthPayload | null;
   webglSafe?: boolean;
   theme?: "dark" | "light";
   motionMode?: "full" | "reduced";
+  onRetry?: () => void;
 }) {
+  if (!bundle?.overview || !bundle?.manifest) {
+    return (
+      <UnavailablePanel
+        title="NEXUS // Read-Only Research Portal"
+        question="What is NEXUS, and what evidence sits inside the verified bundle?"
+        source="/api/v1/overview + /api/v1/health"
+        reason={errText(sectionErrors, "overview", "Overview data is unavailable from the API.")}
+        onRetry={onRetry}
+      />
+    );
+  }
+
   const familySummary = ["LightGBM", "CatBoost", "XGBoost", "Spline-GAM", "TabM", "NeuralNet"];
   const trainRowsText = bundle.overview.dataset.train_rows.toLocaleString("en-US");
   const slot1AucText = bundle.overview.headline.slot1_oof_auc.toFixed(6);
   const bundleVer = apiHealth?.bundle_version ?? bundle.manifest.bundle_version;
+  const modelCountLabel = bundle.models ? `${bundle.models.rows.length}-model` : "verified ensemble";
+
   return (
     <div className="space-y-6">
       <WidgetCard
         title="NEXUS // Read-Only Research Portal"
         question="What is NEXUS, and what evidence sits inside the verified bundle?"
-        source={apiHealth ? "/api/v1/overview + /api/v1/health" : "nexus/mock/bundle/manifest.json"}
+        source={apiHealth ? "/api/v1/overview + /api/v1/health" : "manifest.json"}
         evidenceNote="Reads strictly aggregate tables validated at startup (K_MIN=50, zero row identifiers)."
       >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -127,7 +168,7 @@ export function LandingView({
               Explore the evidence from {trainRowsText} synthetic credit card transactions
             </h1>
             <p className="text-sm leading-relaxed" style={{ color: "var(--nx-text-2)" }}>
-              NEXUS is a read-only scientific companion over the {bundle.models.rows.length}-model, six-family S6E11 ensemble
+              NEXUS is a read-only scientific companion over the {modelCountLabel}, six-family S6E11 ensemble
               ({slot1AucText} nested OOF ROC-AUC). Raw rows remain offline; only gate-verified aggregate
               tables with minimum support n &gt;= 50 reach the interface.
             </p>
@@ -163,7 +204,7 @@ export function LandingView({
                   <svg viewBox="0 0 280 200" className="mx-auto w-full max-w-xs" role="img" aria-label="2D SVG radial diagram of the six model families">
                     <circle cx="140" cy="100" r="26" fill="none" stroke="var(--nx-cyan)" strokeWidth="2" />
                     <text x="140" y="104" textAnchor="middle" fill="var(--nx-text-1)" fontSize="10" fontFamily="monospace">
-                      {bundle.models.rows.length} Models
+                      {bundle.models ? `${bundle.models.rows.length} Models` : "6 Families"}
                     </text>
                     {familySummary.map((fam, idx) => {
                       const ang = (idx / familySummary.length) * Math.PI * 2 - Math.PI / 2;
@@ -197,120 +238,188 @@ export function LandingView({
 
 export function CommandCenterView({
   onSelectDiscovery,
-  bundle = MOCK_BUNDLE,
+  bundle,
+  sectionErrors,
+  statuses,
   apiHealth = null,
+  onRetry,
 }: {
   onSelectDiscovery: (id: string) => void;
-  bundle?: NexusBundleData;
+  bundle: PartialNexusBundle | null;
+  sectionErrors?: SectionErrorMap;
+  statuses?: SectionStatusMap;
   apiHealth?: ApiHealthPayload | null;
+  onRetry?: () => void;
 }) {
-  const candidates = bundle.uncertainty.rows;
-  const counts = bundle.discoveries.reduce<Record<DiscoveryStatus, number>>(
-    (acc, d) => ({ ...acc, [d.status]: acc[d.status] + 1 }),
-    { Validated: 0, Exploratory: 0, Rejected: 0, Inconclusive: 0 }
-  );
-  const gateVersion = apiHealth?.gate_version ?? bundle.manifest.gate.version;
+  const candidates = bundle?.uncertainty?.rows ?? null;
+  const ensemble = bundle?.ensemble ?? null;
+  const discoveries = bundle?.discoveries ?? null;
+  const manifest = bundle?.manifest ?? null;
+
+  const counts = discoveries
+    ? discoveries.reduce<Record<DiscoveryStatus, number>>(
+        (acc, d) => ({ ...acc, [d.status]: acc[d.status] + 1 }),
+        { Validated: 0, Exploratory: 0, Rejected: 0, Inconclusive: 0 }
+      )
+    : null;
+  const gateVersion = apiHealth?.gate_version ?? manifest?.gate.version ?? "1.2.0";
+  const tablesVerifiedCount =
+    manifest && manifest.tables.length > 0
+      ? String(manifest.tables.length)
+      : statuses
+        ? `${Object.values(statuses).filter((s) => s !== "UNAVAILABLE").length} active`
+        : "20 contracted";
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {candidates.map((c) => (
-          <WidgetCard
-            key={c.name}
-            title={c.name}
-            question="What is this candidate's measured OOF ROC-AUC and uncertainty?"
-            source={apiHealth ? "/api/v1/uncertainty" : "uncertainty.json"}
-          >
-            <div className="text-2xl font-bold nx-mono" style={{ color: "var(--nx-cyan)" }}>
-              {c.oof_auc.toFixed(6)}
-            </div>
-            <div className="mt-1 text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
-              95% CI [{c.ci_low.toFixed(6)}, {c.ci_high.toFixed(6)}] · SE {c.se.toFixed(6)}
-            </div>
-          </WidgetCard>
-        ))}
-      </div>
+      {candidates ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {candidates.map((c) => (
+            <WidgetCard
+              key={c.name}
+              title={c.name}
+              question="What is this candidate's measured OOF ROC-AUC and uncertainty?"
+              source={apiHealth ? "/api/v1/uncertainty" : "uncertainty.json"}
+            >
+              <div className="text-2xl font-bold nx-mono" style={{ color: "var(--nx-cyan)" }}>
+                {c.oof_auc.toFixed(6)}
+              </div>
+              <div className="mt-1 text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
+                95% CI [{c.ci_low.toFixed(6)}, {c.ci_high.toFixed(6)}] · SE {c.se.toFixed(6)}
+              </div>
+            </WidgetCard>
+          ))}
+        </div>
+      ) : (
+        <UnavailablePanel
+          title="Candidate Uncertainty Headlines"
+          question="What are the headline OOF ROC-AUC candidates and confidence intervals?"
+          source="/api/v1/uncertainty"
+          reason={errText(sectionErrors, "uncertainty", "Uncertainty candidate metrics are unavailable.")}
+          onRetry={onRetry}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <WidgetCard
-          title="Candidate Uncertainty Comparison (95% CI Whiskers)"
-          question="Do Slot 1 and Slot 2 confidence intervals overlap relative to the single-model ceiling?"
-          source={apiHealth ? "/api/v1/uncertainty" : "uncertainty.json"}
-        >
-          <CandidateIntervalPlot candidates={candidates} />
-        </WidgetCard>
+        {candidates ? (
+          <WidgetCard
+            title="Candidate Uncertainty Comparison (95% CI Whiskers)"
+            question="Do Slot 1 and Slot 2 confidence intervals overlap relative to the single-model ceiling?"
+            source={apiHealth ? "/api/v1/uncertainty" : "uncertainty.json"}
+          >
+            <CandidateIntervalPlot candidates={candidates} />
+          </WidgetCard>
+        ) : (
+          <UnavailablePanel
+            title="Candidate Uncertainty Comparison (95% CI Whiskers)"
+            question="Do Slot 1 and Slot 2 confidence intervals overlap relative to the single-model ceiling?"
+            source="/api/v1/uncertainty"
+            reason={errText(sectionErrors, "uncertainty", "Uncertainty comparison is unavailable.")}
+            onRetry={onRetry}
+          />
+        )}
 
-        <WidgetCard
-          title="Ensemble Clone-Pruning Trajectory"
-          question="How does ensemble OOF ROC-AUC respond as redundant clones are pruned?"
-          source={apiHealth ? "/api/v1/ensemble" : "ensemble.json"}
-        >
-          <PruningCurveSvg points={bundle.ensemble.pruning_curve} />
-        </WidgetCard>
+        {ensemble ? (
+          <WidgetCard
+            title="Ensemble Clone-Pruning Trajectory"
+            question="How does ensemble OOF ROC-AUC respond as redundant clones are pruned?"
+            source={apiHealth ? "/api/v1/ensemble" : "ensemble.json"}
+          >
+            <PruningCurveSvg points={ensemble.pruning_curve} />
+          </WidgetCard>
+        ) : (
+          <UnavailablePanel
+            title="Ensemble Clone-Pruning Trajectory"
+            question="How does ensemble OOF ROC-AUC respond as redundant clones are pruned?"
+            source="/api/v1/ensemble"
+            reason={errText(sectionErrors, "ensemble", "Ensemble trajectory is unavailable.")}
+            onRetry={onRetry}
+          />
+        )}
       </div>
 
-      <WidgetCard
-        title="Bundle Integrity & Gate Attestation"
-        question="Did the served aggregate tables pass schema and privacy verification?"
-        source={apiHealth ? "/api/v1/health" : "manifest.json"}
-      >
-        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-          <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>Bundle Mode</div>
-            <div className="font-semibold nx-mono">{bundle.manifest.is_mock ? "MOCK SYNTHETIC" : "VERIFIED"}</div>
-          </div>
-          <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>Gate Status</div>
-            <div className="font-semibold nx-mono" style={{ color: "var(--nx-emerald)" }}>
-              {bundle.manifest.gate.passed ? `PASS v${gateVersion}` : "FAIL"}
+      {manifest ? (
+        <WidgetCard
+          title="Bundle Integrity & Gate Attestation"
+          question="Did the served aggregate tables pass schema and privacy verification?"
+          source={apiHealth ? "/api/v1/health" : "manifest.json"}
+        >
+          <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+            <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div style={{ color: "var(--nx-text-2)" }}>Bundle Mode</div>
+              <div className="font-semibold nx-mono">{manifest.is_mock ? "DEMO FIXTURE" : "VERIFIED REAL"}</div>
+            </div>
+            <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div style={{ color: "var(--nx-text-2)" }}>Gate Status</div>
+              <div className="font-semibold nx-mono" style={{ color: "var(--nx-emerald)" }}>
+                {manifest.gate.passed ? `PASS v${gateVersion}` : "FAIL"}
+              </div>
+            </div>
+            <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div style={{ color: "var(--nx-text-2)" }}>Tables Verified</div>
+              <div className="font-semibold nx-mono">{tablesVerifiedCount}</div>
+            </div>
+            <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
+              <div style={{ color: "var(--nx-text-2)" }}>Minimum Cell Support</div>
+              <div className="font-semibold nx-mono">n &gt;= 50</div>
             </div>
           </div>
-          <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>Tables Verified</div>
-            <div className="font-semibold nx-mono">{bundle.manifest.tables.length}</div>
-          </div>
-          <div className="rounded-lg p-2.5" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>Minimum Cell Support</div>
-            <div className="font-semibold nx-mono">n &gt;= 50</div>
-          </div>
-        </div>
-      </WidgetCard>
+        </WidgetCard>
+      ) : (
+        <UnavailablePanel
+          title="Bundle Integrity & Gate Attestation"
+          question="Did the served aggregate tables pass schema and privacy verification?"
+          source="/api/v1/health"
+          reason={errText(sectionErrors, "manifest", "Manifest health attestation is unavailable.")}
+          onRetry={onRetry}
+        />
+      )}
 
-      <WidgetCard
-        title="Discovery Registry Snapshot"
-        question="How many findings sit in each epistemic tier?"
-        source={apiHealth ? "/api/v1/discoveries" : "discoveries.json"}
-      >
-        <div className="mb-3 flex flex-wrap gap-2">
-          {(Object.keys(counts) as DiscoveryStatus[]).map((st) => (
-            <span key={st} className="inline-flex items-center gap-1.5 text-xs">
-              <StatusChip status={st} />
-              <strong className="nx-mono">{counts[st]}</strong>
-            </span>
-          ))}
-        </div>
+      {discoveries && counts ? (
+        <WidgetCard
+          title="Discovery Registry Snapshot"
+          question="How many findings sit in each epistemic tier?"
+          source={apiHealth ? "/api/v1/discoveries" : "discoveries.json"}
+        >
+          <div className="mb-3 flex flex-wrap gap-2">
+            {(Object.keys(counts) as DiscoveryStatus[]).map((st) => (
+              <span key={st} className="inline-flex items-center gap-1.5 text-xs">
+                <StatusChip status={st} />
+                <strong className="nx-mono">{counts[st]}</strong>
+              </span>
+            ))}
+          </div>
 
-        <ul className="space-y-2">
-          {bundle.discoveries.map((d) => (
-            <li key={d.discovery_id}>
-              <button
-                type="button"
-                onClick={() => onSelectDiscovery(d.discovery_id)}
-                className="nx-focus flex min-h-[44px] w-full flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-left text-xs"
-                style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}
-              >
-                <div>
-                  <span className="font-bold nx-mono" style={{ color: "var(--nx-cyan)" }}>
-                    {d.discovery_id} ({d.track})
-                  </span>{" "}
-                  <span className="font-medium">{d.title}</span>
-                </div>
-                <StatusChip status={d.status} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </WidgetCard>
+          <ul className="space-y-2">
+            {discoveries.map((d) => (
+              <li key={d.discovery_id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectDiscovery(d.discovery_id)}
+                  className="nx-focus flex min-h-[44px] w-full flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-left text-xs"
+                  style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}
+                >
+                  <div>
+                    <span className="font-bold nx-mono" style={{ color: "var(--nx-cyan)" }}>
+                      {d.discovery_id} ({d.track})
+                    </span>{" "}
+                    <span className="font-medium">{d.title}</span>
+                  </div>
+                  <StatusChip status={d.status} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </WidgetCard>
+      ) : (
+        <UnavailablePanel
+          title="Discovery Registry Snapshot"
+          question="How many findings sit in each epistemic tier?"
+          source="/api/v1/discoveries"
+          reason={errText(sectionErrors, "discoveries", "Discovery registry could not be loaded.")}
+          onRetry={onRetry}
+        />
+      )}
     </div>
   );
 }
@@ -320,26 +429,42 @@ export function DiscoveriesView({
   bookmarks,
   onSelectId,
   onToggleBookmark,
-  bundle = MOCK_BUNDLE,
+  bundle,
+  sectionErrors,
+  onRetry,
 }: {
   selectedId: string | null;
   bookmarks: string[];
   onSelectId: (id: string) => void;
   onToggleBookmark: (id: string) => void;
-  bundle?: NexusBundleData;
+  bundle: PartialNexusBundle | null;
+  sectionErrors?: SectionErrorMap;
+  onRetry?: () => void;
 }) {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [compareIds, setCompareIds] = useState<[string, string]>(["D001", "D003"]);
-  const filtered = bundle.discoveries.filter(
-    (d) => statusFilter === "ALL" || d.status === statusFilter
-  );
+
+  if (!bundle?.discoveries) {
+    return (
+      <UnavailablePanel
+        title="Discovery Feed & Epistemic Evidence Trail"
+        question="What was found, and how well does replication support each claim?"
+        source="/api/v1/discoveries"
+        reason={errText(sectionErrors, "discoveries", "Discoveries ledger is unavailable from the API.")}
+        onRetry={onRetry}
+      />
+    );
+  }
+
+  const discoveries = bundle.discoveries;
+  const filtered = discoveries.filter((d) => statusFilter === "ALL" || d.status === statusFilter);
   const matchedInFilter = selectedId ? filtered.find((d) => d.discovery_id === selectedId) : undefined;
-  const matchedAny = selectedId ? bundle.discoveries.find((d) => d.discovery_id === selectedId) : undefined;
-  const active: MockDiscoveryRecord | undefined = matchedInFilter ?? filtered[0] ?? matchedAny;
+  const matchedAny = selectedId ? discoveries.find((d) => d.discovery_id === selectedId) : undefined;
+  const active: DiscoveryRecord | undefined = matchedInFilter ?? filtered[0] ?? matchedAny;
   const missingRequestedId = statusFilter === "ALL" && selectedId && !matchedAny ? selectedId : null;
 
-  const cmpA = bundle.discoveries.find((d) => d.discovery_id === compareIds[0]);
-  const cmpB = bundle.discoveries.find((d) => d.discovery_id === compareIds[1]);
+  const cmpA = discoveries.find((d) => d.discovery_id === compareIds[0]);
+  const cmpB = discoveries.find((d) => d.discovery_id === compareIds[1]);
 
   return (
     <div className="space-y-4">
@@ -458,7 +583,7 @@ export function DiscoveriesView({
               className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
               style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
             >
-              {bundle.discoveries.map((d) => (
+              {discoveries.map((d) => (
                 <option key={d.discovery_id} value={d.discovery_id}>
                   {d.discovery_id} ({d.status})
                 </option>
@@ -474,7 +599,7 @@ export function DiscoveriesView({
               className="nx-focus min-h-[44px] rounded-lg px-2.5 py-1 nx-mono"
               style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-bg-1)" }}
             >
-              {bundle.discoveries.map((d) => (
+              {discoveries.map((d) => (
                 <option key={d.discovery_id} value={d.discovery_id}>
                   {d.discovery_id} ({d.status})
                 </option>
@@ -505,54 +630,71 @@ export function DiscoveriesView({
 }
 
 export function SimulatorView({
-  apiMode = false,
-  bundle = MOCK_BUNDLE,
+  apiMode = true,
+  apiBase = "/api/v1",
+  bundle,
+  sectionErrors,
+  onRetry,
 }: {
   apiMode?: boolean;
-  bundle?: NexusBundleData;
+  apiBase?: string;
+  bundle: PartialNexusBundle | null;
+  sectionErrors?: SectionErrorMap;
+  onRetry?: () => void;
 }) {
+  const simRows = bundle?.simulator?.rows ?? null;
   const controlFeatures = useMemo(
-    () => Array.from(new Set(bundle.simulator.rows.map((r) => r.feature))).slice(0, 6),
-    [bundle.simulator.rows]
+    () => (simRows ? Array.from(new Set(simRows.map((r) => r.feature))).slice(0, 6) : []),
+    [simRows]
   );
   const maxBinByFeature = useMemo(() => {
     const out: Record<string, number> = {};
+    if (!simRows) return out;
     for (const f of controlFeatures) {
-      const fRows = bundle.simulator.rows.filter((r) => r.feature === f);
+      const fRows = simRows.filter((r) => r.feature === f);
       out[f] = Math.max(1, ...fRows.map((r) => r.bin_index));
     }
     return out;
-  }, [bundle.simulator.rows, controlFeatures]);
+  }, [simRows, controlFeatures]);
   const [bins, setBins] = useState<Record<string, number>>(() =>
     Object.fromEntries(controlFeatures.map((f, idx) => [f, Math.min(maxBinByFeature[f] ?? 9, (idx + 3) % 10)]))
   );
   const [apiResult, setApiResult] = useState<ApiSimulatePayload | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [simRetryTick, setSimRetryTick] = useState(0);
 
-  const contributions = controlFeatures.map((feat, idx) => {
-    const maxB = maxBinByFeature[feat] ?? 9;
-    const rawBin = bins[feat] ?? (idx + 3) % (maxB + 1);
-    const binIdx = Math.min(maxB, rawBin);
-    const match = bundle.simulator.rows.find((r) => r.feature === feat && r.bin_index === binIdx);
-    return { feature: feat, logit: match?.logit ?? 0, midVal: match ? (match.bin_low + match.bin_high) / 2 : 0.5 };
-  });
+  const contributions = useMemo(
+    () =>
+      controlFeatures.map((feat, idx) => {
+        const maxB = maxBinByFeature[feat] ?? 9;
+        const rawBin = bins[feat] ?? (idx + 3) % (maxB + 1);
+        const binIdx = Math.min(maxB, rawBin);
+        const match = simRows?.find((r) => r.feature === feat && r.bin_index === binIdx);
+        return {
+          feature: feat,
+          logit: match?.logit ?? 0,
+          midVal: match ? (match.bin_low + match.bin_high) / 2 : 0.5,
+        };
+      }),
+    [bins, controlFeatures, maxBinByFeature, simRows]
+  );
 
   const totalLogit =
-    bundle.simulator.intercept + contributions.reduce((acc, c) => acc + c.logit, 0);
-  const clientProb = 1 / (1 + Math.exp(-totalLogit));
+    (bundle?.simulator?.intercept ?? 0) + contributions.reduce((acc, c) => acc + c.logit, 0);
+  const demoClientProb = 1 / (1 + Math.exp(-totalLogit));
   const payloadKey = JSON.stringify(
     Object.fromEntries(contributions.map((c) => [c.feature, Number(c.midVal.toFixed(4))]))
   );
 
   useEffect(() => {
-    if (!apiMode) {
+    if (!apiMode || controlFeatures.length === 0) {
       setApiResult(null);
       setApiError(null);
       return;
     }
     setApiResult(null);
     const ctrl = new AbortController();
-    postApiSimulate(JSON.parse(payloadKey) as Record<string, number>, "/api/v1", ctrl.signal)
+    postApiSimulate(JSON.parse(payloadKey) as Record<string, number>, apiBase, ctrl.signal)
       .then((res) => {
         if (!ctrl.signal.aborted) {
           setApiResult(res);
@@ -568,37 +710,40 @@ export function SimulatorView({
     return () => {
       ctrl.abort();
     };
-  }, [apiMode, payloadKey]);
+  }, [apiBase, apiMode, controlFeatures.length, payloadKey, simRetryTick]);
 
-  const shownProb = apiMode && apiResult !== null ? apiResult.score : clientProb;
+  if (!simRows || !bundle?.simulator) {
+    return (
+      <div className="space-y-4">
+        <SimulationBanner />
+        <UnavailablePanel
+          title="Transparent Additive Surrogate Playground"
+          question="What does an additive bin-score table output for hypothetical user inputs?"
+          source={`${apiBase}/features + ${apiBase}/simulate`}
+          reason={errText(sectionErrors, "simulator", "Simulator bin definitions could not be loaded from API.")}
+          onRetry={onRetry}
+        />
+      </div>
+    );
+  }
+
+  const shownProb = apiMode ? (apiResult ? apiResult.score : null) : demoClientProb;
   const shownPercentile = apiMode && apiResult !== null ? apiResult.percentile : null;
-  const shownAuc =
-    apiMode && apiResult !== null ? apiResult.surrogate_oof_auc : bundle.simulator.surrogate_oof_auc;
-  const shownContributions =
-    apiMode && apiResult !== null ? apiResult.contributions : contributions;
+  const shownAuc = apiMode
+    ? (apiResult ? apiResult.surrogate_oof_auc : null)
+    : Number.isFinite(bundle.simulator.surrogate_oof_auc)
+      ? bundle.simulator.surrogate_oof_auc
+      : null;
+  const shownContributions = apiMode ? (apiResult ? apiResult.contributions : null) : contributions;
 
   return (
     <div className="space-y-4">
       <SimulationBanner surrogateAuc={shownAuc} />
 
-      {apiMode && apiError && (
-        <div
-          role="alert"
-          className="rounded-xl px-4 py-2.5 text-xs"
-          style={{
-            backgroundColor: "var(--nx-glass)",
-            border: "1px solid var(--nx-amber)",
-            color: "var(--nx-amber)",
-          }}
-        >
-          API simulation unavailable ({apiError}); displaying local Spline-GAM surrogate fallback.
-        </div>
-      )}
-
       <WidgetCard
         title="Transparent Additive Surrogate Playground"
         question="What does an additive bin-score table output for hypothetical user inputs?"
-        source={apiMode && apiResult !== null ? "/api/v1/simulate (API Connected)" : "simulator.json"}
+        source={apiMode && apiResult !== null ? "/api/v1/simulate (API Connected)" : apiMode ? `${apiBase}/simulate` : "simulator.json (demo fixture)"}
         evidenceNote="Raw-feature Spline-GAM only; excludes the 45-model ensemble and excludes competition rows."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -623,29 +768,47 @@ export function SimulatorView({
           })}
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-          <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>
-              Simulated Score {shownPercentile !== null ? `(p${shownPercentile})` : ""}
+        {apiMode && apiError ? (
+          <div className="mt-4">
+            <UnavailablePanel
+              title="Simulation Score Unavailable"
+              question="Why is no simulated score displayed?"
+              source={`${apiBase}/simulate`}
+              reason={apiError}
+              onRetry={() => setSimRetryTick((n) => n + 1)}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+              <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
+                <div style={{ color: "var(--nx-text-2)" }}>
+                  Simulated Score {shownPercentile !== null ? `(p${shownPercentile})` : ""}
+                </div>
+                <div className="text-xl font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>
+                  {shownProb !== null ? shownProb.toFixed(6) : "..."}
+                </div>
+              </div>
+              <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
+                <div style={{ color: "var(--nx-text-2)" }}>Surrogate OOF AUC</div>
+                <div className="text-xl font-bold nx-mono">
+                  {shownAuc !== null ? shownAuc.toFixed(6) : "..."}
+                </div>
+              </div>
+              <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
+                <div style={{ color: "var(--nx-text-2)" }}>Required Label</div>
+                <div className="text-xl font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>SIMULATION</div>
+              </div>
             </div>
-            <div className="text-xl font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>
-              {shownProb.toFixed(6)}
-            </div>
-          </div>
-          <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>Surrogate OOF AUC</div>
-            <div className="text-xl font-bold nx-mono">{shownAuc.toFixed(6)}</div>
-          </div>
-          <div className="rounded-lg p-3" style={{ backgroundColor: "var(--nx-glass)" }}>
-            <div style={{ color: "var(--nx-text-2)" }}>Required Label</div>
-            <div className="text-xl font-bold nx-mono" style={{ color: "var(--nx-amber)" }}>SIMULATION</div>
-          </div>
-        </div>
 
-        <div className="mt-4 rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
-          <h3 className="mb-2 text-xs font-semibold">Feature Log-Odds Contributions</h3>
-          <LogitContributionBars items={shownContributions} />
-        </div>
+            {shownContributions && (
+              <div className="mt-4 rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
+                <h3 className="mb-2 text-xs font-semibold">Feature Log-Odds Contributions</h3>
+                <LogitContributionBars items={shownContributions} />
+              </div>
+            )}
+          </>
+        )}
       </WidgetCard>
     </div>
   );
@@ -653,17 +816,21 @@ export function SimulatorView({
 
 export function LabSummaryView({
   route,
-  bundle = MOCK_BUNDLE,
+  bundle,
+  sectionErrors,
   webglSafe = false,
   theme = "dark",
   motionMode = "reduced",
+  onRetry,
 }: {
   route: string;
   bookmarks: string[];
-  bundle?: NexusBundleData;
+  bundle: PartialNexusBundle | null;
+  sectionErrors?: SectionErrorMap;
   webglSafe?: boolean;
   theme?: "dark" | "light";
   motionMode?: "full" | "reduced";
+  onRetry?: () => void;
 }) {
   const [familyFilter, setFamilyFilter] = useState<string>("ALL");
   const [corrCutoff, setCorrCutoff] = useState<number>(0.95);
@@ -674,6 +841,17 @@ export function LabSummaryView({
   const [threshold, setThreshold] = useState<number>(0.25);
 
   if (route === "/lab/models") {
+    if (!bundle?.models || !bundle?.modelGraph || !bundle?.corrMatrix) {
+      return (
+        <UnavailablePanel
+          title="Models Lab — Diversity, Correlations & Comparison"
+          question="How do the 45 Level-1 models cluster across families and correlation cutoffs?"
+          source="/api/v1/models + /api/v1/models/correlations"
+          reason={errText(sectionErrors, "models", "Model registry or correlation data unavailable.")}
+          onRetry={onRetry}
+        />
+      );
+    }
     const families = ["ALL", "LightGBM", "CatBoost", "XGBoost", "Spline-GAM", "TabM", "NeuralNet"];
     const filteredModels = bundle.models.rows.filter(
       (m) => familyFilter === "ALL" || m.family === familyFilter
@@ -802,6 +980,17 @@ export function LabSummaryView({
   }
 
   if (route === "/lab/features") {
+    if (!bundle?.features || !bundle?.interactions) {
+      return (
+        <UnavailablePanel
+          title="Feature Interactions & Discrete Codebooks"
+          question="Which features carry strongest signal, and how do validated vs exploratory pairs connect?"
+          source="/api/v1/features + /api/v1/features/graph"
+          reason={errText(sectionErrors, "features", "Feature metadata is unavailable from the API.")}
+          onRetry={onRetry}
+        />
+      );
+    }
     return (
       <div className="space-y-4">
         <WidgetCard
@@ -832,21 +1021,37 @@ export function LabSummaryView({
                 Green links: Validated pairs · Cyan links: Exploratory pairs (toggle 2D: WebGL Safe for SVG).
               </p>
             </div>
-            <DataTableToggle
-              caption="Feature codebook repetition"
-              columns={[
-                { key: "feature", label: "Feature" },
-                { key: "unique_count", label: "Unique" },
-                { key: "collision_rate", label: "Collision" },
-                { key: "orig_overlap", label: "Orig Overlap" },
-                { key: "n", label: "Support n" },
-              ]}
-              rows={bundle.codebooks.rows}
-            />
+            {bundle.codebooks ? (
+              <DataTableToggle
+                caption="Feature codebook repetition"
+                columns={[
+                  { key: "feature", label: "Feature" },
+                  { key: "unique_count", label: "Unique" },
+                  { key: "collision_rate", label: "Collision" },
+                  { key: "orig_overlap", label: "Orig Overlap" },
+                  { key: "n", label: "Support n" },
+                ]}
+                rows={bundle.codebooks.rows}
+              />
+            ) : (
+              <UnavailablePanel
+                title="Codebook Repetition"
+                question="Are numeric pools discrete?"
+                source="/api/v1/features/{name}"
+                reason={errText(sectionErrors, "codebooks", "Codebook table unavailable.")}
+                onRetry={onRetry}
+              />
+            )}
           </div>
           <div className="mt-4 rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
             <h3 className="mb-2 text-xs font-semibold">Out-of-Fold TreeSHAP Attribution Ranking (T03)</h3>
-            <ShapRankingBars items={bundle.shapSummary.rows} />
+            {bundle.shapSummary ? (
+              <ShapRankingBars items={bundle.shapSummary.rows} />
+            ) : (
+              <p className="text-xs nx-mono" style={{ color: "var(--nx-rose)" }}>
+                {errText(sectionErrors, "shapSummary", "TreeSHAP attribution summary is UNAVAILABLE.")}
+              </p>
+            )}
           </div>
         </WidgetCard>
       </div>
@@ -854,6 +1059,17 @@ export function LabSummaryView({
   }
 
   if (route === "/lab/operating") {
+    if (!bundle?.scoreHist || !bundle?.operating) {
+      return (
+        <UnavailablePanel
+          title="Operating Points & Client-Side Cost-Ratio Simulator"
+          question="How do Top-K alert tiers trade false positives against missed fraud at different cost ratios?"
+          source="/api/v1/operating/histograms + /api/v1/operating/tiers"
+          reason={errText(sectionErrors, "operating", "Operating histogram or tier data is unavailable.")}
+          onRetry={onRetry}
+        />
+      );
+    }
     let tp = 0;
     let fp = 0;
     let fn = 0;
@@ -941,6 +1157,17 @@ export function LabSummaryView({
   }
 
   if (route === "/lab/validity") {
+    if (!bundle?.validity || !bundle?.rejected) {
+      return (
+        <UnavailablePanel
+          title="Leakage Audits, Rejected Hypotheses & Covariate Shift"
+          question="What failed testing cleanly, verified zero validation leakage, or measured shift?"
+          source="/api/v1/validity"
+          reason={errText(sectionErrors, "validity", "Validity audit records are unavailable.")}
+          onRetry={onRetry}
+        />
+      );
+    }
     return (
       <div className="space-y-4">
         <WidgetCard
@@ -969,22 +1196,43 @@ export function LabSummaryView({
             ]}
             rows={bundle.rejected.rows}
           />
-          <DataTableToggle
-            caption="Covariate shift controls"
-            columns={[
-              { key: "comparison", label: "Comparison" },
-              { key: "adversarial_auc", label: "Adversarial AUC" },
-              { key: "label", label: "Classification" },
-              { key: "n", label: "Support n" },
-            ]}
-            rows={bundle.shift.rows}
-          />
+          {bundle.shift ? (
+            <DataTableToggle
+              caption="Covariate shift controls"
+              columns={[
+                { key: "comparison", label: "Comparison" },
+                { key: "adversarial_auc", label: "Adversarial AUC" },
+                { key: "label", label: "Classification" },
+                { key: "n", label: "Support n" },
+              ]}
+              rows={bundle.shift.rows}
+            />
+          ) : (
+            <UnavailablePanel
+              title="Covariate shift controls"
+              question="Does train vs test exhibit covariate shift?"
+              source="/api/v1/features/{name}"
+              reason={errText(sectionErrors, "shift", "Shift control table is unavailable.")}
+              onRetry={onRetry}
+            />
+          )}
         </WidgetCard>
       </div>
     );
   }
 
   if (route === "/lab/archetypes") {
+    if (!bundle?.terrain || !bundle?.archetypes) {
+      return (
+        <UnavailablePanel
+          title="Behavioural Clusters & Fraud Risk Terrain"
+          question="How stable are fraud behavioural clusters, and where does aggregate density concentrate?"
+          source="/api/v1/archetypes + /api/v1/archetypes/terrain"
+          reason={errText(sectionErrors, "archetypes", "Archetype cluster or terrain data unavailable.")}
+          onRetry={onRetry}
+        />
+      );
+    }
     return (
       <WidgetCard
         title="Behavioural Clusters & Fraud Risk Terrain"
@@ -1024,6 +1272,17 @@ export function LabSummaryView({
   }
 
   if (route === "/lab/errors") {
+    if (!bundle?.hardSegments) {
+      return (
+        <UnavailablePanel
+          title="Hard-Miss Segments"
+          question="Where do false negatives concentrate across subgroups?"
+          source="/api/v1/errors/segments"
+          reason={errText(sectionErrors, "hardSegments", "Hard-miss segments data is unavailable.")}
+          onRetry={onRetry}
+        />
+      );
+    }
     return (
       <WidgetCard
         title="Hard-Miss Segments"
@@ -1046,6 +1305,17 @@ export function LabSummaryView({
   }
 
   if (route === "/lab/calibration") {
+    if (!bundle?.calibration) {
+      return (
+        <UnavailablePanel
+          title="Calibration Reliability Curves"
+          question="How closely do predicted probabilities align with observed rates across models and subgroups?"
+          source="/api/v1/calibration"
+          reason={errText(sectionErrors, "calibration", "Calibration curve data is unavailable.")}
+          onRetry={onRetry}
+        />
+      );
+    }
     const models = Array.from(new Set(bundle.calibration.rows.map((r) => r.model)));
     const subgroups = Array.from(new Set(bundle.calibration.rows.map((r) => r.subgroup)));
     const activeModel = models.includes(calModel) ? calModel : (models[0] ?? calModel);
@@ -1109,20 +1379,33 @@ export function LabSummaryView({
     );
   }
 
-  const isMock = bundle.manifest.is_mock;
-  const kMin = bundle.manifest.tables[0]?.k_min ?? 50;
+  const manifest = bundle?.manifest;
+  if (!manifest) {
+    return (
+      <UnavailablePanel
+        title="About NEXUS Boundaries & Attributions"
+        question="What is verified data, what is synthetic mock data, and what constraints hold?"
+        source="/api/v1/health"
+        reason={errText(sectionErrors, "manifest", "Bundle attribution metadata is unavailable.")}
+        onRetry={onRetry}
+      />
+    );
+  }
+  const isMock = manifest.is_mock;
+  const kMin = manifest.tables[0]?.k_min ?? 50;
+  const tableSummary = manifest.tables.length > 0 ? `${manifest.tables.length} SHA-256 verified tables` : "SHA-256 verified tables";
   return (
     <WidgetCard
       title="About NEXUS Boundaries & Attributions"
       question="What is verified data, what is synthetic mock data, and what constraints hold?"
-      source={isMock ? "nexus/mock/bundle/manifest.json" : "/api/v1/health + manifest.json"}
+      source={isMock ? "demo fixture manifest.json" : "/api/v1/health + manifest.json"}
     >
       <div className="space-y-2 text-xs leading-relaxed" style={{ color: "var(--nx-text-2)" }}>
         <p>
           Competition benchmark: Kaggle Playground Series S6E11 (CC BY 4.0) paired with external reference features (CC0).{" "}
           {isMock
-            ? `Currently rendering gated synthetic mock aggregates (K_MIN = ${kMin}, ${bundle.manifest.tables.length} tables).`
-            : `Currently rendering verified clean-room aggregate bundle v${bundle.manifest.bundle_version} (gate v${bundle.manifest.gate.version}, ${bundle.manifest.tables.length} SHA-256 verified tables, K_MIN = ${kMin}).`}
+            ? `Currently rendering opt-in synthetic demo fixture aggregates (K_MIN = ${kMin}, ${tableSummary}).`
+            : `Currently rendering verified clean-room aggregate bundle v${manifest.bundle_version} (gate v${manifest.gate.version}, ${tableSummary}, K_MIN = ${kMin}).`}
         </p>
         <p>
           Raw competition rows never cross into API responses or browser memory. Every empirical claim reflects

@@ -1,12 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App";
 import { MOCK_BUNDLE } from "./mock/bundleLoader";
 import { LandingView } from "./views/Views";
 
 describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("renders landing, design gallery, command pruning curve, discoveries compare, simulator, and labs", () => {
-    render(<App />);
+    render(<App initialBundle={MOCK_BUNDLE} />);
     expect(screen.getByText(/Explore the evidence from 699,960 synthetic/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /^Design$/i }));
@@ -52,7 +57,7 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
   });
 
   it("supports /lab/discoveries/:id deep linking and Escape-key Evidence close", () => {
-    render(<App initialRoute="/lab/discoveries/D003" />);
+    render(<App initialRoute="/lab/discoveries/D003" initialBundle={MOCK_BUNDLE} />);
     expect(screen.getByText(/D003 — Dense collinear ratio/i)).toBeTruthy();
 
     const evidenceBtns = screen.getAllByRole("button", { name: /^Evidence$/i });
@@ -64,7 +69,7 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
   it("clears report preview when unbookmarked and displays route/discovery notices + range focus rings", () => {
     cleanup();
-    render(<App initialRoute="/nonexistent-path" />);
+    render(<App initialRoute="/nonexistent-path" initialBundle={MOCK_BUNDLE} />);
     expect(screen.getByText(/Unknown route/i)).toBeTruthy();
     const resetBtn = screen.getByRole("button", { name: /Reset URL/i });
     expect(resetBtn.className).toContain("min-h-[44px]");
@@ -80,7 +85,7 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
     // Unknown discovery deep link shows explicit notice
     cleanup();
-    render(<App initialRoute="/lab/discoveries/D999" />);
+    render(<App initialRoute="/lab/discoveries/D999" initialBundle={MOCK_BUNDLE} />);
     expect(screen.getByText(/D999/)).toBeTruthy();
     expect(screen.getByText(/was not found in the verified bundle/i)).toBeTruthy();
 
@@ -108,7 +113,7 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
   it("toggles 2D WebGL Safe and Motion accessibility attributes with automatic 2D fallbacks", () => {
     cleanup();
-    render(<App />);
+    render(<App initialBundle={MOCK_BUNDLE} />);
     const webglBtn = screen.getByRole("button", { name: /2D: WebGL Safe/i });
     const motionBtn = screen.getByRole("button", { name: /Motion:/i });
     expect(webglBtn.className).toContain("min-h-[44px]");
@@ -122,5 +127,31 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Archetypes$/i }));
     expect(document.querySelector('[data-spatial-mode="2d-safe"]')).toBeTruthy();
+  });
+
+  it("renders explicit API UNAVAILABLE state instead of MOCK_BUNDLE when backend is unreachable", async () => {
+    cleanup();
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("ECONNREFUSED"));
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Retry API Fetch/i })).toBeTruthy();
+    });
+    expect(screen.getAllByText(/API UNAVAILABLE/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/0\.945336/i)).toBeNull();
+    expect(screen.queryByText("DEMO FIXTURE")).toBeNull();
+    expect(screen.queryByText(/Explore the evidence from 699,960/i)).toBeNull();
+  });
+
+  it("blocks ?mode=demo fallback when VITE_ALLOW_DEMO_MODE is not enabled", async () => {
+    cleanup();
+    window.history.replaceState(null, "", "/?mode=demo");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("ECONNREFUSED"));
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Retry API Fetch/i })).toBeTruthy();
+    });
+    expect(screen.getByText(/Demo fixture mode.*disabled in production builds/i)).toBeTruthy();
+    expect(screen.queryByText("DEMO FIXTURE")).toBeNull();
+    expect(screen.queryByText(/Explore the evidence from 699,960/i)).toBeNull();
   });
 });

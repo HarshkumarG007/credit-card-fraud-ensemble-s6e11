@@ -99,9 +99,11 @@ export function SimulationSandboxView({
   const [sweepFeature, setSweepFeature] = useState<"merchant_risk_score" | "velocity_score" | "amount_usd" | "cvv_retry_count" | "hours_since_last_txn">("merchant_risk_score");
   const [sweepResult, setSweepResult] = useState<BatchSweepResponse | null>(null);
   const [sweeping, setSweeping] = useState(false);
+  const [sweepError, setSweepError] = useState<string | null>(null);
 
   const runBatchSweep = async (basePayload: TransactionSimulationInput, driver: typeof sweepFeature) => {
     setSweeping(true);
+    setSweepError(null);
     try {
       const gridValues: Record<typeof sweepFeature, number[]> = {
         merchant_risk_score: [5, 10, 15, 25, 35, 45, 55, 65, 75, 85, 95],
@@ -115,14 +117,15 @@ export function SimulationSandboxView({
       const labels = vals.map((v) => `${driver}=${v}`);
       const res = await api.scoreSweep(items, labels);
       setSweepResult(res);
-    } catch {
-      // ignore transient errors cleanly
+    } catch (e) {
+      setSweepError(e instanceof Error ? e.message : "Batch sensitivity sweep request failed");
     } finally {
       setSweeping(false);
     }
   };
 
   const catLevels = overview.kpis.surrogate.cat_levels;
+  const safetyBufferTarget = cfValidation.surrogate_fidelity?.calibrated_safety_buffers?.local_boundary_5pct_discordance_target;
 
   const runScore = async (payload: TransactionSimulationInput) => {
     setScoring(true);
@@ -425,9 +428,11 @@ export function SimulationSandboxView({
               >
                 <option value="0.37622">Top 1% Alert Tier (&lt; 37.62%)</option>
                 <option value="0.26817">F1-Optimal Review (&lt; 26.82%)</option>
-                <option value={String(cfValidation.surrogate_fidelity?.calibrated_safety_buffers?.local_boundary_5pct_discordance_target ?? 0.1656)}>
-                  Conservative Safety Buffer (&lt; 16.56% · &le;5% Slot-1 Risk)
-                </option>
+                {typeof safetyBufferTarget === "number" && (
+                  <option value={String(safetyBufferTarget)}>
+                    Conservative Safety Buffer (&lt; {(safetyBufferTarget * 100).toFixed(2)}% · &le;5% Slot-1 Risk)
+                  </option>
+                )}
                 <option value="0.06137">Top 5% Watch Tier (&lt; 6.14%)</option>
               </select>
             </label>
@@ -637,6 +642,12 @@ export function SimulationSandboxView({
             )}
           </div>
 
+          {sweepError && (
+            <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              Batch sweep UNAVAILABLE{sweepResult ? " (showing STALE prior curve)" : ""}: {sweepError}
+            </div>
+          )}
+
           {sweepResult && (
             <PlotlyChart
               theme={theme}
@@ -683,8 +694,12 @@ export function SimulationSandboxView({
 
       <PanelCard
         title="Milestone 2 · Counterfactual Stability & Surrogate Error Lab"
-        subtitle={`Full ${(cfValidation.surrogate_fidelity?.n_oof_rows ?? 699960).toLocaleString()}-row Surrogate-vs-Slot-1 concordance + 120-profile counterfactual policy benchmark`}
-        badge={`Spearman ρ=${(cfValidation.surrogate_fidelity?.spearman_rho ?? 0.982247).toFixed(4)}`}
+        subtitle={`${cfValidation.surrogate_fidelity?.n_oof_rows != null ? `${cfValidation.surrogate_fidelity.n_oof_rows.toLocaleString()}-row` : "UNAVAILABLE"} Surrogate-vs-Slot-1 concordance + ${cfValidation.policy_benchmarks[0]?.n_cohort != null ? `${cfValidation.policy_benchmarks[0].n_cohort}-profile` : "UNAVAILABLE"} counterfactual policy benchmark`}
+        badge={
+          cfValidation.surrogate_fidelity?.spearman_rho != null
+            ? `Spearman ρ=${cfValidation.surrogate_fidelity.spearman_rho.toFixed(4)}`
+            : "Spearman ρ UNAVAILABLE"
+        }
         badgeTone="violet"
       >
         {(() => {
@@ -695,19 +710,23 @@ export function SimulationSandboxView({
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <StatTile
                   label="Cohort Feasibility"
-                  value={`${(defPolicy?.feasibility_pct ?? 100).toFixed(1)}%`}
-                  detail={`${defPolicy?.n_feasible ?? 120}/${defPolicy?.n_cohort ?? 120} high-risk profiles (median ${defPolicy?.median_edits ?? 1} edit)`}
+                  value={defPolicy?.feasibility_pct != null ? `${defPolicy.feasibility_pct.toFixed(1)}%` : "UNAVAILABLE"}
+                  detail={
+                    defPolicy?.n_feasible != null && defPolicy?.n_cohort != null
+                      ? `${defPolicy.n_feasible}/${defPolicy.n_cohort} high-risk profiles (median ${defPolicy.median_edits ?? "N/A"} edit)`
+                      : "Cohort counts UNAVAILABLE"
+                  }
                   tone="emerald"
                 />
                 <StatTile
                   label="5/5 Cross-Fold Unanimous"
-                  value={`${(defPolicy?.unanimous_5of5_folds_pct ?? 91.67).toFixed(2)}%`}
-                  detail={`Mean inter-fold σ = ${(defPolicy?.mean_interfold_std ?? 0.0136).toFixed(4)}`}
+                  value={defPolicy?.unanimous_5of5_folds_pct != null ? `${defPolicy.unanimous_5of5_folds_pct.toFixed(2)}%` : "UNAVAILABLE"}
+                  detail={defPolicy?.mean_interfold_std != null ? `Mean inter-fold σ = ${defPolicy.mean_interfold_std.toFixed(4)}` : "Mean inter-fold σ UNAVAILABLE"}
                   tone="cyan"
                 />
                 <StatTile
                   label="±5% Perturbation Preservation"
-                  value={`${(rel5?.threshold_preservation_pct ?? 91.67).toFixed(2)}%`}
+                  value={rel5?.threshold_preservation_pct != null ? `${rel5.threshold_preservation_pct.toFixed(2)}%` : "UNAVAILABLE"}
                   detail="Remediated paths staying below τ under noise"
                   tone="amber"
                 />
@@ -727,9 +746,9 @@ export function SimulationSandboxView({
                   <p className="nx-muted mb-2 text-[11px]">
                     Calibrated 5% discordance safety buffer:{" "}
                     <span className="mono-num font-semibold text-emerald-400">
-                      {(cfValidation.surrogate_fidelity?.calibrated_safety_buffers?.local_boundary_5pct_discordance_target ?? 0.1656).toFixed(4)}
+                      {safetyBufferTarget != null ? safetyBufferTarget.toFixed(4) : "UNAVAILABLE"}
                     </span>{" "}
-                    (vs nominal F1-Optimal 0.26817, MAE {cfValidation.surrogate_fidelity?.mae?.toFixed(5)})
+                    (vs nominal F1-Optimal 0.26817, MAE {cfValidation.surrogate_fidelity?.mae != null ? cfValidation.surrogate_fidelity.mae.toFixed(5) : "UNAVAILABLE"})
                   </p>
                   <PlotlyChart
                     theme={theme}

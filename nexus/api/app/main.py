@@ -33,7 +33,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.bundle_store = None
         app.state.bundle_error = None
         try:
-            app.state.bundle_store = BundleStore(cfg.bundle_dir)
+            app.state.bundle_store = BundleStore(
+                cfg.bundle_dir,
+                require_real_data=cfg.require_real_data,
+            )
         except BundleIntegrityError as exc:
             logger.warning("Bundle failed startup check: %s", exc)
             app.state.bundle_error = "Bundle directory unavailable or failed integrity verification."
@@ -79,6 +82,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=[
             "X-Bundle-Version",
             "X-Bundle-Hash",
+            "X-Bundle-Is-Mock",
+            "X-Data-Status",
             "ETag",
             "X-RateLimit-Remaining",
             "Retry-After",

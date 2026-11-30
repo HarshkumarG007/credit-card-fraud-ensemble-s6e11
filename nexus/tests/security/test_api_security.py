@@ -22,7 +22,12 @@ if str(ROOT) not in sys.path:
 
 from nexus.api.app.bundle_loader import BundleIntegrityError, BundleStore
 from nexus.api.app.main import create_app
-from nexus.api.app.settings import Settings, resolve_client_ip
+from nexus.api.app.settings import (
+    REAL_BUNDLE_DIR,
+    Settings,
+    get_settings,
+    resolve_client_ip,
+)
 from nexus.research.export_gate import FORBIDDEN_KEYS, K_MIN
 
 MOCK_BUNDLE = ROOT / "nexus" / "mock" / "bundle"
@@ -410,3 +415,61 @@ class TestRedBlackHardeningRegressions:
         store2.close()
         with pytest.raises(BundleIntegrityError):
             store2.get_table("ensemble")
+
+
+class TestPhase1RealDataAndProvenanceHeaders:
+    def test_boolean_env_parsing_and_require_real_data_guard(self, monkeypatch):
+        monkeypatch.setenv("NEXUS_STRICT_STARTUP", "true")
+        monkeypatch.setenv("NEXUS_REQUIRE_REAL_DATA", "true")
+        monkeypatch.delenv("NEXUS_BUNDLE_DIR", raising=False)
+        parsed = get_settings()
+        assert parsed.strict_startup is True
+        assert parsed.require_real_data is True
+        assert parsed.bundle_dir == REAL_BUNDLE_DIR
+
+        monkeypatch.setenv("NEXUS_STRICT_STARTUP", "maybe")
+        with pytest.raises(ValueError, match="Invalid boolean environment flag"):
+            get_settings()
+
+        app_strict = create_app(Settings(bundle_dir=MOCK_BUNDLE, strict_startup=True, require_real_data=True))
+        with pytest.raises(BundleIntegrityError), TestClient(app_strict):
+            pass
+
+        app_soft = create_app(Settings(bundle_dir=MOCK_BUNDLE, strict_startup=False, require_real_data=True))
+        with TestClient(app_soft) as client:
+            r = client.get("/api/v1/health")
+            assert r.status_code == 503
+            assert r.json()["error"]["code"] == "BUNDLE_UNAVAILABLE"
+            assert r.headers.get("x-data-status") == "UNAVAILABLE"
+
+    def test_authoritative_provenance_headers_mock_vs_real(self):
+        with TestClient(create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=100))) as mock_client:
+            r_health = mock_client.get("/api/v1/health")
+            assert r_health.status_code == 200
+            assert r_health.headers.get("x-bundle-is-mock") == "true"
+            assert r_health.headers.get("x-data-status") == "DEMO"
+
+            r_sim = mock_client.post("/api/v1/simulate", json={"features": {"amount_usd": 0.5}})
+            assert r_sim.status_code == 200
+            assert r_sim.headers.get("x-bundle-is-mock") == "true"
+            assert r_sim.headers.get("x-data-status") == "DEMO"
+
+        if (REAL_BUNDLE_DIR / "manifest.json").is_file():
+            app_real = create_app(
+                Settings(bundle_dir=REAL_BUNDLE_DIR, strict_startup=True, require_real_data=True, rate_limit_per_min=100)
+            )
+            with TestClient(app_real) as real_client:
+                r_real_health = real_client.get("/api/v1/health")
+                assert r_real_health.status_code == 200
+                assert r_real_health.headers.get("x-bundle-is-mock") == "false"
+                assert r_real_health.headers.get("x-data-status") == "DERIVED"
+
+                r_real_ov = real_client.get("/api/v1/overview")
+                assert r_real_ov.status_code == 200
+                assert r_real_ov.headers.get("x-bundle-is-mock") == "false"
+                assert r_real_ov.headers.get("x-data-status") == "DERIVED"
+
+                r_real_sim = real_client.post("/api/v1/simulate", json={"features": {"merchant_risk_score": 30.0}})
+                assert r_real_sim.status_code == 200
+                assert r_real_sim.headers.get("x-bundle-is-mock") == "false"
+                assert r_real_sim.headers.get("x-data-status") == "SIMULATED"

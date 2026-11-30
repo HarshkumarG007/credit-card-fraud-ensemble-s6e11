@@ -62,8 +62,9 @@ def _sha256_bytes(data: bytes) -> str:
 class BundleStore:
     """Thread-safe verified bundle container backed by in-memory DuckDB relations."""
 
-    def __init__(self, bundle_dir: Path) -> None:
+    def __init__(self, bundle_dir: Path, *, require_real_data: bool = False) -> None:
         self.bundle_dir = Path(bundle_dir)
+        self.require_real_data = bool(require_real_data)
         self.loaded_at = time.monotonic()
         self.lock = threading.RLock()
         self._closed = False
@@ -71,6 +72,7 @@ class BundleStore:
         self.manifest_hash: str = ""
         self.bundle_version: str = ""
         self.gate_version: str = ""
+        self.is_mock: bool = False
         self.tables: dict[str, Any] = {}
         self.simulator_bins: dict[str, list[dict[str, Any]]] = {}
         self.score_hist_cdf: tuple[list[float], list[float], float] = ([], [], 0.0)
@@ -100,6 +102,12 @@ class BundleStore:
         self.manifest = load_json_strict(manifest_bytes.decode("utf-8"))
         self.bundle_version = str(self.manifest["bundle_version"])
         self.gate_version = str(self.manifest["gate"]["version"])
+        self.is_mock = bool(self.manifest.get("is_mock", False))
+
+        if self.require_real_data and self.is_mock:
+            raise BundleIntegrityError(
+                "Mock bundle rejected when NEXUS_REQUIRE_REAL_DATA is enabled."
+            )
 
         if not self.manifest.get("gate", {}).get("passed", False):
             raise BundleIntegrityError("Manifest gate.passed must be true")

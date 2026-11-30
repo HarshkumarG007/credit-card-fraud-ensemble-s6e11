@@ -164,8 +164,8 @@ export function ExperimentAutopsyView({ data, theme, onJumpDiscovery }: Experime
         />
         <StatTile
           label="Positive-Class Loss"
-          value={`${(data.residual_summary.pos_loss_share_pct ?? 72.58).toFixed(1)}%`}
-          detail={`mean pos logloss ${(data.residual_summary.pos_mean_ll ?? 1.9533).toFixed(3)}`}
+          value={data.residual_summary.pos_loss_share_pct != null ? `${data.residual_summary.pos_loss_share_pct.toFixed(1)}%` : "UNAVAILABLE"}
+          detail={data.residual_summary.pos_mean_ll != null ? `mean pos logloss ${data.residual_summary.pos_mean_ll.toFixed(3)}` : "mean pos logloss UNAVAILABLE"}
           tone="violet"
         />
       </div>

@@ -10,7 +10,6 @@ export default defineConfig({
         manualChunks: {
           "react-vendor": ["react", "react-dom"],
           "ui-vendor": ["framer-motion", "lucide-react"],
-          "mock-bundle": ["./src/mock/bundleLoader.ts"],
         },
       },
     },

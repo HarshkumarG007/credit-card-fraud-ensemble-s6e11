@@ -13,12 +13,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_BUNDLE_DIR = ROOT / "nexus" / "mock" / "bundle"
+REAL_BUNDLE_DIR = ROOT / "nexus" / "artifacts" / "bundle"
+
+
+def _parse_bool(raw: str | None, default: bool = False) -> bool:
+    """Parse boolean environment flags consistently across platforms and containers."""
+    if raw is None or not raw.strip():
+        return default
+    norm = raw.strip().lower()
+    if norm in {"1", "true", "yes", "on"}:
+        return True
+    if norm in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"Invalid boolean environment flag value: {raw!r}")
 
 
 @dataclass(frozen=True)
 class Settings:
     bundle_dir: Path = DEFAULT_BUNDLE_DIR
     strict_startup: bool = False
+    require_real_data: bool = False
     cors_origins: tuple[str, ...] = (
         "http://127.0.0.1:4174",
         "http://127.0.0.1:5174",
@@ -85,8 +99,10 @@ def resolve_client_ip(
 
 def get_settings() -> Settings:
     bundle_env = os.environ.get("NEXUS_BUNDLE_DIR", "").strip()
-    bundle_dir = Path(bundle_env).resolve() if bundle_env else DEFAULT_BUNDLE_DIR
-    strict = os.environ.get("NEXUS_STRICT_STARTUP", "0") == "1"
+    require_real = _parse_bool(os.environ.get("NEXUS_REQUIRE_REAL_DATA"), default=False)
+    default_dir = REAL_BUNDLE_DIR if require_real else DEFAULT_BUNDLE_DIR
+    bundle_dir = Path(bundle_env).resolve() if bundle_env else default_dir
+    strict = _parse_bool(os.environ.get("NEXUS_STRICT_STARTUP"), default=False)
     rate_limit = int(os.environ.get("NEXUS_RATE_LIMIT_PER_MIN", "600"))
     cors_env = os.environ.get("NEXUS_CORS_ORIGINS", "").strip()
     cors = tuple(o.strip() for o in cors_env.split(",") if o.strip()) if cors_env else Settings.cors_origins
@@ -95,6 +111,7 @@ def get_settings() -> Settings:
     return Settings(
         bundle_dir=bundle_dir,
         strict_startup=strict,
+        require_real_data=require_real,
         cors_origins=cors,
         rate_limit_per_min=max(1, rate_limit),
     )

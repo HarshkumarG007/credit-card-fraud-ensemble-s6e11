@@ -52,6 +52,8 @@ export function DatasetForensicsView({
   const [flagFilter, setFlagFilter] = useState<string>("");
   const [velFilter, setVelFilter] = useState<string>("all");
   const [cube, setCube] = useState<OlapCubeResponse | null>(null);
+  const [cubeError, setCubeError] = useState<string | null>(null);
+  const [cubeRetryTick, setCubeRetryTick] = useState(0);
 
   const stressScenarios = useMemo(
     () =>
@@ -77,6 +79,7 @@ export function DatasetForensicsView({
 
   useEffect(() => {
     let active = true;
+    setCubeError(null);
     void api
       .researchCube({
         merchant_category: catFilter || undefined,
@@ -85,15 +88,20 @@ export function DatasetForensicsView({
         is_velocity_zero: velFilter === "all" ? null : velFilter === "zero",
       })
       .then((res) => {
-        if (active) setCube(res);
+        if (active) {
+          setCube(res);
+          setCubeError(null);
+        }
       })
-      .catch(() => {
-        // Keep previous state cleanly
+      .catch((err: unknown) => {
+        if (active) {
+          setCubeError(err instanceof Error ? err.message : "OLAP research cube endpoint unavailable");
+        }
       });
     return () => {
       active = false;
     };
-  }, [catFilter, authFilter, flagFilter, velFilter]);
+  }, [catFilter, authFilter, flagFilter, velFilter, cubeRetryTick]);
 
   const activeNode = useMemo(
     () => spatial.feature_nodes_3d.find((n) => n.feature === selectedNode) ?? spatial.feature_nodes_3d[0],
@@ -275,6 +283,21 @@ export function DatasetForensicsView({
             </select>
           </label>
         </div>
+
+        {cubeError && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
+            <span>
+              OLAP cube query {cube ? "STALE (showing prior slice)" : "UNAVAILABLE"}: {cubeError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCubeRetryTick((n) => n + 1)}
+              className="rounded-md border border-rose-400/50 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30"
+            >
+              Retry Cube Query
+            </button>
+          </div>
+        )}
 
         {cube && (
           <>

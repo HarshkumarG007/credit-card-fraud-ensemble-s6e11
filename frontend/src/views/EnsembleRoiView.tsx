@@ -38,11 +38,14 @@ export function EnsembleRoiView({ forensics, thresholds, familyRescue, theme }: 
   const [reviewCost, setReviewCost] = useState<number>(12.0);
   const [recoveryRate, setRecoveryRate] = useState<number>(0.85);
   const [simResult, setSimResult] = useState<ThresholdSimulationResponse | null>(null);
+  const [simError, setSimError] = useState<string | null>(null);
+  const [simRetryTick, setSimRetryTick] = useState(0);
   const [rescueRegime, setRescueRegime] = useState<"top_1_44_pct" | "top_1_00_pct">("top_1_44_pct");
   const [rescueMetric, setRescueMetric] = useState<RescueMatrixMetric>("anchor_fn_rescued");
 
   useEffect(() => {
     let cancelled = false;
+    setSimError(null);
     const t = setTimeout(() => {
       void api
         .simulateThreshold({
@@ -51,17 +54,22 @@ export function EnsembleRoiView({ forensics, thresholds, familyRescue, theme }: 
           recovery_rate: recoveryRate,
         })
         .then((res) => {
-          if (!cancelled) setSimResult(res);
+          if (!cancelled) {
+            setSimResult(res);
+            setSimError(null);
+          }
         })
-        .catch(() => {
-          // Retain last known good simulation result cleanly
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setSimError(err instanceof Error ? err.message : "Threshold simulation endpoint unavailable");
+          }
         });
     }, 100);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [alertRate, reviewCost, recoveryRate]);
+  }, [alertRate, reviewCost, recoveryRate, simRetryTick]);
 
   const s1Cal = t11.model_calibration_profiles.find((m) => m.model === "Slot1_Ensemble");
   const nnCal = t11.model_calibration_profiles.find((m) => m.model === "nn_emb_ve");
@@ -185,6 +193,21 @@ export function EnsembleRoiView({ forensics, thresholds, familyRescue, theme }: 
               />
             </div>
           </div>
+
+          {simError && (
+            <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
+              <span>
+                Threshold simulation {simResult ? "STALE (latest update failed)" : "UNAVAILABLE"}: {simError}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSimRetryTick((n) => n + 1)}
+                className="rounded-md border border-rose-400/50 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30"
+              >
+                Retry Simulation
+              </button>
+            </div>
+          )}
 
           {simResult && (
             <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-700/40 pt-4 text-xs">

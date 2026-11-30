@@ -751,4 +751,44 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       expect(screen.getByText(/11 scenarios in 8\.5 ms/i)).toBeTruthy();
     });
   });
+
+  it("renders UNAVAILABLE markers instead of hardcoded fallback scalars when counterfactualValidation is sparse", async () => {
+    vi.spyOn(api, "counterfactualValidation").mockResolvedValueOnce({
+      engine: "DuckDB",
+      validation_version: "2.1-milestone2",
+      privacy_notice: "Aggregate validation metrics only",
+      runtime_sec: 1.0,
+      surrogate_fidelity: {} as never,
+      approximation_bins: [],
+      policy_benchmarks: [],
+      archetype_centroid_recourse: [],
+      safety_audit: { total_immutable_violations: 0, total_security_downgrades: 0 },
+    });
+
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /ENTER INTELLIGENCE CENTER/i }));
+    const nav = within(await screen.findByRole("navigation", { name: "NEXUS Environments" }));
+    fireEvent.click(nav.getByRole("button", { name: /06.*Live Simulation/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Spearman ρ UNAVAILABLE/i)).toBeTruthy();
+    });
+    expect(screen.queryByText(/0\.9822/)).toBeNull();
+    expect(screen.queryByText(/91\.67%/)).toBeNull();
+    expect(screen.queryByText(/0\.1656/)).toBeNull();
+  });
+
+  it("surfaces explicit UNAVAILABLE alert and Retry control when simulateThreshold fails", async () => {
+    vi.spyOn(api, "simulateThreshold").mockRejectedValue(new Error("Threshold backend down"));
+
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /ENTER INTELLIGENCE CENTER/i }));
+    const nav = within(await screen.findByRole("navigation", { name: "NEXUS Environments" }));
+    fireEvent.click(nav.getByRole("button", { name: /05.*Ensemble & ROI/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Threshold simulation UNAVAILABLE: Threshold backend down/i)).toBeTruthy();
+    });
+    expect(screen.getByRole("button", { name: /Retry Simulation/i })).toBeTruthy();
+  });
 });

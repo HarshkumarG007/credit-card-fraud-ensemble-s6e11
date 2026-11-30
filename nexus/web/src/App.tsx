@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BookOpen, Compass, Download, FlaskConical, Palette, ShieldCheck } from "lucide-react";
 import {
   fetchApiBundleSnapshot,
   fetchApiHealth,
-  isApiModeEnabled,
+  getApiBaseUrl,
   postApiExportMarkdown,
+  resolveDataMode,
   type ApiHealthPayload,
 } from "./api/client";
-import { MOCK_BUNDLE, type NexusBundleData } from "./mock/bundleLoader";
+import type { NexusBundleData, PartialNexusBundle, SectionErrorMap, SectionStatusMap } from "./types/bundle";
 import {
   CommandCenterView,
   DesignGalleryView,
@@ -16,7 +17,7 @@ import {
   LandingView,
   SimulatorView,
 } from "./views/Views";
-import { WidgetCard } from "./design/Primitives";
+import { DataStatusBadge, UnavailablePanel, WidgetCard } from "./design/Primitives";
 
 const ROUTES = [
   { path: "/", label: "Entry" },
@@ -46,11 +47,22 @@ function parseBrowserRoute(rawPath: string): {
   return { route: known ? rawPath : "/", discoveryId: null, notFoundPath: known ? null : rawPath };
 }
 
-export function App({ initialRoute }: { initialRoute?: string }) {
+export function App({
+  initialRoute,
+  initialBundle,
+}: {
+  initialRoute?: string;
+  initialBundle?: NexusBundleData;
+}) {
   const initialParsed = parseBrowserRoute(
     initialRoute ?? (typeof window !== "undefined" ? window.location.pathname : "/")
   );
-  const apiMode = isApiModeEnabled();
+  const modeResolution = resolveDataMode();
+  const isFixtureInjection = Boolean(initialBundle);
+  const effectiveMode = isFixtureInjection ? "demo" : modeResolution.mode;
+  const apiMode = effectiveMode === "api";
+  const apiBase = getApiBaseUrl();
+
   const [route, setRoute] = useState(initialParsed.route);
   const [notFoundPath, setNotFoundPath] = useState<string | null>(initialParsed.notFoundPath);
   const [selectedDiscovery, setSelectedDiscovery] = useState<string | null>(
@@ -60,12 +72,22 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [motionMode, setMotionMode] = useState<"full" | "reduced">("reduced");
   const [webglSafe, setWebglSafe] = useState(false);
+
+  const [reloadTick, setReloadTick] = useState(0);
+  const [exportRetryTick, setExportRetryTick] = useState(0);
+
+  const [loading, setLoading] = useState(!isFixtureInjection);
   const [apiConnected, setApiConnected] = useState(false);
   const [apiHealth, setApiHealth] = useState<ApiHealthPayload | null>(null);
-  const [apiBundle, setApiBundle] = useState<NexusBundleData | null>(null);
+  const [bundleState, setBundleState] = useState<PartialNexusBundle | null>(initialBundle ?? null);
+  const [sectionErrors, setSectionErrors] = useState<SectionErrorMap>({});
+  const [sectionStatuses, setSectionStatuses] = useState<SectionStatusMap>({});
   const [apiHealthError, setApiHealthError] = useState<string | null>(null);
+
   const [exportedMd, setExportedMd] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const triggerReload = useCallback(() => setReloadTick((n) => n + 1), []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -74,42 +96,79 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   }, [theme, motionMode, webglSafe]);
 
   useEffect(() => {
-    if (!apiMode) {
+    if (initialBundle) {
+      setBundleState(initialBundle);
+      setLoading(false);
       setApiConnected(false);
       setApiHealth(null);
-      setApiBundle(null);
       setApiHealthError(null);
+      setSectionErrors({});
+      setSectionStatuses({});
       return;
     }
+
     const ctrl = new AbortController();
-    fetchApiHealth("/api/v1", ctrl.signal)
+    setLoading(true);
+
+    if (effectiveMode === "demo") {
+      if (import.meta.env.VITE_ALLOW_DEMO_MODE !== "true") {
+        setBundleState(null);
+        setLoading(false);
+        setApiHealthError("Demo fixture mode is disabled in production builds.");
+        return;
+      }
+      import("./mock/bundleLoader")
+        .then((mod) => {
+          if (ctrl.signal.aborted) return;
+          setBundleState(mod.MOCK_BUNDLE);
+          setApiConnected(false);
+          setApiHealth(null);
+          setApiHealthError(null);
+          setSectionErrors({});
+          setLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (ctrl.signal.aborted) return;
+          setBundleState(null);
+          setLoading(false);
+          setApiHealthError(err instanceof Error ? err.message : "Failed to load demo fixture.");
+        });
+      return () => ctrl.abort();
+    }
+
+    fetchApiHealth(apiBase, ctrl.signal)
       .then((health) => {
         if (ctrl.signal.aborted) return;
         setApiConnected(true);
         setApiHealth(health);
         setApiHealthError(null);
-        return fetchApiBundleSnapshot("/api/v1", ctrl.signal, health);
+        return fetchApiBundleSnapshot(apiBase, ctrl.signal, health);
       })
       .then((snap) => {
-        if (!ctrl.signal.aborted && snap) {
-          setApiBundle(snap.bundle);
-          if (snap.failedCount > 0) {
-            setApiHealthError(`${snap.failedCount} API endpoint(s) fell back to bundled snapshot`);
-          }
+        if (ctrl.signal.aborted || !snap) return;
+        setBundleState(snap.bundle);
+        setSectionErrors(snap.errors);
+        setSectionStatuses(snap.statuses);
+        setLoading(false);
+        if (snap.failedCount > 0) {
+          setApiHealthError(
+            `${snap.failedCount} API endpoint(s) failed — affected views marked UNAVAILABLE without mock fallback.`
+          );
         }
       })
       .catch((err: unknown) => {
-        if (!ctrl.signal.aborted) {
-          setApiConnected(false);
-          setApiHealth(null);
-          setApiBundle(null);
-          setApiHealthError(err instanceof Error ? err.message : "API unavailable");
-        }
+        if (ctrl.signal.aborted) return;
+        setApiConnected(false);
+        setApiHealth(null);
+        setBundleState(null);
+        setSectionErrors({});
+        setSectionStatuses({});
+        setLoading(false);
+        setApiHealthError(err instanceof Error ? err.message : "Verified NEXUS API is unavailable.");
       });
-    return () => {
-      ctrl.abort();
-    };
-  }, [apiMode]);
+
+    return () => ctrl.abort();
+  }, [apiBase, effectiveMode, initialBundle, reloadTick]);
 
   useEffect(() => {
     if (bookmarks.length === 0) {
@@ -118,9 +177,15 @@ export function App({ initialRoute }: { initialRoute?: string }) {
       return;
     }
     if (!apiMode || route !== "/report") return;
+    if (!apiConnected) {
+      setExportedMd(null);
+      setExportError(apiHealthError ?? "Backend API unavailable for report export.");
+      return;
+    }
     setExportedMd(null);
+    setExportError(null);
     const ctrl = new AbortController();
-    postApiExportMarkdown(bookmarks.slice(0, 20), "/api/v1", ctrl.signal)
+    postApiExportMarkdown(bookmarks.slice(0, 20), apiBase, ctrl.signal)
       .then((txt) => {
         if (!ctrl.signal.aborted) {
           setExportedMd(txt);
@@ -133,10 +198,8 @@ export function App({ initialRoute }: { initialRoute?: string }) {
           setExportError(err instanceof Error ? err.message : "Markdown export request failed");
         }
       });
-    return () => {
-      ctrl.abort();
-    };
-  }, [apiMode, route, bookmarks]);
+    return () => ctrl.abort();
+  }, [apiBase, apiConnected, apiHealthError, apiMode, route, bookmarks, exportRetryTick]);
 
   useEffect(() => {
     if (initialRoute) return;
@@ -166,20 +229,22 @@ export function App({ initialRoute }: { initialRoute?: string }) {
     setBookmarks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const activeBundle = apiMode && apiBundle ? apiBundle : MOCK_BUNDLE;
+  const demoMd =
+    effectiveMode === "demo" && bundleState?.discoveries
+      ? bundleState.discoveries
+          .filter((d) => bookmarks.includes(d.discovery_id))
+          .map(
+            (d) =>
+              `## ${d.discovery_id}: ${d.title} [${d.status}]\n- Question: ${d.question}\n- Caveat: ${d.caveat}`
+          )
+          .join("\n\n")
+      : null;
 
-  const fallbackMd = activeBundle.discoveries
-    .filter((d) => bookmarks.includes(d.discovery_id))
-    .map(
-      (d) =>
-        `## ${d.discovery_id}: ${d.title} [${d.status}]\n- Question: ${d.question}\n- Caveat: ${d.caveat}`
-    )
-    .join("\n\n");
-
-  const activeMd = bookmarks.length > 0 && apiMode && exportedMd ? exportedMd : fallbackMd;
+  const activeMd = apiMode ? exportedMd : demoMd;
 
   const downloadMarkdown = () => {
-    const blob = new Blob([activeMd || "# NEXUS Empty Export\n"], { type: "text/markdown;charset=utf-8" });
+    if (!activeMd) return;
+    const blob = new Blob([activeMd], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -189,18 +254,6 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   };
 
   const renderMain = () => {
-    if (route === "/") {
-      return (
-        <LandingView
-          bundle={activeBundle}
-          apiHealth={apiHealth}
-          webglSafe={webglSafe}
-          theme={theme}
-          motionMode={motionMode}
-          onNavigate={(p) => navigate(p)}
-        />
-      );
-    }
     if (route === "/design") {
       return (
         <DesignGalleryView
@@ -209,74 +262,163 @@ export function App({ initialRoute }: { initialRoute?: string }) {
         />
       );
     }
+
+    if (loading) {
+      return (
+        <WidgetCard
+          title="NEXUS // Connecting to Research API"
+          question="Waiting for verified aggregate bundle provenance and contract check."
+          source={apiMode ? `${apiBase}/health` : "isolated-demo-fixture"}
+        >
+          <div className="py-6 text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
+            Verifying bundle integrity and loading requested evidence...
+          </div>
+        </WidgetCard>
+      );
+    }
+
+    if (apiMode && !bundleState) {
+      return (
+        <UnavailablePanel
+          title="NEXUS Research API Unavailable"
+          question="Why are aggregate views not shown right now?"
+          source={`${apiBase}/health`}
+          reason={apiHealthError ?? "Could not reach verified NEXUS API."}
+          onRetry={triggerReload}
+        />
+      );
+    }
+
+    if (route === "/") {
+      return (
+        <LandingView
+          bundle={bundleState}
+          sectionErrors={sectionErrors}
+          apiHealth={apiHealth}
+          webglSafe={webglSafe}
+          theme={theme}
+          motionMode={motionMode}
+          onNavigate={(p) => navigate(p)}
+          onRetry={triggerReload}
+        />
+      );
+    }
     if (route === "/command") {
       return (
         <CommandCenterView
-          bundle={activeBundle}
+          bundle={bundleState}
+          sectionErrors={sectionErrors}
+          statuses={sectionStatuses}
           apiHealth={apiHealth}
           onSelectDiscovery={(id) => navigate("/lab/discoveries", id)}
+          onRetry={triggerReload}
         />
       );
     }
     if (route === "/lab/discoveries") {
       return (
         <DiscoveriesView
-          bundle={activeBundle}
+          bundle={bundleState}
+          sectionErrors={sectionErrors}
           selectedId={selectedDiscovery}
           bookmarks={bookmarks}
           onSelectId={(id) => navigate("/lab/discoveries", id)}
           onToggleBookmark={toggleBookmark}
+          onRetry={triggerReload}
         />
       );
     }
-    if (route === "/sim") return <SimulatorView apiMode={apiMode} bundle={activeBundle} />;
+    if (route === "/sim") {
+      return (
+        <SimulatorView
+          apiMode={apiMode}
+          apiBase={apiBase}
+          bundle={bundleState}
+          sectionErrors={sectionErrors}
+          onRetry={triggerReload}
+        />
+      );
+    }
     if (route === "/report") {
       return (
         <WidgetCard
           title="Markdown Report Export Preview"
           question="What content will be exported from bookmarked findings?"
-          source={apiMode && exportedMd ? "/api/v1/report/export" : "discoveries.json (client preview)"}
+          source={apiMode ? `${apiBase}/report/export` : "discoveries.json (demo fixture preview)"}
         >
           {apiMode && exportError && (
-            <div
-              role="alert"
-              className="mb-3 rounded-lg px-3 py-2 text-xs"
-              style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-amber)", color: "var(--nx-amber)" }}
-            >
-              API export unavailable ({exportError}); showing client preview fallback.
-            </div>
+            <UnavailablePanel
+              title="Report Export Unavailable"
+              question="Could a verified Markdown report be generated from the API?"
+              source={`${apiBase}/report/export`}
+              reason={exportError}
+              onRetry={() => setExportRetryTick((n) => n + 1)}
+            />
           )}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span style={{ color: "var(--nx-text-2)" }}>
-              Bookmarked findings: <strong className="nx-mono">{bookmarks.length}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={downloadMarkdown}
-              className="nx-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium"
-              style={{ backgroundColor: "var(--nx-cyan)", color: "var(--nx-on-accent)" }}
-            >
-              <Download size={14} aria-hidden="true" />
-              <span>Download Markdown</span>
-            </button>
-          </div>
-          <pre className="overflow-x-auto rounded-lg p-3 text-xs nx-mono" style={{ backgroundColor: "var(--nx-glass)" }}>
-            {activeMd || "Select discoveries to preview export."}
-          </pre>
+          {(!apiMode || !exportError) && (
+            <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span style={{ color: "var(--nx-text-2)" }}>
+                  Bookmarked findings: <strong className="nx-mono">{bookmarks.length}</strong>
+                </span>
+                <button
+                  type="button"
+                  disabled={!activeMd}
+                  onClick={downloadMarkdown}
+                  className="nx-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium disabled:opacity-50"
+                  style={{ backgroundColor: "var(--nx-cyan)", color: "var(--nx-on-accent)" }}
+                >
+                  <Download size={14} aria-hidden="true" />
+                  <span>Download Markdown</span>
+                </button>
+              </div>
+              <pre className="overflow-x-auto rounded-lg p-3 text-xs nx-mono" style={{ backgroundColor: "var(--nx-glass)" }}>
+                {bookmarks.length === 0
+                  ? "Select discoveries to preview export."
+                  : activeMd ?? "Generating verified Markdown export..."}
+              </pre>
+            </>
+          )}
         </WidgetCard>
       );
     }
+
     return (
       <LabSummaryView
         route={route}
         bookmarks={bookmarks}
-        bundle={activeBundle}
+        bundle={bundleState}
+        sectionErrors={sectionErrors}
         webglSafe={webglSafe}
         theme={theme}
         motionMode={motionMode}
+        onRetry={triggerReload}
       />
     );
   };
+
+  const activeIsMock = Boolean(
+    apiHealth?.is_mock ?? bundleState?.manifest?.is_mock ?? (effectiveMode === "demo")
+  );
+  const badgeText =
+    effectiveMode === "demo"
+      ? "DEMO FIXTURE"
+      : loading
+        ? "API CONNECTING"
+        : apiConnected
+          ? activeIsMock
+            ? "API CONNECTED (MOCK)"
+            : "API CONNECTED"
+          : "API UNAVAILABLE";
+
+  const badgeColor =
+    effectiveMode === "demo"
+      ? "var(--nx-amber)"
+      : apiConnected
+        ? activeIsMock
+          ? "var(--nx-amber)"
+          : "var(--nx-emerald)"
+        : "var(--nx-rose)";
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: "var(--nx-bg-0)", color: "var(--nx-text-1)" }}>
@@ -290,7 +432,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
 
       <header className="nx-glass md:sticky md:top-0 z-10 px-4 py-3">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <ShieldCheck size={18} style={{ color: "var(--nx-cyan)" }} aria-hidden="true" />
             <span className="font-bold tracking-tight" style={{ fontFamily: "var(--nx-font-display)" }}>
               NEXUS // FRAUD INTELLIGENCE
@@ -299,15 +441,12 @@ export function App({ initialRoute }: { initialRoute?: string }) {
               className="rounded px-2 py-0.5 text-[11px] nx-mono"
               style={{
                 border: "1px solid var(--nx-line)",
-                color: apiConnected ? "var(--nx-emerald)" : "var(--nx-amber)",
+                color: badgeColor,
               }}
             >
-              {apiConnected
-                ? (apiBundle ? activeBundle.manifest.is_mock : Boolean(apiHealth?.bundle_version.startsWith("0.")))
-                  ? "API CONNECTED (MOCK)"
-                  : "API CONNECTED"
-                : "N1 MOCK BUNDLE"}
+              {badgeText}
             </span>
+            {apiHealth && <DataStatusBadge status={apiHealth.data_status} />}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -370,6 +509,19 @@ export function App({ initialRoute }: { initialRoute?: string }) {
       </header>
 
       <main id="nexus-main" className="mx-auto max-w-6xl px-4 py-6">
+        {modeResolution.demoRejected && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl px-4 py-2.5 text-xs"
+            style={{
+              backgroundColor: "var(--nx-glass)",
+              border: "1px solid var(--nx-rose)",
+              color: "var(--nx-rose)",
+            }}
+          >
+            Demo fixture mode (`?mode=demo`) is disabled in production builds; serving verified API mode only.
+          </div>
+        )}
         {notFoundPath && (
           <div
             role="status"
@@ -393,17 +545,17 @@ export function App({ initialRoute }: { initialRoute?: string }) {
             </button>
           </div>
         )}
-        {apiMode && apiHealthError && (
+        {apiMode && !loading && apiHealthError && bundleState && (
           <div
-            role="status"
+            role="alert"
             className="mb-4 rounded-xl px-4 py-2.5 text-xs"
             style={{
               backgroundColor: "var(--nx-glass)",
-              border: "1px solid var(--nx-amber)",
-              color: "var(--nx-amber)",
+              border: "1px solid var(--nx-rose)",
+              color: "var(--nx-rose)",
             }}
           >
-            NEXUS API health probe failed ({apiHealthError}); serving local N1 mock fallback where needed.
+            {apiHealthError}
           </div>
         )}
         {renderMain()}

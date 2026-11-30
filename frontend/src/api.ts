@@ -22,8 +22,14 @@ import type {
   TransactionSimulationInput,
 } from "./types";
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await fetch(apiUrl(url), init);
   if (!res.ok) {
     const detail = await res.text();
     throw new Error(`API ${res.status}: ${detail || res.statusText}`);
@@ -64,7 +70,7 @@ export const api = {
   exportReportUrl: (format: "markdown" | "json" | "csv", ids?: string[]) => {
     const q = new URLSearchParams({ format });
     if (ids && ids.length > 0) q.set("ids", ids.join(","));
-    return `/api/export/report?${q.toString()}`;
+    return apiUrl(`/api/export/report?${q.toString()}`);
   },
   thresholds: () => requestJson<ThresholdsResponse>("/api/thresholds"),
   simulateThreshold: (payload: {

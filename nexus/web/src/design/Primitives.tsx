@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Disc, HelpCircle, Info, ShieldAlert, Table2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Disc, HelpCircle, Info, RefreshCw, ShieldAlert, Table2, XCircle } from "lucide-react";
 import type { DiscoveryStatus } from "./tokens";
+import type { DataStatus } from "../types/bundle";
 
 export function StatusChip({ status }: { status: DiscoveryStatus }) {
   const cfg: Record<
@@ -137,7 +138,36 @@ export function WidgetCard({ title, question, source, evidenceNote, children }: 
   );
 }
 
-export function SimulationBanner({ surrogateAuc = 0.945336 }: { surrogateAuc?: number }) {
+export function DataStatusBadge({ status }: { status: DataStatus }) {
+  const cfg: Record<DataStatus, { colorVar: string; label: string }> = {
+    REAL: { colorVar: "var(--nx-emerald)", label: "REAL" },
+    DERIVED: { colorVar: "var(--nx-emerald)", label: "DERIVED" },
+    SIMULATED: { colorVar: "var(--nx-amber)", label: "SIMULATED" },
+    DEMO: { colorVar: "var(--nx-amber)", label: "DEMO" },
+    STALE: { colorVar: "var(--nx-amber)", label: "STALE" },
+    UNAVAILABLE: { colorVar: "var(--nx-rose)", label: "UNAVAILABLE" },
+  };
+  const item = cfg[status];
+  return (
+    <span
+      data-data-status={status}
+      className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide nx-mono"
+      style={{
+        color: item.colorVar,
+        border: `1px solid ${item.colorVar}`,
+        backgroundColor: "var(--nx-glass)",
+      }}
+    >
+      {item.label}
+    </span>
+  );
+}
+
+export function SimulationBanner({ surrogateAuc }: { surrogateAuc?: number | null }) {
+  const aucText =
+    typeof surrogateAuc === "number" && Number.isFinite(surrogateAuc)
+      ? `(${surrogateAuc.toFixed(6)} reference OOF AUC)`
+      : "(awaiting API surrogate reference AUC)";
   return (
     <div
       role="note"
@@ -158,10 +188,11 @@ export function SimulationBanner({ surrogateAuc = 0.945336 }: { surrogateAuc?: n
           >
             SIMULATION
           </span>
+          <DataStatusBadge status="SIMULATED" />
           <span className="font-semibold">Transparent Additive Surrogate Only — Not the 45-Model Stack</span>
         </div>
         <p className="mt-1 text-xs" style={{ color: "var(--nx-text-2)" }}>
-          Outputs derive strictly from user-supplied hypothetical scenarios over a raw-feature Spline-GAM table ({surrogateAuc.toFixed(6)} reference OOF AUC).
+          Outputs derive strictly from user-supplied hypothetical scenarios over a raw-feature Spline-GAM table {aucText}.
           Not real customer transactions and never an automated fraud decision system.
         </p>
       </div>
@@ -169,7 +200,57 @@ export function SimulationBanner({ surrogateAuc = 0.945336 }: { surrogateAuc?: n
   );
 }
 
-export function DataTableToggle<T extends Record<string, unknown>>({
+export function UnavailablePanel({
+  title,
+  question,
+  source,
+  reason,
+  onRetry,
+}: {
+  title: string;
+  question: string;
+  source: string;
+  reason: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <WidgetCard title={title} question={question} source={source}>
+      <div
+        role="alert"
+        className="flex flex-col gap-3 rounded-xl p-4 text-xs"
+        style={{
+          backgroundColor: "rgba(244, 63, 94, 0.08)",
+          border: "1px solid var(--nx-rose)",
+          color: "var(--nx-text-1)",
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <AlertTriangle size={16} style={{ color: "var(--nx-rose)" }} aria-hidden="true" />
+          <DataStatusBadge status="UNAVAILABLE" />
+          <span className="font-semibold">Verified data unavailable (mock fallback disabled)</span>
+        </div>
+        <p className="nx-mono" style={{ color: "var(--nx-text-2)" }}>
+          {reason}
+        </p>
+        {onRetry && (
+          <div>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="nx-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium"
+              style={{ border: "1px solid var(--nx-line)", color: "var(--nx-cyan)", backgroundColor: "var(--nx-glass)" }}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>Retry API Fetch</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </WidgetCard>
+  );
+}
+
+export function DataTableToggle<T extends object>({
   caption,
   columns,
   rows,

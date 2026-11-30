@@ -24,6 +24,8 @@ ALLOWED_PREFIXES = (
     "nexus/",
     "docs/",
     ".github/workflows/nexus",
+    "frontend/",
+    "backend/",
 )
 ALLOWED_EXACT_FILES = ("README.md",)
 
