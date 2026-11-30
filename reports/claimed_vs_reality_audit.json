@@ -1,0 +1,274 @@
+{
+  "audit_metadata": {
+    "title": "NEXUS // FRAUD INTELLIGENCE — Claimed vs. Reality Verification & Engineering Proof Audit",
+    "repository": "credit-card-fraud-ensemble-s6e11",
+    "branch": "nexus-v2.2",
+    "head_base_commit": "d65fbba",
+    "frozen_release_tag": "v2.0.0-nexus (c2d506e)",
+    "audit_timestamp_local": "2026-11-29T07:15:00+05:30",
+    "immutability_verified": {
+      "playground_series_s6e11_unmodified": true,
+      "oof_npy_unmodified_top_level_count": 92,
+      "oof_recursive_npy_count": 126,
+      "submissions_csv_unmodified_count": 6,
+      "submission_primary_sha256": "8ee0bd6e6cd80d6b4869d20d84c91c6f1e4e847756d7f6ecf18f653e90ffcd2e",
+      "release_zip_sha256": "239b326b6883e20266cea4bad6cff61c3b85cb665f08dbbd97299251ba2f235b"
+    }
+  },
+  "claims_verification_ledger": [
+    {
+      "claim_id": "CLM-01",
+      "statement": "Slot 1 Nested-CV Rank-Logit ensemble achieves 0.949422 OOF ROC-AUC, 0.526712 PR-AUC, 0.044623 LogLoss, 0.010799 Brier",
+      "source_location": "README.md:39,256,281; docs/task.md:18,60; reports/final_imbalanced_diagnostics.json",
+      "measured_reality": "Recomputed Slot 1 over 699,960 rows: ROC-AUC=0.949422, PR-AUC=0.526712, LogLoss=0.044623, Brier=0.010799 (repeat diff=0.0). Strict fold-isolated r<=0.999/C=0.10 scores 0.949421 (-0.000001); strict inner-CV tuned scores 0.949401 (-0.000021); Fold-0 View B/D pruning & L1 early stopping remain fixed upstream.",
+      "status": "VERIFIED_WITH_CAVEAT",
+      "evidence_pointer": "reconstruct_slot1_oof() in src/evaluate_imbalanced.py; reports/nested_stack_manifest.json"
+    },
+    {
+      "claim_id": "CLM-02",
+      "statement": "Kaggle Public Leaderboard 0.94960 peak (#1,700 Global) and 0.94958 latest Slot 1 score",
+      "source_location": "README.md:8,40,51,55; docs/task.md:20,71",
+      "measured_reality": "Local screenshot artifact assets/kaggle_leaderboard.png exists; live Kaggle competition API/UI cannot be verified from sandboxed offline execution environment.",
+      "status": "UNVERIFIED_IN_ENV",
+      "evidence_pointer": "assets/kaggle_leaderboard.png (external web telemetry out of local execution scope)"
+    },
+    {
+      "claim_id": "CLM-03",
+      "statement": "Slot 2 Non-Negative Hedge scores 0.949371 with Spearman r=0.999283 vs Slot 1; best single model lgb_vd_3seed scores 0.948878",
+      "source_location": "README.md:41-42,273,280",
+      "measured_reality": "Live Spearman(submission.csv, submission_rank_blend.csv) = 0.999283; lgb_vd_3seed = 0.948878 (PR-AUC 0.524819, LogLoss 0.044712, Brier 0.010810); D_Nested_Rank_NM = 0.949371.",
+      "status": "VERIFIED_EXACT",
+      "evidence_pointer": "submissions/submission.csv & submission_rank_blend.csv; reports/item9_ensemble_results.json; reports/final_imbalanced_diagnostics.json"
+    },
+    {
+      "claim_id": "CLM-04",
+      "statement": "Model calibration error ECE-15 ~ 0.00039",
+      "source_location": "reports/deep_excavation.json; artifacts/surrogate/surrogate_meta.json; README.md",
+      "measured_reality": "Pooled 15-quantile ECE (ece_quantile15): Slot1=0.000386, Surrogate=0.000393, lgb_vd_3seed=0.000143. Uniform fixed-width 15-bin ECE (ece_fixed15): Slot1=0.000767 (slope=0.999137, intercept=-0.001936), lgb_vd_3seed=0.000357.",
+      "status": "VERIFIED_WITH_CAVEAT",
+      "evidence_pointer": "reports/final_imbalanced_diagnostics.json (calibration_comparison); src/research/stats_helpers.py:228"
+    },
+    {
+      "claim_id": "CLM-05",
+      "statement": "Raw CSV counts (699,960 train, 299,984 test, 20,000 orig, 1.6700% prior), 0 NaNs, 0 exact 24-col duplicates, intact SHA-256",
+      "source_location": "README.md:14,221-222; docs/data_card.md:104-107",
+      "measured_reality": "Exact shapes (699960,26), (299984,25), (20000,26); prior=1.669953%; 0 NaNs; dup24_train=0, dup24_test=0, dup24_test_in_train=0, dup24_train_in_orig=0, dup24_test_in_orig=0; all 4 SHA-256 digests match docs/data_card.md verbatim.",
+      "status": "VERIFIED_EXACT",
+      "evidence_pointer": "reports/external_data_provenance.json; docs/data_card.md:104-107"
+    },
+    {
+      "claim_id": "CLM-06",
+      "statement": "Every continuous/numeric feature draws from finite codebooks with 98.3%-100.0% repetition rate",
+      "source_location": "README.md:241; docs/data_card.md:82; docs/decisions.md:82; docs/memory.md:45; statistical_discovery.py:354",
+      "measured_reality": "Across 999,944 combined rows, 12/13 numerics exhibit 98.52%-100.00% collision (amount_usd=98.52%, distance=99.55%, hours=99.62%, mrs=99.90%, vel=99.93%, 7 ints >=99.994%), whereas account_balance_usd is 95.0874% (49,123 unique, 84.833% in orig).",
+      "status": "DISCREPANCY_FOUND",
+      "evidence_pointer": "run_claims_audit.py codebook_13_numerics & reports/deep_excavation.json Track 2 (DISC-01 scoped '7 numeric pools' is accurate; generalized phrasing overstates account_balance_usd)"
+    },
+    {
+      "claim_id": "CLM-07",
+      "statement": "Zero-leakage permutation invariance max|va1 - va2| = 0.00e+00 across Views B, C, D, D+, E",
+      "source_location": "README.md:43,226; docs/testing.md:21; tests/test_pipeline.py:130-208",
+      "measured_reality": "Fresh pytest run passes test_view_d_and_view_e_zero_leakage_fixture (max_tr==0.0, max_va==0.0) & test_core_woe_te_permutation_invariance_synthetic; plus M6 test_strict_nested_stacking_val_label_isolation_synthetic passes (0.0 diff under y[va] flip). Caveat: Views C/D/E consume Fold-0 fixed column mask from audit_view_b_importance.py.",
+      "status": "VERIFIED_WITH_CAVEAT",
+      "evidence_pointer": "tests/test_pipeline.py:130-296 (pytest 32/32 passed)"
+    },
+    {
+      "claim_id": "CLM-08",
+      "statement": "45 aligned Level-1 models across 6 model families",
+      "source_location": "README.md:16,88,256,407; tests/test_workbench.py:432",
+      "measured_reality": "DuckDB models_registry query confirms COUNT(*)=45 models across COUNT(DISTINCT family)=6 distinct families.",
+      "status": "VERIFIED_EXACT",
+      "evidence_pointer": "DuckDB backend/data/workbench.duckdb models_registry"
+    },
+    {
+      "claim_id": "CLM-09",
+      "statement": "Preserved 92 .npy OOF/pred arrays, 6 submission CSVs, and frozen nexus-workbench-release.zip SHA-256",
+      "source_location": "AGENTS.md §2; docs/deployment.md:11; README.md:328,434",
+      "measured_reality": "Top-level oof/*.npy=92 (exact); recursive oof/**/*.npy=126 (+2 .npz, 527.49 MB total including seeds/ & raw_local/); submissions/*.csv=6 (50.084 MB, submission.csv SHA-256=8ee0bd6e...); release.zip=2,838,610 bytes, SHA-256=239b326b...; v2.0.0-nexus at c2d506e.",
+      "status": "VERIFIED_WITH_CAVEAT",
+      "evidence_pointer": "run_claims_audit.py file_and_model_inventory & git rev-parse 'v2.0.0-nexus^{commit}'"
+    },
+    {
+      "claim_id": "CLM-10",
+      "statement": "22 Parquet OLAP cubes + Read-Only DuckDB with 0 runtime SQLite or monolithic JSON reads",
+      "source_location": "README.md:6,45,97,147,438; docs/security.md:46",
+      "measured_reality": "artifacts/parquet/*.parquet = 22 files (0.326 MB); sqlite3 refs in backend/*.py = 0; deep_excavation.json refs in backend/db.py = 0; DuckDB read_only=True connection rejected CREATE TABLE write probe.",
+      "status": "VERIFIED_EXACT",
+      "evidence_pointer": "run_claims_audit.py privacy_and_isolation"
+    },
+    {
+      "claim_id": "CLM-11",
+      "statement": "FastAPI service layer exposes 22 REST endpoints",
+      "source_location": "README.md:102,401,437",
+      "measured_reality": "Introspection of backend.main:app.routes shows 23 registered /api/* endpoints (19 GET + 4 POST).",
+      "status": "DISCREPANCY_FOUND",
+      "evidence_pointer": "backend/main.py:249-577 route enumeration (count=23)"
+    },
+    {
+      "claim_id": "CLM-12",
+      "statement": "Aggregate-only privacy enforcement (MIN_PRIVACY_SUPPORT >= 50) & zero raw rows",
+      "source_location": "README.md:373,469; docs/security.md:56; src/research/compute_family_and_codebook.py:44",
+      "measured_reality": "codebook_point_masses enforces min(train_count)=65 >= 50 across all 138 rows; bivariate_ale_surfaces flags 1 sparse cell (<10). However, olap_segment_cubes has 163/435 cells (37.47%) with row_count < 50 down to MIN(row_count)=1, queryable via /api/research/cube.",
+      "status": "DISCREPANCY_FOUND",
+      "evidence_pointer": "DuckDB olap_segment_cubes query & src/research/nexus_olap.py:262-321"
+    },
+    {
+      "claim_id": "CLM-13",
+      "statement": "Pickle-free SurrogateEngine (0.80 LGB + 0.20 Spline-GAM) achieves 0.948053 OOF, r=0.982247 vs Slot 1, B-spline error < 1e-10, with TreeSHAP and non-causal recourse labeling",
+      "source_location": "README.md:44,157,208,359; backend/surrogate_scorer.py:54,186,205; SimulationSandboxView.tsx:189,488,493",
+      "measured_reality": "Verified live: surrogate_oof AUC=0.948053, PR-AUC=0.517559, Spearman=0.982247, MAE=0.002988, P95=0.01255, B-spline max diff=0.0. API/UI enforce [Synthetic Simulation] & prose non-causal warnings. Caveat: TreeSHAP in score() uses Fold-0 booster boosters[0] only (omits Folds 1-4 & 20% Spline-GAM), and schema lacks structured is_causal_evidence: false.",
+      "status": "VERIFIED_WITH_CAVEAT",
+      "evidence_pointer": "task-3487 output; backend/surrogate_scorer.py:54,138-199"
+    },
+    {
+      "claim_id": "CLM-14",
+      "statement": "Counterfactual validation achieves 100% feasibility (n=120), 0 violations, with 0.1656 empirical <=5% discordance threshold",
+      "source_location": "README.md:360-361; reports/counterfactual_validation.json",
+      "measured_reality": "Matches counterfactual_validation.json & test_counterfactual_recourse_live_surrogate. Caveat: 0.1656 was chosen on pooled OOF without holdout evaluation, Wilson CI, or Slot-1 evaluation on mutated counterfactual paths.",
+      "status": "VERIFIED_WITH_CAVEAT",
+      "evidence_pointer": "src/research/validate_counterfactuals.py:137-372"
+    },
+    {
+      "claim_id": "CLM-15",
+      "statement": "3D Classical MDS Diversity Space faithfully maps pairwise (1 - Spearman r) divergence",
+      "source_location": "README.md:408; src/research/nexus_olap.py:85-153; CommandCenterView.tsx:123",
+      "measured_reality": "Sampling stability across seeds {42,2026,777} is tight (Procrustes RMS shift 0.036-0.042), but top-3 eigenvalues capture only 59.11% variance with Kruskal Stress-1=0.3180 (unreported in API/UI).",
+      "status": "VERIFIED_WITH_CAVEAT",
+      "evidence_pointer": "run_claims_audit.py spatial_mds_audit"
+    },
+    {
+      "claim_id": "CLM-16",
+      "statement": "Air-gapped platform where FastAPI binds strictly to 127.0.0.1:8000 with optional API key & Redis fallback",
+      "source_location": "README.md:14,396; Dockerfile.backend:38; docker-compose.yml:7-8,14",
+      "measured_reality": "Runtime UI/backend makes zero external internet calls (offline-capable runtime), but Docker builds fetch PyPI/npm/Alpine online and Dockerfile.backend:38 binds 0.0.0.0:8000 inside container (Compose publishes 127.0.0.1:8000:8000). Unreachable Redis tests verify fail-open (200, 767.73ms) and fail-closed (429, 762.95ms), confirming synchronous blocking socket stalls inside async middleware.",
+      "status": "DISCREPANCY_FOUND",
+      "evidence_pointer": "Dockerfile.backend:38; backend/rate_limit.py:138-160; run_claims_audit.py latency_and_recovery"
+    },
+    {
+      "claim_id": "CLM-17",
+      "statement": "README Verification Summary reports 28/28 pytest (5/5 ML CI, 11/11 WB CI), 2,969 Vite modules, Vitest 1/1, Playwright E2E 0 errors",
+      "source_location": "README.md:10,46,485-490",
+      "measured_reality": "Fresh post-M6 verification on nexus-v2.2 measured 32/32 pytest, 9/9 CI-safe ML, 11/11 CI-safe Workbench, 2,969 Vite modules clean, Vitest 1/1, Playwright Desktop+Mobile 0 errors. README still shows pre-M6 v2.1 counts (28/28 and 5/5).",
+      "status": "DISCREPANCY_FOUND",
+      "evidence_pointer": "Fresh task-3418, task-3425, task-3430 outputs vs README.md:485-486"
+    },
+    {
+      "claim_id": "CLM-18",
+      "statement": "Strict hardware guardrail: RAM < 11.5 GiB, <= 10 CPU threads, max 1 GPU worker",
+      "source_location": "AGENTS.md §3; README.md:126; docs/deployment.md:19,29",
+      "measured_reality": "Verified host: 24 logical CPUs, 15.73 GiB host RAM, RTX 4060 Laptop GPU (8188 MiB VRAM), thread env caps=10, full verification benchmark peak RSS = 0.5309 GiB (4.6% of 11.5 GiB ceiling).",
+      "status": "VERIFIED_EXACT",
+      "evidence_pointer": "run_claims_audit.py hardware_and_env"
+    }
+  ],
+  "reliability_and_engineering_proof": {
+    "test_execution": {
+      "full_pytest_pipeline_plus_workbench": {
+        "passed": 32,
+        "failed": 0,
+        "skipped": 0,
+        "duration_sec": 19.55,
+        "observed_runs_summary": {
+          "runs_executed": 3,
+          "full_pass_runs": 2,
+          "partial_failure_runs": 1,
+          "pass_rate": 0.6667,
+          "durations_sec": [21.57, null, 19.55],
+          "transient_failure": "Run 2 scored 31/32 passed, 1 failed: test_multiworker_uvicorn_concurrent_serving raised TimeoutError (urllib.request.urlopen timeout=5.0s under 6 concurrent threads against --workers 2); remaining 31 tests passed 3/3 runs (100%)"
+        },
+        "fresh_this_session": true
+      },
+      "ci_safe_ml_subset": {"passed": 9, "deselected": 4, "failed": 0, "duration_sec": 4.38, "fresh_this_session": true},
+      "ci_safe_workbench_subset": {"passed": 11, "deselected": 8, "failed": 0, "duration_sec": 6.33, "fresh_this_session": true},
+      "frontend_tsc_vite_build": {"passed": true, "modules": 2969, "duration_sec": 8.44, "fresh_this_session": true},
+      "frontend_vitest": {"passed": 1, "failed": 0, "duration_sec": 7.68, "fresh_this_session": true},
+      "playwright_chromium_e2e": {"passed": true, "viewports": ["1440x900", "390x844"], "console_page_http_errors": 0, "fresh_this_session": true}
+    },
+    "latency_and_throughput": {
+      "direct_duckdb_olap_query_ms": {"n": 100, "p50_ms": 33.294, "p95_ms": 35.59, "p99_ms": 36.143, "mean_ms": 32.768},
+      "surrogate_predict_only_1row_ms": {"n": 100, "p50_ms": 14.627, "p95_ms": 17.841, "p99_ms": 21.135, "mean_ms": 15.037},
+      "surrogate_predict_only_100rows_ms": {"n": 30, "p50_ms": 21.532, "p95_ms": 26.05, "p99_ms": 26.783, "mean_ms": 22.414, "approx_rows_per_sec_p50": 4644.2},
+      "live_uvicorn_http_ms": {
+        "GET_api_health": {"n": 100, "p50_ms": 1.301, "p95_ms": 16.398, "p99_ms": 25.503},
+        "GET_api_overview": {"n": 50, "p50_ms": 154.901, "p95_ms": 173.222, "p99_ms": 181.328},
+        "GET_api_research_cube": {"n": 100, "p50_ms": 36.677, "p95_ms": 56.555, "p99_ms": 58.833},
+        "POST_api_simulate_threshold": {"n": 100, "p50_ms": 33.698, "p95_ms": 53.772, "p99_ms": 56.842},
+        "POST_api_score_with_TreeSHAP": {"n": 50, "p50_ms": 28.768, "p95_ms": 41.628, "p99_ms": 86.055},
+        "POST_api_score_sweep_20": {"n": 30, "p50_ms": 31.079, "p95_ms": 41.668, "p99_ms": 42.666},
+        "POST_api_counterfactual": {"n": 20, "p50_ms": 293.838, "p95_ms": 308.652, "p99_ms": 315.037}
+      }
+    },
+    "resource_and_recovery": {
+      "process_peak_rss_gb": 0.5309,
+      "ram_ceiling_gb": 11.5,
+      "host_ram_total_gb": 15.73,
+      "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB",
+      "uvicorn_cold_start_ms": 4256.56,
+      "uvicorn_restart_mttr_ms": 4247.16,
+      "redis_unreachable_fail_open_ms": 767.73,
+      "redis_unreachable_fail_closed_ms": 762.95,
+      "post_reset_recovery_status": 200
+    },
+    "reproducibility": {
+      "slot1_repeat_reconstruction_diff": 0.0,
+      "bspline_vs_sklearn_max_abs_diff": 0.0,
+      "mds_3seed_procrustes_rms_shift": [0.041904, 0.035881],
+      "scratch_retrain_status": "Not re-trained end-to-end in this session; existing OOF/artifacts verified and downstream stacking/surrogate/calibration determinism re-executed."
+    }
+  },
+  "scientific_validity_summary": {
+    "standards_evaluated": [
+      "1. Precise hypothesis",
+      "2. Mathematical or statistical justification",
+      "3. Supporting empirical evidence",
+      "4. Appropriate baseline comparisons",
+      "5. Statistical uncertainty estimates",
+      "6. Reproducible methodology",
+      "7. Independent or out-of-fold / holdout validation boundaries"
+    ],
+    "key_audits": [
+      {
+        "topic": "Six-Family Rank-Logit Ensemble Gain (DISC-08 / H14 / M6)",
+        "verdict": "Strong (Passes all 7 with M6 nested qualification)",
+        "math_notes": "Rank-Logit rankdata/(n+1) avoids extreme log-odds outliers; L2 LR C=0.10 stabilizes collinearity; paired 5-fold t=6.01, q=0.0144, t_CI=[0.000272,0.000739]; M6 strict inner-CV scores 0.949401 vs 0.949422."
+      },
+      {
+        "topic": "Haldane-Anscombe 2x2x2 Interaction GLMs (DISC-05 / ST-10/11)",
+        "verdict": "Sound Estimator with Small-n Caveat on Flag=5",
+        "math_notes": "Closed-form saturated log-odds contrast with +0.5 cell smoothing avoids L-BFGS convergence stall at n_11=404 vs n_00=631,374; flag==5 slice has n=4, pos=4 (Wilson 95% CI [51.01%, 100.00%]) correctly left Inconclusive (DISC-12)."
+      },
+      {
+        "topic": "Finite Codebook Hypothesis (DISC-01 / DISC-04)",
+        "verdict": "Scientifically Strong with Text Qualification Needed",
+        "math_notes": "exact collision 98.52%-100% across 12/13 numerics, 95.09% on account_balance_usd; Haldane-Anscombe Woolf OR handles 0/12,736 safely; synthetic DGP limits generalize only within CTGAN-like finite grids."
+      },
+      {
+        "topic": "Calibration vs Discrimination Protocol (ML-03)",
+        "verdict": "Upgraded in M6; Surrogate/Slot1 Distinction Clear",
+        "math_notes": "Quantile-15 ECE equalizes tail variance under 1.67% prior (0.000386) while fixed-15 ECE exposes tail calibration (0.000767 vs lgb_vd_3seed 0.000357); Cox slope=0.999137."
+      },
+      {
+        "topic": "Counterfactual Recourse & 0.1656 Safe Buffer (RI-01..03)",
+        "verdict": "Epistemically Honest Exploration, Incomplete Causal/Subgroup Proof",
+        "math_notes": "Measures surrogate feature sensitivity, not causal intervention; TreeSHAP explains Fold-0 LGBM only; 0.1656 lacks holdout split, Wilson CI, and path-level Slot-1 verification."
+      },
+      {
+        "topic": "Empirical Seed Noise Floor eps=0.000073 (ML-04)",
+        "verdict": "Insufficient Alone; Supplemented by M6 BH-FDR + 95% CIs",
+        "math_notes": "M6 audit proves View B (+0.000053, q=0.755) and View C (+0.000112, q=0.607) exceed eps numerically yet lack 5-fold FDR significance; 35/64 autopsy runs are single-fold probes."
+      }
+    ]
+  },
+  "prioritized_remediation_gaps": [
+    {"id": "GAP-01", "severity": "P0", "area": "RI-01", "file": "backend/surrogate_scorer.py:54,186; backend/schemas.py", "summary": "Add structured is_causal_evidence: false / dataset_scope / surrogate_version and resolve Fold-0-only TreeSHAP vs 5-LGB+5-GAM prediction mismatch."},
+    {"id": "GAP-02", "severity": "P1", "area": "X-03", "file": "src/research/nexus_olap.py:262-321; backend/db.py:141-200", "summary": "Enforce MIN_PRIVACY_SUPPORT >= 50 on olap_segment_cubes (163/435 cells currently < 50, min=1) and aggregate suppressed slices."},
+    {"id": "GAP-03", "severity": "P1", "area": "BE-03", "file": "backend/rate_limit.py:138-160; backend/main.py:108-115,195", "summary": "Eliminate synchronous 0.75s blocking TCP/TLS socket per request inside async middleware (verified 763-768ms stall on Redis error); default fail-closed in production."},
+    {"id": "GAP-04", "severity": "P1", "area": "BE-02/X-01", "file": "backend/main.py:222-278; frontend/src/api.ts:25", "summary": "Add NEXUS_SECURITY_MODE=production fail-fast, request-body byte limits, structured deployment_readiness scope, and frontend X-NEXUS-API-Key header injection."},
+    {"id": "GAP-05", "severity": "P1", "area": "RI-02/03", "file": "src/research/validate_counterfactuals.py:137-372", "summary": "Evaluate 0.1656 safety buffer out-of-fold with Wilson CI and verify Slot-1 vs Surrogate concordance stratified by archetype & mutated recourse paths."},
+    {"id": "GAP-06", "severity": "P1", "area": "FE-01/X-02", "file": "frontend/src/App.tsx; frontend/src/components/three/*.tsx; .github/workflows/ci.yml", "summary": "Set frameloop='demand' under reduced motion, add webglcontextlost handlers, lazy-load view routes/Plotly, and run Playwright E2E + immutable manifests in CI."},
+    {"id": "GAP-07", "severity": "P2", "area": "BE-Perf", "file": "backend/db.py:18-39", "summary": "Eliminate per-query duckdb.connect() overhead (~31ms/open causing /api/overview p50=154.9ms across 5 opens) via shared read-only connection or single-session fetch, and pair multi-worker readiness with the 1/3 transient TimeoutError observed in test_multiworker_uvicorn_concurrent_serving (timeout=5.0s under 6 concurrent threads on Windows --workers 2)."},
+    {"id": "GAP-08", "severity": "P2", "area": "Docs/Spec", "file": "README.md; docs/data_card.md; docs/decisions.md; docs/memory.md", "summary": "Fix doc discrepancies: 23 FastAPI routes (vs 22), account_balance_usd 95.09% collision nuance (vs 98.3%-100%), container 0.0.0.0:8000 bind vs Compose host loopback, M6 test counts (32/32, 9/9), and 92 top-level vs 126 recursive .npy files."},
+    {"id": "GAP-09", "severity": "P2", "area": "FE-02/03/RI-04", "file": "src/research/nexus_olap.py:85-153; tests/e2e_nexus_playwright.py", "summary": "Publish MDS variance explained (59.11%) & Kruskal Stress-1 (0.3180) in /api/spatial & 3D canvas footers, and enforce non-localhost request blocking in Playwright E2E."},
+    {"id": "GAP-10", "severity": "P3", "area": "BE-04/Hygiene", "file": "tests/test_workbench.py; assets/*.png", "summary": "Add AST/static SQL identifier allowlist regression test for backend/db.py and resolve Playwright-refreshed assets/ PNG diffs."}
+  ]
+}
