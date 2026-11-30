@@ -88,7 +88,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
         setApiConnected(true);
         setApiHealth(health);
         setApiHealthError(null);
-        return fetchApiBundleSnapshot("/api/v1", ctrl.signal);
+        return fetchApiBundleSnapshot("/api/v1", ctrl.signal, health);
       })
       .then((snap) => {
         if (!ctrl.signal.aborted && snap) {
@@ -303,7 +303,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
               }}
             >
               {apiConnected
-                ? activeBundle.manifest.is_mock
+                ? (apiBundle ? activeBundle.manifest.is_mock : Boolean(apiHealth?.bundle_version.startsWith("0.")))
                   ? "API CONNECTED (MOCK)"
                   : "API CONNECTED"
                 : "N1 MOCK BUNDLE"}

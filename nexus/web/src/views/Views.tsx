@@ -514,14 +514,24 @@ export function SimulatorView({
     () => Array.from(new Set(bundle.simulator.rows.map((r) => r.feature))).slice(0, 6),
     [bundle.simulator.rows]
   );
+  const maxBinByFeature = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const f of controlFeatures) {
+      const fRows = bundle.simulator.rows.filter((r) => r.feature === f);
+      out[f] = Math.max(1, ...fRows.map((r) => r.bin_index));
+    }
+    return out;
+  }, [bundle.simulator.rows, controlFeatures]);
   const [bins, setBins] = useState<Record<string, number>>(() =>
-    Object.fromEntries(controlFeatures.map((f, idx) => [f, (idx + 3) % 10]))
+    Object.fromEntries(controlFeatures.map((f, idx) => [f, Math.min(maxBinByFeature[f] ?? 9, (idx + 3) % 10)]))
   );
   const [apiResult, setApiResult] = useState<ApiSimulatePayload | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const contributions = controlFeatures.map((feat) => {
-    const binIdx = bins[feat] ?? 5;
+  const contributions = controlFeatures.map((feat, idx) => {
+    const maxB = maxBinByFeature[feat] ?? 9;
+    const rawBin = bins[feat] ?? (idx + 3) % (maxB + 1);
+    const binIdx = Math.min(maxB, rawBin);
     const match = bundle.simulator.rows.find((r) => r.feature === feat && r.bin_index === binIdx);
     return { feature: feat, logit: match?.logit ?? 0, midVal: match ? (match.bin_low + match.bin_high) / 2 : 0.5 };
   });
@@ -591,21 +601,25 @@ export function SimulatorView({
         evidenceNote="Raw-feature Spline-GAM only; excludes the 45-model ensemble and excludes competition rows."
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {controlFeatures.map((feat) => (
-            <label key={feat} className="block text-xs">
-              <span className="font-medium nx-mono">
-                {feat} (bin {bins[feat]}/9)
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={9}
-                value={bins[feat]}
-                onChange={(e) => setBins((prev) => ({ ...prev, [feat]: Number(e.target.value) }))}
-                className="nx-focus mt-2 block min-h-[44px] w-full"
-              />
-            </label>
-          ))}
+          {controlFeatures.map((feat) => {
+            const maxBin = maxBinByFeature[feat] ?? 9;
+            const curBin = Math.min(maxBin, bins[feat] ?? 0);
+            return (
+              <label key={feat} className="block text-xs">
+                <span className="font-medium nx-mono">
+                  {feat} (bin {curBin}/{maxBin})
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={maxBin}
+                  value={curBin}
+                  onChange={(e) => setBins((prev) => ({ ...prev, [feat]: Number(e.target.value) }))}
+                  className="nx-focus mt-2 block min-h-[44px] w-full"
+                />
+              </label>
+            );
+          })}
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">

@@ -114,7 +114,8 @@ interface ApiFeatureDetail {
 
 export async function fetchApiBundleSnapshot(
   base = "/api/v1",
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  health?: ApiHealthPayload | null
 ): Promise<{ bundle: NexusBundleData; failedCount: number }> {
   const settled = await Promise.allSettled([
     fetchJson<NexusBundleData["overview"]>(`${base}/overview`, "Overview fetch failed", signal),
@@ -172,11 +173,10 @@ export async function fetchApiBundleSnapshot(
 
   // Hydrate feature detail bins + codebook rows cleanly from /features/{name} for top 6 controls
   const featureList = feats?.features ?? MOCK_BUNDLE.features.rows;
-  const featureSet = new Set(featureList.map((f) => f.name));
-  const defaultCtrl = Array.from(new Set(MOCK_BUNDLE.simulator.rows.map((r) => r.feature)))
-    .filter((f) => featureSet.has(f))
-    .slice(0, 6);
-  const topControlNames = defaultCtrl.length > 0 ? defaultCtrl : featureList.slice(0, 6).map((f) => f.name);
+  const numericNames = featureList
+    .filter((f) => (f as { type?: string; type_?: string }).type === "numeric" || (f as { type_?: string }).type_ === "numeric")
+    .map((f) => f.name);
+  const topControlNames = (numericNames.length >= 6 ? numericNames : featureList.map((f) => f.name)).slice(0, 6);
   const featSettled = await Promise.allSettled(
     topControlNames.map((fn) => fetchJson<ApiFeatureDetail>(`${base}/features/${encodeURIComponent(fn)}`, `Feature ${fn}`, signal))
   );
@@ -210,10 +210,22 @@ export async function fetchApiBundleSnapshot(
       ]
     : MOCK_BUNDLE.scoreHist.rows;
 
+  const resolvedVersion = health?.bundle_version ?? MOCK_BUNDLE.manifest.bundle_version;
+  const resolvedIsMock = health ? health.bundle_version.startsWith("0.") : MOCK_BUNDLE.manifest.is_mock;
+
   return {
     failedCount,
     bundle: {
       ...MOCK_BUNDLE,
+      manifest: {
+        ...MOCK_BUNDLE.manifest,
+        bundle_version: resolvedVersion,
+        is_mock: resolvedIsMock,
+        gate: {
+          ...MOCK_BUNDLE.manifest.gate,
+          version: health?.gate_version ?? MOCK_BUNDLE.manifest.gate.version,
+        },
+      },
       overview: ov ?? MOCK_BUNDLE.overview,
       uncertainty: unc ? { rows: unc.candidates } : MOCK_BUNDLE.uncertainty,
       discoveries: normalizedDiscoveries,

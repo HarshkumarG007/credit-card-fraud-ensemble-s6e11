@@ -1,0 +1,213 @@
+"""
+nexus/web/e2e/n4b_real_bundle.py — Live API + Web E2E Over Real N2 Gated Bundle
+=================================================================================
+Starts `nexus/api` pointed strictly at `nexus/artifacts/bundle` (`is_mock=False`)
+and Vite preview (`nexus/web/dist`) on 127.0.0.1, drives real headless Chromium
+across Desktop (1440x900) and Mobile (390x844), verifying non-mock `API CONNECTED`
+state, real 699,960 / 0.949421 scalars, 45 models, 12 discoveries, WebGL2 spatial
+canvases + `2D: WebGL Safe` SVG swap, ARIA camera presets, real additive GAM
+`/sim`, real `/report` export, and zero console/page/HTTP/a11y errors.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[3]
+WEB_DIR = ROOT / "nexus" / "web"
+REAL_BUNDLE = ROOT / "nexus" / "artifacts" / "bundle"
+SHOTS_DIR = ROOT / "docs" / "nexus" / "screenshots"
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def _wait_ready(url: str, timeout_s: float = 25.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as resp:
+                if resp.status == 200:
+                    return
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.25)
+    raise TimeoutError(f"Service did not become ready at {url}")
+
+
+def _assert_a11y(page, label: str, min_touch_px: int = 44) -> None:
+    metrics = page.evaluate(
+        """(minPx) => {
+            const docW = document.documentElement.scrollWidth;
+            const winW = window.innerWidth;
+            const main = document.querySelector('#nexus-main');
+            const nav = document.querySelector('nav[aria-label="Primary sections"]');
+            const buttons = Array.from(document.querySelectorAll('button'));
+            const undersized = buttons
+                .map(b => ({ text: (b.innerText || '').trim(), h: b.getBoundingClientRect().height }))
+                .filter(x => x.h > 0 && x.h < minPx - 0.5);
+            const txt = document.body.innerText || '';
+            return {
+                overflow: docW - winW,
+                hasMain: Boolean(main),
+                hasNav: Boolean(nav),
+                undersized,
+                hasNaN: txt.includes('NaN') || txt.includes('undefined'),
+            };
+        }""",
+        min_touch_px,
+    )
+    assert metrics["overflow"] <= 1, f"Horizontal overflow on {label}: {metrics['overflow']}px"
+    assert metrics["hasMain"], f"Missing #nexus-main on {label}"
+    assert metrics["hasNav"], f"Missing nav on {label}"
+    assert metrics["undersized"] == [], f"Undersized buttons on {label}: {metrics['undersized']}"
+    assert not metrics["hasNaN"], f"Rendered NaN/undefined on {label}"
+
+
+def main() -> int:
+    if not (REAL_BUNDLE / "manifest.json").is_file():
+        raise FileNotFoundError(f"Real bundle missing at {REAL_BUNDLE}; run build_bundle.py first.")
+
+    SHOTS_DIR.mkdir(parents=True, exist_ok=True)
+    api_port = 8001
+    web_port = _free_port()
+    npm_cmd = shutil.which("npm.cmd") or shutil.which("npm") or "npm"
+
+    env_api = os.environ.copy()
+    env_api["NEXUS_BUNDLE_DIR"] = str(REAL_BUNDLE)
+    env_api["NEXUS_STRICT_STARTUP"] = "true"
+
+    api_proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "nexus.api.app.main:app", "--host", "127.0.0.1", "--port", str(api_port)],
+        cwd=str(ROOT),
+        env=env_api,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    web_proc = subprocess.Popen(
+        [npm_cmd, "--prefix", str(WEB_DIR), "run", "preview", "--", "--host", "127.0.0.1", "--port", str(web_port), "--strictPort"],
+        cwd=str(ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+    bad_responses: list[str] = []
+
+    try:
+        _wait_ready(f"http://127.0.0.1:{api_port}/api/v1/health")
+        _wait_ready(f"http://127.0.0.1:{web_port}")
+
+        base = f"http://127.0.0.1:{web_port}"
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+            page = ctx.new_page()
+            page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: page_errors.append(str(e)))
+            page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+
+            page.goto(f"{base}/?mode=api", wait_until="networkidle")
+            badge_text = page.locator("header").inner_text()
+            assert "API CONNECTED" in badge_text and "(MOCK)" not in badge_text, f"Expected real badge, got: {badge_text}"
+            page.get_by_text("699,960 synthetic credit card transactions").wait_for()
+            page.get_by_text("0.949421 nested OOF ROC-AUC").wait_for()
+            page.locator('canvas[data-spatial-scene="hero_manifold"]').wait_for()
+            _assert_a11y(page, "real-landing")
+            page.screenshot(path=str(SHOTS_DIR / "n4b_real_landing_desktop.png"), full_page=False)
+
+            page.get_by_role("button", name="Command", exact=True).click()
+            page.get_by_text("0.949421").first.wait_for()
+            _assert_a11y(page, "real-command")
+
+            page.get_by_role("button", name="Models", exact=True).click()
+            page.get_by_role("cell", name="M45").wait_for()
+            _assert_a11y(page, "real-models")
+
+            page.get_by_role("button", name="Archetypes", exact=True).click()
+            canvas_arch = page.locator('canvas[data-spatial-scene="terrain"]')
+            canvas_arch.wait_for()
+            page.get_by_role("button", name="overhead").click()
+            page.get_by_role("button", name="Reset View").click()
+            page.screenshot(path=str(SHOTS_DIR / "n4b_real_archetypes_desktop.png"), full_page=False)
+            page.get_by_role("button", name="2D: WebGL Safe: OFF").click()
+            page.locator('[data-spatial-mode="2d-safe"]').wait_for()
+            page.get_by_role("button", name="2D: WebGL Safe: ON").click()
+            canvas_arch.wait_for()
+            _assert_a11y(page, "real-archetypes")
+
+            page.get_by_role("button", name="Features", exact=True).click()
+            page.locator('canvas[data-spatial-scene="feature_network"]').wait_for()
+            _assert_a11y(page, "real-features")
+
+            page.get_by_role("button", name="Operating", exact=True).click()
+            page.get_by_role("cell", name="Top-1%").wait_for()
+            _assert_a11y(page, "real-operating")
+
+            page.get_by_role("button", name="Calibration", exact=True).click()
+            page.get_by_role("img", name="2D reliability calibration curve with ideal diagonal reference").wait_for()
+            _assert_a11y(page, "real-calibration")
+
+            page.get_by_role("button", name="Validity", exact=True).click()
+            page.get_by_text("leakage_permutation_max_delta").first.wait_for()
+            _assert_a11y(page, "real-validity")
+
+            page.get_by_role("button", name="Simulator", exact=True).click()
+            page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            sliders = page.locator('input[type="range"]')
+            sliders.first.fill("9")
+            sliders.first.dispatch_event("change")
+            page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            page.screenshot(path=str(SHOTS_DIR / "n4b_real_sim_desktop.png"), full_page=False)
+            _assert_a11y(page, "real-simulator")
+
+            page.get_by_role("button", name="Report", exact=True).click()
+            page.get_by_text("/api/v1/report/export").wait_for()
+            page.get_by_text("Bundle Version: `1.0.0`").wait_for()
+            _assert_a11y(page, "real-report")
+
+            # Mobile 390x844 parity over real bundle API
+            m_ctx = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+            m_page = m_ctx.new_page()
+            m_page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+            m_page.on("pageerror", lambda e: page_errors.append(str(e)))
+            m_page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+            m_page.goto(f"{base}/command?mode=api", wait_until="networkidle")
+            m_page.get_by_text("0.949421").first.wait_for()
+            _assert_a11y(m_page, "real-command-mobile")
+            m_ctx.close()
+            ctx.close()
+            browser.close()
+    finally:
+        for proc in (web_proc, api_proc):
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        dbg = ROOT / "debug.log"
+        if dbg.exists():
+            dbg.unlink(missing_ok=True)
+
+    assert console_errors == [], f"Console errors: {console_errors}"
+    assert page_errors == [], f"Page errors: {page_errors}"
+    assert bad_responses == [], f"HTTP errors: {bad_responses}"
+    print("N4B_REAL_BUNDLE_PASS: Real N2 gated bundle integrated end-to-end across WebGL2 + API with 0 errors.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

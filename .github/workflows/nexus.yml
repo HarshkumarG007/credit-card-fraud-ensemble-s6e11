@@ -47,6 +47,7 @@ jobs:
       - run: pip install -r nexus/requirements.txt
       - run: python nexus/mock/make_mock_bundle.py
       - run: python nexus/research/export_gate.py nexus/mock/bundle --strict-schemas
+      - run: python nexus/research/export_gate.py nexus/artifacts/bundle --strict-schemas
       - run: python -m pytest nexus/tests/ -v
 
   web-verify:
@@ -80,3 +81,4 @@ jobs:
       - run: npm --prefix nexus/web run build
       - run: python -u nexus/web/e2e/n1_smoke.py
       - run: python -u nexus/web/e2e/n4_fullstack_mock.py
+      - run: python -u nexus/web/e2e/n4b_real_bundle.py
