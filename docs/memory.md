@@ -1,7 +1,7 @@
 # Project Context & Persistent Memory Log (`playground-series-s6e11`)
 
 - **Project:** Kaggle Playground Series S6E11, *Predicting Credit Card Fraud* (`playground-series-s6e11`)
-- **Status:** v9 · last updated 2026-11-30 · **v2.0.0-nexus FROZEN + NEXUS Wave-4 Security Hardening COMPLETE (`nexus/dev` `2b5a38c`, GATE_VERSION=1.2.0, 42 pytest, 3 Vitest)**
+- **Status:** v10 · last updated 2026-11-30 · **v2.0.0-nexus FROZEN + NEXUS 4-Team Wave-4 Security & QA Hardening COMPLETE (`nexus/dev`, GATE_VERSION=1.2.0, 47 pytest, 3 Vitest)**
 - **Related:** [task.md](task.md) · [decisions.md](decisions.md) · [rules.md](rules.md) · [PRD.md](PRD.md) · [methodology.md](methodology.md)
 
 ---
@@ -125,31 +125,20 @@ Phase 11 publication steps (see [phase11_publication_checklist.md](phase11_publi
 3. **Publish frozen v2.0.0 tag & GitHub release (without v2.1 changes):** Push `v2.0.0-nexus` (and `nexus-workbench` if authorized), then create the GitHub Release attaching `artifacts/nexus-workbench-release.zip` and documenting its SHA-256.
 4. **Post-release v2.1 governance decision (separate authorization):** Decide whether to merge `nexus-v2.1` (`7cb9639` + docs) to `main` or preserve `nexus-v2.1` as the showcase research branch.
 
-## 10. NEXUS Wave-4 Security Hardening (`2026-11-30`, `nexus/dev` commit `2b5a38c`)
+## 10. NEXUS Multi-Team Security & QA Hardening (`2026-11-30`, `nexus/dev`)
 
-**Security hardening cycle completed** — white-box audit + black-box fuzzing + grey-box integration probing + red/black-hat adversarial analysis + white-hat remediation. 12 SEC- findings (SEC-01..SEC-12) fully remediated, regression-tested, and committed.
+**Completed two-pass 4-team audit & verification** (`White-Box`, `Grey-Box`, `Black-Box`, `Red/Black-Hat`). Initial Wave-4 subagent check (`186d01b2`, `272a8f49`) hit `429 RESOURCE_EXHAUSTED`; full live Wave-4 team (`5ff0e85c`, `18044a23`, `59b5cd9f`, `e5cc93b0`) re-executed and verified all fixes (`731/731` blind API fuzzing, `608/608` Dark+Light Desktop+Mobile Playwright checks) plus closed secondary discoveries (`500` security/CORS header propagation, huge-int `OverflowError -> 422`, multi-`XFF` concatenation, POST strict JSON key uniqueness, `manifest.discoveries` + C0/`vbscript:`/`data:image/svg+xml`/`&#x3c;`/`corr_matrix` symmetry + type-safe Section 4 checks, `Reset URL` `>= 44px`, and full `SimulatorView` API hydration).
 
 | Metric | Result |
 |---|---|
 | `GATE_VERSION` | `1.2.0` |
-| pytest (nexus/) | 42/42 ✅ |
-| Vitest (nexus/web/) | 3/3 ✅ |
-| ruff check nexus/ | 0 errors ✅ |
-| Playwright E2E | N1+N4 desktop+mobile PASS ✅ |
-| CI pipeline pytest | 9/9 (`not requires_kaggle_data`) ✅ |
-| CI workbench pytest | 11/11 (`not requires_workbench_artifacts`) ✅ |
-| Git commit | `nexus/dev` `2b5a38c` — 40 files, 5255 ins, 4057 del |
+| pytest (`nexus/tests/`) | **47/47 PASS** ✅ |
+| Vitest (`nexus/web/`) | **3/3 PASS** ✅ |
+| ruff check `nexus/` | **0 errors** ✅ |
+| Playwright E2E (`n1_smoke.py` + `n4_fullstack_mock.py`) | **PASS** (`0` console/page/HTTP/a11y errors, Dark+Light, Desktop+Mobile) ✅ |
+| Legacy pytest (`tests/test_pipeline.py` + `tests/test_workbench.py`) | **32/32 PASS** (CI-safe `9/9` pipeline, `11/11` workbench) ✅ |
 
-**Key hardening highlights:**
-- Pure ASGI `NexusSecurityMiddleware` (streaming body cap, negative `Content-Length` → 400, thread-safe rate limiter, RFC-9110 ETag, CSP/Permissions-Policy)
-- `load_json_strict()`: rejects `NaN`/`Infinity` and duplicate JSON keys
-- `MAX_JSON_DEPTH=64` iterative tree walker (DoS/traversal fix)
-- Wildcard CORS guard + trusted-proxy CIDR-aware XFF resolution
-- `StrictFloat|StrictInt` feature inputs (blocks `bool` coercion)
-- Cross-table AUC consistency gate + `score_hist` K_MIN suppression
-- `docs/nexus/qa_security_audit.md` — full 12-finding SEC-01..SEC-12 dossier
-
-**Pending (~2026-12-05T17:52Z quota reset):** Wave-4 live adversarial re-verification via `red_black_hat_specialist` + `black_box_specialist` subagents (all regressions already covered in 42-test suite).
+**Full Audit Dossier:** [`docs/nexus/qa_security_audit.md`](nexus/qa_security_audit.md) (`SEC-01..SEC-12` Closed; Legacy `[RH-08..RH-12]` preserved untouched on `nexus/dev` for post-freeze deprecation).
 
 ## 9. Clean-Room NEXUS Agentic N0–N1 Execution Log (`2026-11-30`, Pre-Freeze)
 
