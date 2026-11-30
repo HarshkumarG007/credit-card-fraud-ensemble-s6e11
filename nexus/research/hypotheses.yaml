@@ -1,0 +1,95 @@
+version: "1.0.0"
+protocol:
+  cv_scheme: "StratifiedKFold(n_splits=5, shuffle=True, random_state=42)"
+  alpha: 0.05
+  fdr_method: "benjamini_hochberg"
+  k_min: 50
+  discovery_split: "folds_0_1_2"
+  replication_split: "folds_3_4"
+  epistemic_warning: "Synthetic tabular fraud benchmark; findings reflect observational association and predictive structure, not causal policy guarantees."
+
+tracks:
+  - track: T01
+    discovery_id: D001
+    question: "Do numeric features sample repeated finite discrete codebooks shared with external reference data?"
+    hypothesis: "Finite value repetition rate and external reference overlap differ strongly from uniform continuous sampling."
+    family: "T01_codebooks"
+    direction: "positive"
+    min_folds_required: 5
+  - track: T02
+    discovery_id: D004
+    question: "Is there measurable covariate shift between internal train and test partitions or external 20k rows?"
+    hypothesis: "Train-vs-test adversarial ROC-AUC stays indistinguishable from random (0.50), while internal-vs-external diverges."
+    family: "T02_shift"
+    direction: "null_train_test"
+    min_folds_required: 5
+  - track: T03
+    discovery_id: D005
+    question: "Which feature families contribute positive TreeSHAP lift across all 5 outer folds?"
+    hypothesis: "Out-of-fold TreeSHAP magnitudes remain sign-consistent across folds and align with permutation drop."
+    family: "T03_features"
+    direction: "positive"
+    min_folds_required: 4
+  - track: T04
+    discovery_id: D006
+    question: "Do pre-registered pairwise feature interactions replicate log-odds differences on folds 3-4?"
+    hypothesis: "Haldane-Anscombe interaction log-odds ratios replicate sign and survive BH-FDR q < 0.05."
+    family: "T04_interactions"
+    direction: "two_sided"
+    min_folds_required: 4
+  - track: T05
+    discovery_id: D002
+    question: "Do fraud observations cluster into reproducible archetypes with minimum cell support n >= 50?"
+    hypothesis: "Latent GMM fraud clusters achieve stable bootstrap Adjusted Rand Index across discovery splits."
+    family: "T05_archetypes"
+    direction: "positive"
+    min_folds_required: 4
+  - track: T06
+    discovery_id: D007
+    question: "Are high-confidence false negatives and false positives concentrated in structured sub-cohorts?"
+    hypothesis: "Slot 1 error slices exhibit non-uniform error concentration across merchant/channel cohorts with n >= 50."
+    family: "T06_hard_segments"
+    direction: "positive"
+    min_folds_required: 4
+  - track: T07
+    discovery_id: D008
+    question: "Does Spearman clone pruning (r <= 0.999) preserve cross-family diversity across 45 models?"
+    hypothesis: "Pruning redundant clones retains complementary error profiles across tree, GAM, TabM, and Neural-Emb families."
+    family: "T07_diversity"
+    direction: "positive"
+    min_folds_required: 5
+  - track: T08
+    discovery_id: D009
+    question: "Does per-fold isotonic/Platt calibration eliminate TabM ECE miscalibration without hurting ROC-AUC?"
+    hypothesis: "Nested out-of-fold calibration lowers subgroup ECE while preserving rank discrimination."
+    family: "T08_calibration"
+    direction: "negative_ece"
+    min_folds_required: 5
+  - track: T09
+    discovery_id: D010
+    question: "Does nested Rank-Logit stacking significantly outperform the best single Level-1 model?"
+    hypothesis: "Outer-fold Rank-Logit blend achieves higher ROC-AUC and lower log-loss with 5/5 fold consistency."
+    family: "T09_ensemble"
+    direction: "positive"
+    min_folds_required: 5
+  - track: T10
+    discovery_id: D003
+    question: "Do collinear ratio blocks, raw external row appends, or leaky target encodings fail CV?"
+    hypothesis: "Negative ablations degrade outer OOF ROC-AUC and remain documented transparently as Rejected."
+    family: "T10_rejected"
+    direction: "negative"
+    min_folds_required: 4
+  - track: T11
+    discovery_id: D011
+    question: "How do precision-recall operating tiers trade false-alarm burden against missed fraud?"
+    hypothesis: "Monotonic alert tiers maintain n >= 50 per tier and bounded false-positive ratios."
+    family: "T11_operating"
+    direction: "monotonic"
+    min_folds_required: 5
+  - track: T12
+    discovery_id: D012
+    question: "Are Slot 1 vs Slot 2 ROC-AUC gaps separable beyond sampling uncertainty?"
+    hypothesis: "Stratified bootstrap CIs and Hanley-McNeil SEs quantify overlap transparently."
+    family: "T12_uncertainty"
+    direction: "interval"
+    min_folds_required: 5
