@@ -103,4 +103,22 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
     expect(screen.getByText(/888,888 synthetic credit card transactions/i)).toBeTruthy();
     expect(screen.getByText(/0\.954321 nested OOF ROC-AUC/i)).toBeTruthy();
   });
+
+  it("toggles 2D WebGL Safe and Motion accessibility attributes with automatic 2D fallbacks", () => {
+    cleanup();
+    render(<App />);
+    const webglBtn = screen.getByRole("button", { name: /2D: WebGL Safe/i });
+    const motionBtn = screen.getByRole("button", { name: /Motion:/i });
+    expect(webglBtn.className).toContain("min-h-[44px]");
+    expect(document.documentElement.getAttribute("data-webgl-safe")).toBe("false");
+    expect(document.documentElement.getAttribute("data-motion")).toBe("reduced");
+
+    fireEvent.click(webglBtn);
+    expect(document.documentElement.getAttribute("data-webgl-safe")).toBe("true");
+    fireEvent.click(motionBtn);
+    expect(document.documentElement.getAttribute("data-motion")).toBe("full");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Archetypes$/i }));
+    expect(document.querySelector('[data-spatial-mode="2d-safe"]')).toBeTruthy();
+  });
 });

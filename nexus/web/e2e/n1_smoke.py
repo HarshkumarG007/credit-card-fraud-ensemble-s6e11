@@ -48,6 +48,7 @@ def _assert_a11y_and_layout(page, base_url: str, min_touch_px: int = 44) -> None
             const docW = document.documentElement.scrollWidth;
             const winW = window.innerWidth;
             const main = document.querySelector('#nexus-main');
+            const nav = document.querySelector('nav[aria-label="Primary sections"]');
             const headings = document.querySelectorAll('h1, h2').length;
             const buttons = Array.from(document.querySelectorAll('button'));
             const undersized = buttons
@@ -57,6 +58,7 @@ def _assert_a11y_and_layout(page, base_url: str, min_touch_px: int = 44) -> None
             return {
                 overflow: docW - winW,
                 hasMain: Boolean(main),
+                hasNav: Boolean(nav),
                 headings,
                 undersized,
                 hasNaN: txt.includes('NaN') || txt.includes('undefined'),
@@ -66,6 +68,7 @@ def _assert_a11y_and_layout(page, base_url: str, min_touch_px: int = 44) -> None
     )
     assert metrics["overflow"] <= 1, f"Horizontal overflow on {base_url}: {metrics['overflow']}px"
     assert metrics["hasMain"], "Missing #nexus-main landmark"
+    assert metrics["hasNav"], "Missing Primary sections <nav> landmark"
     assert metrics["headings"] >= 1, "Missing semantic h1/h2 headings"
     assert metrics["undersized"] == [], f"Undersized buttons (<{min_touch_px}px): {metrics['undersized']}"
     assert not metrics["hasNaN"], "Rendered NaN or undefined string in UI"
@@ -125,6 +128,30 @@ def main() -> int:
             page.goto(f"{base_url}/lab/discoveries/D003", wait_until="networkidle")
             page.get_by_text("D003 — Dense collinear ratio").wait_for()
             _assert_a11y_and_layout(page, f"{base_url}/lab/discoveries/D003")
+
+            # Verify lazy WebGL2 spatial scenes, ARIA camera presets, and 2D: WebGL Safe toggle
+            page.goto(f"{base_url}/lab/archetypes", wait_until="networkidle")
+            terrain_canvas = page.locator('canvas[data-spatial-scene="terrain"]')
+            terrain_canvas.wait_for()
+            box = terrain_canvas.bounding_box()
+            assert box is not None and box["width"] > 100 and box["height"] > 100, f"Invalid terrain canvas box: {box}"
+            page.get_by_role("button", name="overhead").click()
+            page.get_by_role("button", name="side").click()
+            page.get_by_role("button", name="Reset View").click()
+            terrain_canvas.focus()
+            page.keyboard.press("ArrowRight")
+            _assert_a11y_and_layout(page, f"{base_url}/lab/archetypes (3D)")
+
+            page.get_by_role("button", name="2D: WebGL Safe: OFF").click()
+            page.get_by_role("button", name="2D: WebGL Safe: ON").wait_for()
+            page.locator('[data-spatial-mode="2d-safe"]').wait_for()
+            _assert_a11y_and_layout(page, f"{base_url}/lab/archetypes (2D-safe)")
+            page.get_by_role("button", name="2D: WebGL Safe: ON").click()
+            page.get_by_role("button", name="2D: WebGL Safe: OFF").wait_for()
+
+            page.goto(f"{base_url}/lab/features", wait_until="networkidle")
+            page.locator('canvas[data-spatial-scene="feature_network"]').wait_for()
+            _assert_a11y_and_layout(page, f"{base_url}/lab/features (3D)")
 
             page.goto(f"{base_url}/lab/discoveries/D999", wait_until="networkidle")
             page.get_by_text("was not found in the verified bundle").wait_for()

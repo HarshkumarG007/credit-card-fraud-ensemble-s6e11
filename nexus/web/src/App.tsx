@@ -59,6 +59,7 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   const [bookmarks, setBookmarks] = useState<string[]>(["D001"]);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [motionMode, setMotionMode] = useState<"full" | "reduced">("reduced");
+  const [webglSafe, setWebglSafe] = useState(false);
   const [apiConnected, setApiConnected] = useState(false);
   const [apiHealth, setApiHealth] = useState<ApiHealthPayload | null>(null);
   const [apiBundle, setApiBundle] = useState<NexusBundleData | null>(null);
@@ -69,7 +70,8 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.setAttribute("data-motion", motionMode);
-  }, [theme, motionMode]);
+    document.documentElement.setAttribute("data-webgl-safe", String(webglSafe));
+  }, [theme, motionMode, webglSafe]);
 
   useEffect(() => {
     if (!apiMode) {
@@ -187,7 +189,18 @@ export function App({ initialRoute }: { initialRoute?: string }) {
   };
 
   const renderMain = () => {
-    if (route === "/") return <LandingView bundle={activeBundle} apiHealth={apiHealth} onNavigate={(p) => navigate(p)} />;
+    if (route === "/") {
+      return (
+        <LandingView
+          bundle={activeBundle}
+          apiHealth={apiHealth}
+          webglSafe={webglSafe}
+          theme={theme}
+          motionMode={motionMode}
+          onNavigate={(p) => navigate(p)}
+        />
+      );
+    }
     if (route === "/design") {
       return (
         <DesignGalleryView
@@ -253,7 +266,16 @@ export function App({ initialRoute }: { initialRoute?: string }) {
         </WidgetCard>
       );
     }
-    return <LabSummaryView route={route} bookmarks={bookmarks} bundle={activeBundle} />;
+    return (
+      <LabSummaryView
+        route={route}
+        bookmarks={bookmarks}
+        bundle={activeBundle}
+        webglSafe={webglSafe}
+        theme={theme}
+        motionMode={motionMode}
+      />
+    );
   };
 
   return (
@@ -304,6 +326,18 @@ export function App({ initialRoute }: { initialRoute?: string }) {
               style={{ border: "1px solid var(--nx-line)" }}
             >
               Motion: {motionMode}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWebglSafe((w) => !w)}
+              aria-pressed={webglSafe}
+              className="nx-focus min-h-[44px] rounded-lg px-3 py-1"
+              style={{
+                border: "1px solid var(--nx-line)",
+                color: webglSafe ? "var(--nx-amber)" : "var(--nx-cyan)",
+              }}
+            >
+              2D: WebGL Safe: {webglSafe ? "ON" : "OFF"}
             </button>
           </div>
         </div>

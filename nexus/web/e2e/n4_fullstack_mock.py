@@ -73,6 +73,12 @@ def main() -> int:
             page.get_by_role("button", name="Validity", exact=True).click()
             page.get_by_text("adversarial_auc").wait_for()
 
+            page.get_by_role("button", name="Archetypes", exact=True).click()
+            page.locator('canvas[data-spatial-scene="terrain"]').wait_for()
+
+            page.get_by_role("button", name="Features", exact=True).click()
+            page.locator('canvas[data-spatial-scene="feature_network"]').wait_for()
+
             page.get_by_role("button", name="Simulator", exact=True).click()
             page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
             sliders = page.locator('input[type="range"]')

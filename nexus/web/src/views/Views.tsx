@@ -12,6 +12,12 @@ import {
 import { DataTableToggle, SimulationBanner, StatusChip, WidgetCard } from "../design/Primitives";
 import { MOCK_BUNDLE, type MockDiscoveryRecord, type NexusBundleData } from "../mock/bundleLoader";
 import { postApiSimulate, type ApiHealthPayload, type ApiSimulatePayload } from "../api/client";
+import {
+  LazySpatialHero3D,
+  LazySpatialNetwork3D,
+  LazySpatialTerrain3D,
+  SpatialSwitch,
+} from "../spatial/SpatialFrame";
 
 export function DesignGalleryView({
   motionMode,
@@ -91,10 +97,16 @@ export function LandingView({
   onNavigate,
   bundle = MOCK_BUNDLE,
   apiHealth = null,
+  webglSafe = false,
+  theme = "dark",
+  motionMode = "reduced",
 }: {
   onNavigate: (route: string) => void;
   bundle?: NexusBundleData;
   apiHealth?: ApiHealthPayload | null;
+  webglSafe?: boolean;
+  theme?: "dark" | "light";
+  motionMode?: "full" | "reduced";
 }) {
   const familySummary = ["LightGBM", "CatBoost", "XGBoost", "Spline-GAM", "TabM", "NeuralNet"];
   const trainRowsText = bundle.overview.dataset.train_rows.toLocaleString("en-US");
@@ -142,28 +154,38 @@ export function LandingView({
             className="flex flex-col items-center justify-center rounded-xl p-4"
             style={{ backgroundColor: "var(--nx-glass)", border: "1px solid var(--nx-line)" }}
           >
-            <svg viewBox="0 0 280 200" className="w-full max-w-xs" role="img" aria-label="2D SVG radial diagram of the six model families">
-              <circle cx="140" cy="100" r="26" fill="none" stroke="var(--nx-cyan)" strokeWidth="2" />
-              <text x="140" y="104" textAnchor="middle" fill="var(--nx-text-1)" fontSize="10" fontFamily="monospace">
-                {bundle.models.rows.length} Models
-              </text>
-              {familySummary.map((fam, idx) => {
-                const ang = (idx / familySummary.length) * Math.PI * 2 - Math.PI / 2;
-                const x = 140 + Math.cos(ang) * 76;
-                const y = 100 + Math.sin(ang) * 66;
-                return (
-                  <g key={fam}>
-                    <line x1="140" y1="100" x2={x} y2={y} stroke="var(--nx-line)" strokeWidth="1.5" />
-                    <circle cx={x} cy={y} r="14" fill="var(--nx-bg-1)" stroke="var(--nx-violet-400)" strokeWidth="1.5" />
-                    <text x={x} y={y + 26} textAnchor="middle" fill="var(--nx-text-2)" fontSize="9">
-                      {fam}
+            <div className="w-full">
+              <SpatialSwitch
+                webglSafe={webglSafe}
+                title="Hero Spatial Topology"
+                fallback2d={
+                  <svg viewBox="0 0 280 200" className="mx-auto w-full max-w-xs" role="img" aria-label="2D SVG radial diagram of the six model families">
+                    <circle cx="140" cy="100" r="26" fill="none" stroke="var(--nx-cyan)" strokeWidth="2" />
+                    <text x="140" y="104" textAnchor="middle" fill="var(--nx-text-1)" fontSize="10" fontFamily="monospace">
+                      {bundle.models.rows.length} Models
                     </text>
-                  </g>
-                );
-              })}
-            </svg>
+                    {familySummary.map((fam, idx) => {
+                      const ang = (idx / familySummary.length) * Math.PI * 2 - Math.PI / 2;
+                      const x = 140 + Math.cos(ang) * 76;
+                      const y = 100 + Math.sin(ang) * 66;
+                      return (
+                        <g key={fam}>
+                          <line x1="140" y1="100" x2={x} y2={y} stroke="var(--nx-line)" strokeWidth="1.5" />
+                          <circle cx={x} cy={y} r="14" fill="var(--nx-bg-1)" stroke="var(--nx-violet-400)" strokeWidth="1.5" />
+                          <text x={x} y={y + 26} textAnchor="middle" fill="var(--nx-text-2)" fontSize="9">
+                            {fam}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                }
+              >
+                <LazySpatialHero3D theme={theme} motionMode={motionMode} />
+              </SpatialSwitch>
+            </div>
             <p className="mt-2 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
-              2D SVG radial fallback (R3F 3D deferred to N4-7) · Bundle {bundleVer}
+              WebGL2 spatial manifold with automatic 2D SVG safe fallback · Bundle {bundleVer}
             </p>
           </div>
         </div>
@@ -617,10 +639,16 @@ export function SimulatorView({
 export function LabSummaryView({
   route,
   bundle = MOCK_BUNDLE,
+  webglSafe = false,
+  theme = "dark",
+  motionMode = "reduced",
 }: {
   route: string;
   bookmarks: string[];
   bundle?: NexusBundleData;
+  webglSafe?: boolean;
+  theme?: "dark" | "light";
+  motionMode?: "full" | "reduced";
 }) {
   const [familyFilter, setFamilyFilter] = useState<string>("ALL");
   const [corrCutoff, setCorrCutoff] = useState<number>(0.95);
@@ -762,18 +790,31 @@ export function LabSummaryView({
     return (
       <div className="space-y-4">
         <WidgetCard
-          title="Feature Interactions & Discrete Codebooks (2D Network)"
+          title="Feature Interactions & Discrete Codebooks"
           question="Which features carry strongest signal, and how do validated vs exploratory pairs connect?"
           source="features.json + interactions.json + codebooks.json"
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <FeatureNetwork2DSvg
-                nodes={bundle.features.rows}
-                edges={bundle.interactions.rows}
-              />
+              <SpatialSwitch
+                webglSafe={webglSafe}
+                title="Feature Network"
+                fallback2d={
+                  <FeatureNetwork2DSvg
+                    nodes={bundle.features.rows}
+                    edges={bundle.interactions.rows}
+                  />
+                }
+              >
+                <LazySpatialNetwork3D
+                  nodes={bundle.features.rows}
+                  edges={bundle.interactions.rows}
+                  theme={theme}
+                  motionMode={motionMode}
+                />
+              </SpatialSwitch>
               <p className="mt-1 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
-                Solid green edges: Validated pairs · Dashed cyan edges: Exploratory pairs (2D network fallback).
+                Green links: Validated pairs · Cyan links: Exploratory pairs (toggle 2D: WebGL Safe for SVG).
               </p>
             </div>
             <DataTableToggle
@@ -917,15 +958,25 @@ export function LabSummaryView({
   if (route === "/lab/archetypes") {
     return (
       <WidgetCard
-        title="Behavioural Clusters & Aggregated Density Heatmap"
+        title="Behavioural Clusters & Fraud Risk Terrain"
         question="How stable are fraud behavioural clusters, and where does aggregate density concentrate?"
         source="archetypes.json + terrain.json"
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <TerrainDensityHeatmapSvg cells={bundle.terrain.rows} />
+            <SpatialSwitch
+              webglSafe={webglSafe}
+              title="Archetype Risk Terrain"
+              fallback2d={<TerrainDensityHeatmapSvg cells={bundle.terrain.rows} />}
+            >
+              <LazySpatialTerrain3D
+                cells={bundle.terrain.rows}
+                theme={theme}
+                motionMode={motionMode}
+              />
+            </SpatialSwitch>
             <p className="mt-1 text-[11px]" style={{ color: "var(--nx-text-2)" }}>
-              2D aggregated grid (10x10 cells, every cell enforces n &gt;= 50; zero raw rows).
+              Aggregated 10x10 risk terrain (every cell enforces n &gt;= 50; zero raw rows).
             </p>
           </div>
           <DataTableToggle

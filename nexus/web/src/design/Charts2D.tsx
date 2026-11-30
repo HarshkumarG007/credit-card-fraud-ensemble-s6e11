@@ -196,7 +196,9 @@ export function FeatureNetwork2DSvg({
         const p = pos.get(n.name)!;
         return (
           <g key={n.name}>
-            <circle cx={p.x} cy={p.y} r="7" fill="var(--nx-bg-1)" stroke="var(--nx-violet-400)" strokeWidth="1.8" />
+            <circle cx={p.x} cy={p.y} r="7" fill="var(--nx-bg-1)" stroke="var(--nx-violet-400)" strokeWidth="1.8">
+              <title>{`${n.name}: univariate AUC=${n.univariate_auc.toFixed(4)}`}</title>
+            </circle>
             <text x={p.x} y={p.y + 16} textAnchor="middle" fill="var(--nx-text-2)" fontSize="7.5" fontFamily="monospace">
               {n.name.slice(0, 12)}
             </text>
@@ -278,7 +280,9 @@ export function ReliabilityCurveSvg({
       />
       {poly && <polyline fill="none" stroke="var(--nx-cyan)" strokeWidth="2.2" points={poly} />}
       {points.map((p, i) => (
-        <circle key={i} cx={px(p.mean_pred)} cy={py(p.observed_rate)} r="3.2" fill="var(--nx-emerald)" />
+        <circle key={i} cx={px(p.mean_pred)} cy={py(p.observed_rate)} r="3.2" fill="var(--nx-emerald)">
+          <title>{`Bin ${p.bin_mid.toFixed(2)}: predicted=${p.mean_pred.toFixed(4)} observed=${p.observed_rate.toFixed(4)}`}</title>
+        </circle>
       ))}
       <text x={padL} y={h - 6} fill="var(--nx-text-2)" fontSize="9" fontFamily="monospace">
         0.0 Predicted
