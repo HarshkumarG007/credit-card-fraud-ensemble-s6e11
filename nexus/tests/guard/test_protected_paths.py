@@ -27,7 +27,11 @@ ALLOWED_PREFIXES = (
     "frontend/",
     "backend/",
 )
-ALLOWED_EXACT_FILES = ("README.md", "tests/test_workbench.py")
+ALLOWED_EXACT_FILES = (
+    "README.md",
+    "tests/test_workbench.py",
+    "tests/e2e_nexus_playwright.py",
+)
 
 ALWAYS_PROTECTED = (
     "playground-series-s6e11/",
