@@ -132,13 +132,13 @@ Phase 11 publication steps (see [phase11_publication_checklist.md](phase11_publi
 | Metric | Result |
 |---|---|
 | `GATE_VERSION` | `1.2.0` |
-| pytest (`nexus/tests/`) | **47/47 PASS** ✅ |
-| Vitest (`nexus/web/`) | **4/4 PASS** ✅ |
+| pytest (`nexus/tests/`) | **54/54 PASS** (`47` security/contract/guard + `7` N2 stats/blender) ✅ |
+| Vitest (`nexus/web/`) | **5/5 PASS** ✅ |
 | ruff check `nexus/` | **0 errors** ✅ |
-| Playwright E2E (`n1_smoke.py` + `n4_fullstack_mock.py`) | **PASS** (`0` console/page/HTTP/a11y errors, Dark+Light, Desktop+Mobile, dynamic `/api/v1/overview` hydration) ✅ |
+| Playwright E2E (`n1_smoke.py` + `n4_fullstack_mock.py`) | **PASS** (`0` console/page/HTTP/a11y errors, Dark+Light, Desktop+Mobile, WebGL2 3D + `2D: WebGL Safe`, dynamic `/api/v1/overview` hydration) ✅ |
 | Legacy pytest (`tests/test_pipeline.py` + `tests/test_workbench.py`) | **32/32 PASS** (CI-safe `9/9` pipeline, `11/11` workbench) ✅ |
 
-- **Post-Audit Full-API Hydration & CI Gate (`nexus/dev`):** Upgraded `nexus/web/src/api/client.ts` (`fetchApiBundleSnapshot`), `App.tsx`, and `Views.tsx` so `?mode=api` hydrates `Landing`, `Command`, `Discoveries`, `Simulator`, and all `/lab/*` routes (`/lab/validity` `adversarial_auc` + leakage audit checks) across the 22 FastAPI routes (with partial-failure banner + `"en-US"` locale-safe integer formatting), split Vite vendor bundles (`react-vendor`, `ui-vendor`) in `nexus/web/vite.config.ts` below `500 kB` (`496.38 kB` max chunk, zero bundle warnings), and added the headless Chromium `e2e-playwright` job (`playwright==1.65.2`) running `n1_smoke.py` + `n4_fullstack_mock.py` in `.github/workflows/nexus.yml`.
+- **Post-Audit Full-API Hydration, N4b WebGL2 Spatial UI & N2 Pre-Freeze Code (`nexus/dev`):** Upgraded `nexus/web/src/api/client.ts` (`fetchApiBundleSnapshot`), `App.tsx`, and `Views.tsx` so `?mode=api` hydrates all analytical endpoints (with `"en-US"` locale-safe formatting); built zero-dependency lazy WebGL2 spatial scenes (`SpatialCanvases.tsx` + `SpatialFrame.tsx`, `9.18 kB` chunk) paired with `2D: WebGL Safe`, `Motion: reduced`, and ARIA keyboard camera presets behind automatic 2D SVG fallbacks (`ADR-027`, max chunk `268.66 kB`); added `.github/workflows/nexus.yml` (`e2e-playwright`, `playwright==1.65.2`); and authored pre-freeze clean-room N2 foundation modules (`nexus/research/common/stats.py`, `derive_blend_oof.py`, `hypotheses.yaml`) unit-tested strictly on synthetic fixtures without touching competition CSVs or `oof/*.npy`.
 
 **Full Audit Dossier:** [`docs/nexus/qa_security_audit.md`](nexus/qa_security_audit.md) (`SEC-01..SEC-12` Closed; Legacy `[RH-08..RH-12]` preserved untouched on `nexus/dev` for post-freeze deprecation).
 

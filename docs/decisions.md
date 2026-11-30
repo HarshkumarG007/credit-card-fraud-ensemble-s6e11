@@ -166,3 +166,9 @@
 - **Status:** Accepted
 - **Context:** Wave-4 produced 12 infrastructure/AppSec findings (`SEC-01..SEC-12`) distinct from the 12 scientific fraud-pattern discoveries (`DISC-01..DISC-12`) in the epistemic registry.
 - **Decision:** `SEC-` findings live exclusively in `docs/nexus/qa_security_audit.md` and never enter the `DISC-` registry or servable `discoveries.json` bundle. Enforced via `test_sec_ids_never_leak_into_bundle_content()` in `nexus/tests/security/test_web_honesty.py`.
+
+## ADR-027: Zero-Dependency Lazy WebGL2 Spatial Engine for N4b & Bundle Budget Compliance
+- **Status:** Accepted
+- **Context:** Clean-room `N4b` requires 25% Visual Direction `01` spatial intelligence (landing topology, feature interaction constellation, and `10×10` risk terrain behind `2D: WebGL Safe` fallbacks) without regressing initial bundle size (`> 500 kB`) or breaking React `19.3.1` single-copy deduping / headless SwiftShader stability.
+- **Decision:** Implement a self-contained lazy WebGL2 shader engine (`nexus/web/src/spatial/SpatialCanvases.tsx` + `SpatialFrame.tsx`, loaded via `React.lazy()` and isolated into a `9.18 kB` async chunk) paired with `mock-bundle` vendor splitting in `nexus/web/vite.config.ts` (`max JS chunk = 268.66 kB`, `0` warnings), automatic `WebGLErrorBoundary` + `detectWebGL2Support()` 2D SVG fallback, `2D: WebGL Safe` header toggle (`data-webgl-safe`), `Motion: reduced` frame-freeze synchronization, pointer orbit, and ARIA keyboard camera presets (`Isometric`, `Overhead`, `Side`, `Reset View`).
+- **Consequences:** Delivers GPU-accelerated spatial 3D inspection cleanly in headless Chromium SwiftShader and desktop browsers with zero extra runtime npm dependencies, zero React-19 reconciler conflicts, and verified Playwright fallback parity across both 3D WebGL2 and `2D: WebGL Safe` SVG modes.
