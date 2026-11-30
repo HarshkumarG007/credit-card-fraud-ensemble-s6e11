@@ -1,0 +1,63 @@
+name: NEXUS CI
+
+on:
+  push:
+    paths:
+      - "nexus/**"
+      - "docs/nexus/**"
+      - ".github/workflows/nexus.yml"
+  pull_request:
+    paths:
+      - "nexus/**"
+      - "docs/nexus/**"
+      - ".github/workflows/nexus.yml"
+
+jobs:
+  guard:
+    name: Protected-path & AST guard (C2/C9)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pytest nexus/tests/guard/test_protected_paths.py -v
+
+  lint:
+    name: Ruff lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff==0.16.1
+      - run: ruff check nexus/
+
+  unit-and-contracts:
+    name: Contracts, Security Gate & Mock Bundle Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r nexus/requirements.txt
+      - run: python nexus/mock/make_mock_bundle.py
+      - run: python nexus/research/export_gate.py nexus/mock/bundle --strict-schemas
+      - run: python -m pytest nexus/tests/ -v
+
+  web-verify:
+    name: NEXUS Web TypeScript, Build, Unit & Single-React Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm --prefix nexus/web ci
+      - run: npm --prefix nexus/web run check:react
+      - run: npm --prefix nexus/web run build
+      - run: npm --prefix nexus/web test

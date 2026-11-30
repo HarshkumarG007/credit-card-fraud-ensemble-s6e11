@@ -1,0 +1,35 @@
+"""
+nexus/tests/security/test_web_honesty.py — Q10 / Q11
+====================================================
+Verifies NEXUS clean-room frontend enforces honesty and non-causality gates:
+  Q11: Forbids misleading live-processing phrasing ('live', 'real-time', 'analyzing')
+       in rendered UI source components outside static bundle/health checks.
+  Q10: Ensures UI copies carry synthetic/association qualifiers where required.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+WEB_SRC = ROOT / "nexus" / "web" / "src"
+
+FORBIDDEN_UI_WORDS = re.compile(r"\b(live|real-time|analyzing)\b", re.IGNORECASE)
+
+
+def test_q11_no_misleading_realtime_claims_in_nexus_web():
+    offenses: list[str] = []
+    for path in sorted(WEB_SRC.rglob("*")):
+        if path.suffix not in {".ts", ".tsx"} or path.name.endswith(".test.tsx"):
+            continue
+        for idx, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            if FORBIDDEN_UI_WORDS.search(line):
+                offenses.append(f"{path.relative_to(ROOT)}:{idx}: {line.strip()}")
+    assert offenses == [], "Misleading real-time wording in NEXUS UI:\n" + "\n".join(offenses)
+
+
+def test_q10_simulation_screen_enforces_simulation_banner_and_qualifier():
+    views_tsx = (WEB_SRC / "views" / "Views.tsx").read_text(encoding="utf-8")
+    assert "SimulationBanner" in views_tsx
+    assert "SIMULATION" in views_tsx
+    assert "association, not causation" in (WEB_SRC / "views" / "Views.tsx").read_text(encoding="utf-8")

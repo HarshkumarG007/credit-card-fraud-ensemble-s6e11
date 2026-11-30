@@ -1,0 +1,207 @@
+import { useEffect, useState } from "react";
+import { BookOpen, Compass, FlaskConical, Palette, ShieldCheck } from "lucide-react";
+import { MOCK_BUNDLE } from "./mock/bundleLoader";
+import {
+  CommandCenterView,
+  DesignGalleryView,
+  DiscoveriesView,
+  LabSummaryView,
+  LandingView,
+  SimulatorView,
+} from "./views/Views";
+import { WidgetCard } from "./design/Primitives";
+
+const ROUTES = [
+  { path: "/", label: "Entry" },
+  { path: "/command", label: "Command" },
+  { path: "/lab/discoveries", label: "Discoveries" },
+  { path: "/lab/features", label: "Features" },
+  { path: "/lab/models", label: "Models" },
+  { path: "/lab/archetypes", label: "Archetypes" },
+  { path: "/lab/errors", label: "Errors" },
+  { path: "/lab/calibration", label: "Calibration" },
+  { path: "/lab/operating", label: "Operating" },
+  { path: "/lab/validity", label: "Validity" },
+  { path: "/sim", label: "Simulator" },
+  { path: "/report", label: "Report" },
+  { path: "/design", label: "Design" },
+  { path: "/about", label: "About" },
+];
+
+function parseBrowserRoute(rawPath: string): { route: string; discoveryId: string | null } {
+  const m = rawPath.match(/^\/lab\/discoveries\/(D\d{3})$/);
+  if (m) return { route: "/lab/discoveries", discoveryId: m[1] };
+  const known = ROUTES.some((r) => r.path === rawPath);
+  return { route: known ? rawPath : "/", discoveryId: null };
+}
+
+export function App({ initialRoute }: { initialRoute?: string }) {
+  const initialParsed = parseBrowserRoute(
+    initialRoute ?? (typeof window !== "undefined" ? window.location.pathname : "/")
+  );
+  const [route, setRoute] = useState(initialParsed.route);
+  const [selectedDiscovery, setSelectedDiscovery] = useState<string | null>(
+    initialParsed.discoveryId ?? "D001"
+  );
+  const [bookmarks, setBookmarks] = useState<string[]>(["D001"]);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [motionMode, setMotionMode] = useState<"full" | "reduced">("reduced");
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-motion", motionMode);
+  }, [theme, motionMode]);
+
+  useEffect(() => {
+    if (initialRoute) return;
+    const onPop = () => {
+      const parsed = parseBrowserRoute(window.location.pathname);
+      setRoute(parsed.route);
+      if (parsed.discoveryId) setSelectedDiscovery(parsed.discoveryId);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [initialRoute]);
+
+  const navigate = (nextPath: string, discoveryId?: string) => {
+    setRoute(nextPath);
+    if (discoveryId) setSelectedDiscovery(discoveryId);
+    if (!initialRoute && typeof window !== "undefined" && window.history?.pushState) {
+      const browserUrl = discoveryId ? `/lab/discoveries/${discoveryId}` : nextPath;
+      if (window.location.pathname !== browserUrl) {
+        window.history.pushState(null, "", browserUrl);
+      }
+    }
+  };
+
+  const toggleBookmark = (id: string) => {
+    setBookmarks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const renderMain = () => {
+    if (route === "/") return <LandingView onNavigate={(p) => navigate(p)} />;
+    if (route === "/design") {
+      return (
+        <DesignGalleryView
+          motionMode={motionMode}
+          onToggleMotion={() => setMotionMode((m) => (m === "full" ? "reduced" : "full"))}
+        />
+      );
+    }
+    if (route === "/command") {
+      return (
+        <CommandCenterView
+          onSelectDiscovery={(id) => navigate("/lab/discoveries", id)}
+        />
+      );
+    }
+    if (route === "/lab/discoveries") {
+      return (
+        <DiscoveriesView
+          selectedId={selectedDiscovery}
+          bookmarks={bookmarks}
+          onSelectId={(id) => navigate("/lab/discoveries", id)}
+          onToggleBookmark={toggleBookmark}
+        />
+      );
+    }
+    if (route === "/sim") return <SimulatorView />;
+    if (route === "/report") {
+      const selected = MOCK_BUNDLE.discoveries.filter((d) => bookmarks.includes(d.discovery_id));
+      const md = selected
+        .map(
+          (d) =>
+            `## ${d.discovery_id}: ${d.title} [${d.status}]\n- Question: ${d.question}\n- Caveat: ${d.caveat}`
+        )
+        .join("\n\n");
+      return (
+        <WidgetCard
+          title="Markdown Report Export Preview"
+          question="What content will be exported from bookmarked findings?"
+          source="discoveries.json (client preview)"
+        >
+          <pre className="overflow-x-auto rounded-lg p-3 text-xs nx-mono" style={{ backgroundColor: "var(--nx-glass)" }}>
+            {md || "Select discoveries to preview export."}
+          </pre>
+        </WidgetCard>
+      );
+    }
+    return <LabSummaryView route={route} bookmarks={bookmarks} />;
+  };
+
+  return (
+    <div className="min-h-screen" style={{ backgroundColor: "var(--nx-bg-0)", color: "var(--nx-text-1)" }}>
+      <a
+        href="#nexus-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:px-3 focus:py-2 focus:text-xs"
+        style={{ backgroundColor: "var(--nx-cyan)", color: "#060A12" }}
+      >
+        Skip to content
+      </a>
+
+      <header className="nx-glass sticky top-0 z-10 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck size={18} style={{ color: "var(--nx-cyan)" }} aria-hidden="true" />
+            <span className="font-bold tracking-tight" style={{ fontFamily: "var(--nx-font-display)" }}>
+              NEXUS // FRAUD INTELLIGENCE
+            </span>
+            <span
+              className="rounded px-2 py-0.5 text-[11px] nx-mono"
+              style={{ border: "1px solid var(--nx-line)", color: "var(--nx-amber)" }}
+            >
+              N1 MOCK BUNDLE
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+              className="nx-focus min-h-[44px] rounded-lg px-3 py-1"
+              style={{ border: "1px solid var(--nx-line)" }}
+            >
+              Theme: {theme}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMotionMode((m) => (m === "full" ? "reduced" : "full"))}
+              className="nx-focus min-h-[44px] rounded-lg px-3 py-1"
+              style={{ border: "1px solid var(--nx-line)" }}
+            >
+              Motion: {motionMode}
+            </button>
+          </div>
+        </div>
+
+        <nav aria-label="Primary sections" className="mx-auto mt-2.5 flex max-w-6xl flex-wrap gap-1.5">
+          {ROUTES.map((r) => {
+            const active = route === r.path;
+            return (
+              <button
+                key={r.path}
+                type="button"
+                onClick={() => navigate(r.path)}
+                aria-current={active ? "page" : undefined}
+                className="nx-focus inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium"
+                style={{
+                  border: "1px solid var(--nx-line)",
+                  backgroundColor: active ? "var(--nx-bg-1)" : "transparent",
+                  color: active ? "var(--nx-cyan)" : "var(--nx-text-2)",
+                }}
+              >
+                {r.path === "/design" && <Palette size={13} aria-hidden="true" />}
+                {r.path === "/sim" && <FlaskConical size={13} aria-hidden="true" />}
+                {r.path === "/command" && <Compass size={13} aria-hidden="true" />}
+                {r.path === "/lab/discoveries" && <BookOpen size={13} aria-hidden="true" />}
+                <span>{r.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      <main id="nexus-main" className="mx-auto max-w-6xl px-4 py-6">{renderMain()}</main>
+    </div>
+  );
+}
