@@ -1,7 +1,7 @@
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { api } from "./api";
+import { api, V2ApiError, v2Api } from "./api";
 
 vi.mock("recharts", async () => {
   const actual = await vi.importActual<typeof import("recharts")>("recharts");
@@ -26,6 +26,38 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       prometheus_enabled: true,
       worker_pid: 1001,
       surrogate_ready: true,
+    });
+    vi.spyOn(v2Api, "health").mockResolvedValue({
+      data: {
+        status: "ok",
+        api_version: "2.2.0",
+        dataset_version: "s6e11-v1",
+        artifact_integrity: "VERIFIED",
+        duckdb_ready: true,
+        surrogate_ready: true,
+        full_ensemble_ready: false,
+        full_ensemble_status: "UNAVAILABLE",
+        uptime_s: 1.5,
+        memory_rss_mb: 342.1,
+        query_cache_entries: 4,
+        provenance: {
+          data_status: "REAL",
+          is_mock: false,
+          is_stale: false,
+          stale_reason: null,
+          dataset_version: "s6e11-v1",
+          model_version: "nexus-v2.2-workbench",
+          artifact_hash: "c".repeat(64),
+          manifest_version: "2.2.0",
+          source: "/api/v2/health",
+          sample_count: 699960,
+          generated_at: "2026-11-30T12:00:00Z",
+          limitations: [],
+        },
+      },
+      latencyMs: 11.4,
+      dataStatusHeader: "REAL",
+      isMockHeader: false,
     });
     vi.spyOn(api, "overview").mockResolvedValue({
       kpis: {
@@ -261,6 +293,43 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       top_contributors: [{ feature: "cvv_retry_count", value: "2", shap_logit: 3.96 }],
       surrogate_oof_auc: 0.948053,
       slot1_benchmark_oof_auc: 0.949422,
+    });
+    vi.spyOn(v2Api, "score").mockResolvedValue({
+      data: {
+        prediction_id: "pred-wb-001",
+        mode: "SURROGATE_LGBM_GAM",
+        model_version: "nexus-surrogate-v1.0",
+        fraud_probability: 0.9996,
+        calibrated: true,
+        risk_category: "CRITICAL",
+        data_status: "SIMULATED",
+        explanation_available: true,
+        top_contributors: [{ feature: "cvv_retry_count", value: "2", shap_logit: 3.96 }],
+        lgb_surrogate_prob: 0.9995,
+        spline_gam_prob: 0.9998,
+        base_logit: -6.3557,
+        predicted_logit: 7.97,
+        approximation_oof_auc: 0.948053,
+        slot1_reference_oof_auc: 0.949422,
+        limitations: ["Surrogate simulation only."],
+        provenance: {
+          data_status: "SIMULATED",
+          is_mock: false,
+          is_stale: false,
+          stale_reason: null,
+          dataset_version: "s6e11-v1",
+          model_version: "nexus-surrogate-v1.0",
+          artifact_hash: "c".repeat(64),
+          manifest_version: "2.2.0",
+          source: "/api/v2/score",
+          sample_count: 1,
+          generated_at: "2026-11-30T12:00:00Z",
+          limitations: [],
+        },
+      },
+      latencyMs: 9.2,
+      dataStatusHeader: "SIMULATED",
+      isMockHeader: false,
     });
     vi.spyOn(api, "scoreSweep").mockResolvedValue({
       is_surrogate_simulation: true,
@@ -713,11 +782,14 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
 
     // Navigate remaining environments
     fireEvent.click(nav.getByRole("button", { name: /03.*Data & DuckDB Lab/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/DuckDB \+ Parquet Multi-Dimensional Segment OLAP Explorer/i)).toBeTruthy();
-      expect(screen.getByText(/Distribution-Shift Stress Simulator/i)).toBeTruthy();
-      expect(screen.getByText(/Codebook Point-Mass Inspector/i)).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText(/DuckDB \+ Parquet Multi-Dimensional Segment OLAP Explorer/i)).toBeTruthy();
+        expect(screen.getByText(/Distribution-Shift Stress Simulator/i)).toBeTruthy();
+        expect(screen.getByText(/Codebook Point-Mass Inspector/i)).toBeTruthy();
+      },
+      { timeout: 4000 },
+    );
 
     fireEvent.click(nav.getByRole("button", { name: /04.*Archetype & Failures/i }));
     await waitFor(() => {
@@ -799,19 +871,27 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
     const cbSpy = vi.spyOn(api, "codebookInspector");
     const frSpy = vi.spyOn(api, "familyRescueMatrix");
     const thSpy = vi.spyOn(api, "thresholds");
+    const cardsSpy = vi.spyOn(v2Api, "modelCards");
+    const dqSpy = vi.spyOn(v2Api, "dataQuality");
+    const provSpy = vi.spyOn(v2Api, "provenance");
+    const auditSpy = vi.spyOn(v2Api, "auditPredictions");
 
     render(<App />);
     await waitFor(() => {
       expect(screen.getByText(/Beyond the visible signal\./i)).toBeTruthy();
     });
 
-    // Boot Env 00 executes only 4 core endpoints; heavy env slices remain uncalled
+    // Boot Env 00 executes only 4 core endpoints + lightweight /api/v2/health; heavy env slices remain uncalled
     expect(expSpy).not.toHaveBeenCalled();
     expect(cfSpy).not.toHaveBeenCalled();
     expect(aleSpy).not.toHaveBeenCalled();
     expect(cbSpy).not.toHaveBeenCalled();
     expect(frSpy).not.toHaveBeenCalled();
     expect(thSpy).not.toHaveBeenCalled();
+    expect(cardsSpy).not.toHaveBeenCalled();
+    expect(dqSpy).not.toHaveBeenCalled();
+    expect(provSpy).not.toHaveBeenCalled();
+    expect(auditSpy).not.toHaveBeenCalled();
 
     // Navigating to Experiment Autopsy lazily fetches experiments once
     fireEvent.click(screen.getByRole("button", { name: /ENTER INTELLIGENCE CENTER/i }));
@@ -821,5 +901,231 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       expect(expSpy).toHaveBeenCalledTimes(1);
     });
     expect(cfSpy).not.toHaveBeenCalled();
+  });
+
+  it("integrates API v2 Entry telemetry, Env 08 Trust & Governance center, and FULL_ENSEMBLE 503 honesty", async () => {
+    const envProv = {
+      data_status: "REAL" as const,
+      is_mock: false,
+      is_stale: false,
+      stale_reason: null,
+      dataset_version: "s6e11-v1",
+      model_version: "nexus-v2.2-workbench",
+      artifact_hash: "c".repeat(64),
+      manifest_version: "2.2.0",
+      source: "/api/v2",
+      sample_count: 699960,
+      generated_at: "2026-11-30T12:00:00Z",
+      limitations: [],
+    };
+    const cardsSpy = vi.spyOn(v2Api, "modelCards").mockResolvedValue({
+      data: {
+        cards: [
+          {
+            model_id: "slot1_meta_ensemble",
+            display_name: "Slot 1 Meta-Ensemble (Historical)",
+            model_version: "2.2.0",
+            family: "Meta-Ensemble",
+            training_methodology: "RankLogit 5-fold CV",
+            dataset_version: "s6e11-v1",
+            metrics_source: "nested_cv",
+            oof_roc_auc: 0.949422,
+            oof_pr_auc: 0.526712,
+            oof_logloss: 0.044623,
+            brier_score: 0.0108,
+            calibration: null,
+            fold_roc_aucs: [0.9491, 0.9494],
+            checkpoint_availability: "UNAVAILABLE",
+            live_inference_mode: null,
+            approval_status: "RESEARCH_BENCHMARK",
+            reproducibility_status: "VERIFIED",
+            data_status: "DERIVED",
+            limitations: ["45 base model weights not stored on disk."],
+          },
+        ],
+        total_cards: 1,
+        live_executable_modes: ["SURROGATE_LGBM_GAM"],
+        historical_only_models: 1,
+        provenance: { ...envProv, data_status: "DERIVED" },
+      },
+      latencyMs: 14.0,
+      dataStatusHeader: "DERIVED",
+      isMockHeader: false,
+    });
+    const dqSpy = vi.spyOn(v2Api, "dataQuality").mockResolvedValue({
+      data: {
+        live_checks: [
+          {
+            check_id: "LIVE_DUCKDB_PARQUET_SHA256",
+            scope: "workbench_artifacts",
+            status: "PASS",
+            metric_value: "12/12 verified",
+            threshold: "100%",
+            sample_count: 12,
+            detail: "All artifact hashes match manifest.",
+            is_live_computation: true,
+          },
+        ],
+        historical_benchmarks: {
+          classification: "HISTORICAL_BENCHMARK_SUMMARY",
+          is_live_scan: false,
+          measured_at: "2026-10-01",
+          disclosure: "Historical train/test shift check only.",
+        },
+        feature_coverage: {},
+        provenance: envProv,
+      },
+      latencyMs: 12.0,
+      dataStatusHeader: "REAL",
+      isMockHeader: false,
+    });
+    vi.spyOn(v2Api, "provenance").mockResolvedValue({
+      data: {
+        registry_version: "2.2.0",
+        dataset_version: "s6e11-v1",
+        model_version: "nexus-v2.2-workbench",
+        artifact_integrity: "VERIFIED",
+        verified_count: 1,
+        corrupted_count: 0,
+        missing_count: 0,
+        is_stale: false,
+        stale_reason: null,
+        capabilities: [],
+        artifacts: [
+          {
+            path: "artifacts/duckdb/workbench.duckdb",
+            group: "workbench",
+            expected_sha256: "d".repeat(64),
+            actual_sha256: "d".repeat(64),
+            bytes: 1048576,
+            rows: null,
+            status: "VERIFIED",
+            modified_at: "2026-11-30",
+            description: "Workbench OLAP DB",
+          },
+        ],
+        provenance: envProv,
+      },
+      latencyMs: 8.0,
+      dataStatusHeader: "REAL",
+      isMockHeader: false,
+    });
+    vi.spyOn(v2Api, "validateBatch").mockResolvedValue({
+      data: {
+        record_count: 2,
+        exact_duplicate_rows: 0,
+        known_features_matched: 1,
+        unknown_features: [],
+        sample_size_warning: null,
+        features: [
+          {
+            feature: "amount_usd",
+            present_count: 2,
+            missing_count: 0,
+            missing_rate: 0,
+            type_mismatch_count: 0,
+            out_of_range_count: 0,
+            observed_min: 145.5,
+            observed_max: 1920.0,
+            expected_min: 0.01,
+            expected_max: 25000,
+            psi_vs_reference_bins: 0.02,
+            drift_status: "OK",
+          },
+        ],
+        provenance: { ...envProv, data_status: "DERIVED" },
+      },
+      latencyMs: 6.0,
+      dataStatusHeader: "DERIVED",
+      isMockHeader: false,
+    });
+    vi.spyOn(v2Api, "auditPredictions").mockResolvedValue({
+      data: {
+        storage_scope: "in_memory_ephemeral_session_only",
+        max_entries: 250,
+        total_recorded_lifetime: 1,
+        entries: [
+          {
+            prediction_id: "pred-wb-002",
+            timestamp: "2026-11-30T12:02:00Z",
+            requested_mode: "FULL_ENSEMBLE",
+            executed_mode: null,
+            model_version: "unavailable",
+            validation_status: "REJECTED_MODE_UNAVAILABLE",
+            fraud_probability: null,
+            risk_category: "UNAVAILABLE",
+            data_status: "UNAVAILABLE",
+            explanation_available: false,
+            latency_ms: 1.1,
+          },
+        ],
+        persistence_warning: "Ephemeral session ring buffer clears on restart.",
+        provenance: envProv,
+      },
+      latencyMs: 5.0,
+      dataStatusHeader: "REAL",
+      isMockHeader: false,
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText(/API v2 Runtime Telemetry & Provenance/i)).toBeTruthy();
+      expect(screen.getByText(/FULL_ENSEMBLE \[UNAVAILABLE — checkpoints absent\]/i)).toBeTruthy();
+    });
+    expect(cardsSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /08 · Governance, Quality & Audit/i }));
+    await waitFor(
+      () => {
+        expect(cardsSpy).toHaveBeenCalledTimes(1);
+        expect(screen.getAllByText(/Slot 1 Meta-Ensemble \(Historical\)/i).length).toBeGreaterThanOrEqual(1);
+      },
+      { timeout: 4500 },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Data Quality & Provenance/i }));
+    await waitFor(
+      () => {
+        expect(dqSpy).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/LIVE_DUCKDB_PARQUET_SHA256/i)).toBeTruthy();
+        expect(screen.getByText(/HISTORICAL_BENCHMARK_SUMMARY/i)).toBeTruthy();
+      },
+      { timeout: 3000 },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Run Batch Validation/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Exact Duplicates: 0/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Prediction Audit/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/in_memory_ephemeral_session_only/i)).toBeTruthy();
+      expect(screen.getByText(/REJECTED_MODE_UNAVAILABLE/i)).toBeTruthy();
+    });
+
+    // Test honest 503 unavailability in Env 06 Simulator
+    const nav = within(screen.getByRole("navigation", { name: "NEXUS Environments" }));
+    fireEvent.click(nav.getByRole("button", { name: /06.*Live Simulation/i }));
+    await waitFor(
+      () => {
+        expect(screen.getByRole("button", { name: /FULL_ENSEMBLE \[UNAVAILABLE\]/i })).toBeTruthy();
+        expect(screen.getByText(/99\.96%/i)).toBeTruthy();
+      },
+      { timeout: 4500 },
+    );
+    vi.spyOn(v2Api, "score").mockRejectedValueOnce(
+      new V2ApiError("FULL_ENSEMBLE weights not serialized.", {
+        status: 503,
+        code: "MODEL_MODE_UNAVAILABLE",
+        latencyMs: 2.0,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /FULL_ENSEMBLE \[UNAVAILABLE\]/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/MODEL_MODE_UNAVAILABLE/i)).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Switch Back to SURROGATE_LGBM_GAM/i })).toBeTruthy();
+      expect(screen.queryByText(/99\.96%/i)).toBeNull();
+    });
   });
 });

@@ -184,7 +184,17 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
       expect(screen.getByText(/Explore the evidence from 699,960/i)).toBeTruthy();
     });
     expect(calledUrls.length).toBe(5);
-    expect(calledUrls.some((u) => u.includes("/models") || u.includes("/features"))).toBe(false);
+    expect(calledUrls.some((u) => u.endsWith("/api/v2/health"))).toBe(true);
+    expect(calledUrls.some((u) => u.endsWith("/api/v2/overview"))).toBe(true);
+    expect(
+      calledUrls.some(
+        (u) =>
+          u.includes("/models") ||
+          u.includes("/features") ||
+          u.includes("/governance") ||
+          u.includes("/audit"),
+      ),
+    ).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: /^Models$/i }));
     await waitFor(() => {
@@ -192,5 +202,293 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
     });
     expect(calledUrls.some((u) => u.endsWith("/models"))).toBe(true);
     expect(calledUrls.some((u) => u.endsWith("/models/correlations"))).toBe(true);
+  });
+
+  it("integrates API v2 telemetry, lazy Governance/Quality/Audit views, batch validation, and FULL_ENSEMBLE 503", async () => {
+    cleanup();
+    const calledUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      calledUrls.push(url);
+      const jsonResp = (payload: unknown, status = 200, dataStatus = "DERIVED") =>
+        new Response(JSON.stringify(payload), {
+          status,
+          headers: { "Content-Type": "application/json", "X-Bundle-Is-Mock": "false", "X-Data-Status": dataStatus },
+        });
+      const env = {
+        data_status: "REAL",
+        is_mock: false,
+        is_stale: false,
+        stale_reason: null,
+        dataset_version: "s6e11-v1",
+        model_version: "nexus-cleanroom-v2.2",
+        artifact_hash: "b".repeat(64),
+        manifest_version: "2.2.0",
+        source: url,
+        sample_count: 699960,
+        generated_at: "2026-11-30T12:00:00Z",
+        limitations: [],
+      };
+      if (url.endsWith("/api/v2/health")) {
+        return jsonResp(
+          {
+            status: "ok",
+            api_version: "2.2.0",
+            dataset_version: "s6e11-v1",
+            bundle_version: "1.0.0",
+            bundle_hash: "b".repeat(64),
+            gate_version: "1.2.0",
+            artifact_integrity: "VERIFIED",
+            surrogate_ready: true,
+            full_ensemble_ready: false,
+            full_ensemble_status: "UNAVAILABLE",
+            uptime_s: 1.5,
+            memory_rss_mb: 166.1,
+            query_cache_entries: 4,
+            provenance: env,
+          },
+          200,
+          "REAL",
+        );
+      }
+      if (url.endsWith("/api/v2/overview")) {
+        return jsonResp({ ...MOCK_BUNDLE.overview, available_modes: [], provenance: { ...env, data_status: "DERIVED" } });
+      }
+      if (url.endsWith("/uncertainty")) return jsonResp({ candidates: MOCK_BUNDLE.uncertainty.rows });
+      if (url.includes("/discoveries")) return jsonResp({ items: MOCK_BUNDLE.discoveries, next_cursor: null });
+      if (url.endsWith("/ensemble")) return jsonResp(MOCK_BUNDLE.ensemble);
+      if (url.endsWith("/features")) {
+        return jsonResp({
+          features: [{ name: "TransactionAmt", type: "numeric", missing_rate: 0, train_oof_auc: 0.71 }],
+        });
+      }
+      if (url.includes("/features/")) {
+        return jsonResp({
+          name: "TransactionAmt",
+          bins: [0, 1, 2, 3, 4].map((idx) => ({
+            feature: "TransactionAmt",
+            bin_index: idx,
+            bin_low: idx * 100,
+            bin_high: (idx + 1) * 100,
+            n: 1000,
+            positives: 20,
+            fraud_rate: 0.02,
+            logit: -0.2 + idx * 0.15,
+          })),
+        });
+      }
+      if (url.endsWith("/api/v2/governance/model-cards")) {
+        return jsonResp({
+          cards: [
+            {
+              model_id: "slot1_ensemble",
+              display_name: "Slot 1 Meta-Ensemble",
+              model_version: "2.2.0",
+              family: "Meta-Stack",
+              training_methodology: "RankLogit over 5 folds",
+              dataset_version: "s6e11-v1",
+              metrics_source: "nested_cv",
+              oof_roc_auc: 0.949422,
+              oof_pr_auc: 0.526712,
+              oof_logloss: 0.044623,
+              brier_score: 0.0108,
+              calibration: null,
+              fold_roc_aucs: [0.9491, 0.9495],
+              checkpoint_availability: "UNAVAILABLE",
+              live_inference_mode: null,
+              approval_status: "HISTORICAL_BENCHMARK",
+              reproducibility_status: "VERIFIED",
+              data_status: "DERIVED",
+              limitations: ["No serialized base checkpoints on disk."],
+            },
+          ],
+          total_cards: 1,
+          live_executable_modes: ["ADDITIVE_BINNED_GAM"],
+          historical_only_models: 1,
+          provenance: { ...env, data_status: "DERIVED" },
+        });
+      }
+      if (url.endsWith("/api/v2/provenance")) {
+        return jsonResp(
+          {
+            registry_version: "2.2.0",
+            dataset_version: "s6e11-v1",
+            model_version: "nexus-cleanroom-v2.2",
+            artifact_integrity: "VERIFIED",
+            verified_count: 1,
+            corrupted_count: 0,
+            missing_count: 0,
+            is_stale: false,
+            stale_reason: null,
+            capabilities: [],
+            artifacts: [
+              {
+                path: "nexus/artifacts/bundle/manifest.json",
+                group: "clean_room",
+                expected_sha256: "b".repeat(64),
+                actual_sha256: "b".repeat(64),
+                bytes: 2048,
+                rows: null,
+                status: "VERIFIED",
+                modified_at: "2026-11-30T12:00:00Z",
+                description: "Manifest",
+              },
+            ],
+            provenance: env,
+          },
+          200,
+          "REAL",
+        );
+      }
+      if (url.endsWith("/api/v2/governance/data-quality")) {
+        return jsonResp(
+          {
+            live_checks: [
+              {
+                check_id: "LIVE_SHA256_ARTIFACTS",
+                scope: "clean_room_bundle",
+                status: "PASS",
+                metric_value: "1/1 verified",
+                threshold: "100%",
+                sample_count: 1,
+                detail: "All hashes verified",
+                is_live_computation: true,
+              },
+            ],
+            historical_benchmarks: {
+              classification: "HISTORICAL_BENCHMARK_SUMMARY",
+              is_live_scan: false,
+              measured_at: "2026-10-01",
+              disclosure: "Frozen competition reference only.",
+            },
+            feature_coverage: { reference_features: ["TransactionAmt"] },
+            provenance: env,
+          },
+          200,
+          "REAL",
+        );
+      }
+      if (url.endsWith("/api/v2/data-quality/validate")) {
+        return jsonResp({
+          record_count: 2,
+          exact_duplicate_rows: 0,
+          known_features_matched: 1,
+          unknown_features: [],
+          sample_size_warning: null,
+          features: [
+            {
+              feature: "TransactionAmt",
+              present_count: 2,
+              missing_count: 0,
+              missing_rate: 0,
+              type_mismatch_count: 0,
+              out_of_range_count: 0,
+              observed_min: 1.5,
+              observed_max: 4.0,
+              expected_min: 0,
+              expected_max: 25000,
+              psi_vs_reference_bins: 0.0123,
+              drift_status: "OK",
+            },
+          ],
+          provenance: { ...env, data_status: "DERIVED" },
+        });
+      }
+      if (url.endsWith("/api/v2/score")) {
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        if (body.mode === "FULL_ENSEMBLE") {
+          return jsonResp(
+            { detail: { code: "MODEL_MODE_UNAVAILABLE", message: "FULL_ENSEMBLE checkpoints unavailable." } },
+            503,
+            "UNAVAILABLE",
+          );
+        }
+        return jsonResp(
+          {
+            prediction_id: "pred-v2-clean-123",
+            mode: "ADDITIVE_BINNED_GAM",
+            model_version: "gam-v1",
+            fraud_probability: 0.1842,
+            calibrated: true,
+            risk_category: "MODERATE",
+            percentile: 82.5,
+            data_status: "SIMULATED",
+            explanation_available: true,
+            contributions: [{ feature: "TransactionAmt", bin: "B1", logit: 0.25 }],
+            approximation_oof_auc: 0.942682,
+            slot1_reference_oof_auc: 0.949422,
+            limitations: ["Additive GAM only."],
+            provenance: { ...env, data_status: "SIMULATED" },
+          },
+          200,
+          "SIMULATED",
+        );
+      }
+      if (url.includes("/api/v2/audit/predictions")) {
+        return jsonResp(
+          {
+            storage_scope: "in_memory_ephemeral_session_only",
+            max_entries: 250,
+            total_recorded_lifetime: 1,
+            entries: [
+              {
+                prediction_id: "pred-v2-clean-123",
+                timestamp: "2026-11-30T12:01:00Z",
+                requested_mode: "FULL_ENSEMBLE",
+                executed_mode: null,
+                model_version: "unavailable",
+                validation_status: "REJECTED_MODE_UNAVAILABLE",
+                fraud_probability: null,
+                risk_category: "UNAVAILABLE",
+                data_status: "UNAVAILABLE",
+                explanation_available: false,
+                latency_ms: 1.2,
+              },
+            ],
+            persistence_warning: "Ephemeral session ring buffer only.",
+            provenance: env,
+          },
+          200,
+          "REAL",
+        );
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText(/Runtime Telemetry, Provenance/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/FULL_ENSEMBLE: UNAVAILABLE/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Governance$/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText(/Slot 1 Meta-Ensemble/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Quality$/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/LIVE_SHA256_ARTIFACTS/i)).toBeTruthy();
+      expect(screen.getByText(/HISTORICAL_BENCHMARK_SUMMARY/i)).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Run Batch Check/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Exact duplicates: 0/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Simulator$/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/0\.184200/)).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /FULL_ENSEMBLE \[UNAVAILABLE\]/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/MODEL_MODE_UNAVAILABLE/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Audit$/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/in_memory_ephemeral_session_only/i)).toBeTruthy();
+      expect(screen.getByText(/REJECTED_MODE_UNAVAILABLE/i)).toBeTruthy();
+    });
   });
 });

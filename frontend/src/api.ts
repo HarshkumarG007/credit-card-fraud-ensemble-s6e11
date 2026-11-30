@@ -133,3 +133,5 @@ export const api = {
     return requestJson<FamilyRescueMatrixResponse>(`/api/research/family-rescue${qs ? `?${qs}` : ""}`);
   },
 };
+
+export { V2ApiError, v2Api } from "./api/v2Client";

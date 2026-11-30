@@ -6,7 +6,8 @@ export type NexusEnvironment =
   | "dataset"
   | "archetypes"
   | "ensemble"
-  | "sandbox";
+  | "sandbox"
+  | "trust";
 
 export type ThemeMode = "dark" | "light";
 export type MotionMode = "full" | "reduced" | "safe-2d";

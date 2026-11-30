@@ -71,7 +71,7 @@ def compute_live_quality_checks(
             scope="features_tbl",
             status="PASS" if n_feat == 24 and bad_auc == 0 else "WARN",
             metric_value=f"{n_feat} features / {bad_auc} invalid",
-            threshold="24 features, 0 null/NaN",
+            threshold="24 features, 0 null/non-finite",
             sample_count=n_feat,
             detail="Computed over features_tbl via DuckDB SQL.",
             is_live_computation=True,

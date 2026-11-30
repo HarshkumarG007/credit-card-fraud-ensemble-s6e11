@@ -5,6 +5,7 @@ import {
   BrainCircuit,
   Compass,
   Cpu,
+  FileCheck2,
   FlaskConical,
   GitCompare,
   Search,
@@ -22,6 +23,8 @@ import type {
   NexusEnvironment,
   ThemeMode,
 } from "../types";
+import type { V2HealthResponse } from "../types/v2";
+import { ProvenancePill } from "./ProvenancePill";
 
 interface CommandDockProps {
   activeEnv: NexusEnvironment;
@@ -31,6 +34,8 @@ interface CommandDockProps {
   motionMode: MotionMode;
   onCycleMotion: () => void;
   health: HealthResponse | null;
+  v2Health?: V2HealthResponse | null;
+  v2LatencyMs?: number | null;
   bookmarkCount: number;
   discoveries: DiscoveryRecord[];
   onJumpDiscovery: (id: string) => void;
@@ -51,6 +56,7 @@ export const ENV_NAV: Array<{
   { id: "archetypes", code: "04", label: "Archetype & Failures", sub: "3D Terrain & XAI", icon: BrainCircuit },
   { id: "ensemble", code: "05", label: "Ensemble & ROI", sub: "Calibration & Queue", icon: Cpu },
   { id: "sandbox", code: "06", label: "Live Simulation", sub: "Surrogate & Recourse", icon: SlidersHorizontal },
+  { id: "trust", code: "08", label: "Trust & Governance", sub: "Cards, Quality & Audit", icon: FileCheck2 },
 ];
 
 export function CommandDock({
@@ -61,6 +67,8 @@ export function CommandDock({
   motionMode,
   onCycleMotion,
   health,
+  v2Health = null,
+  v2LatencyMs = null,
   bookmarkCount,
   discoveries,
   onJumpDiscovery,
@@ -152,6 +160,18 @@ export function CommandDock({
             >
               {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-violet-500" />}
             </button>
+
+            {v2Health && (
+              <div className="hidden items-center gap-2 xl:flex">
+                <ProvenancePill
+                  status={v2Health.provenance.data_status}
+                  compact
+                />
+                <span className="mono-num nx-muted text-[10px]">
+                  {v2LatencyMs !== null ? `${v2LatencyMs.toFixed(0)}ms` : ""} · {v2Health.artifact_integrity} · FULL_ENSEMBLE:{v2Health.full_ensemble_status}
+                </span>
+              </div>
+            )}
 
             <div className="hidden items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 xl:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />

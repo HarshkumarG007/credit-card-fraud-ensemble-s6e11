@@ -253,9 +253,10 @@ export async function fetchCoreBundleSnapshot(
   signal?: AbortSignal,
   health?: ApiHealthPayload | null
 ): Promise<ApiBundleSnapshotResult> {
-  // Phase 2E cold-start reduction: fetch only the 4 core analytical slices at boot (+ health = 5 calls vs 27).
+  // Phase 2E/3B cold-start reduction: fetch /api/v2/overview + core v1 analytical slices at boot (= 5 calls total).
+  const v2Base = base.replace(/\/api\/v1$/, "/api/v2");
   const settled = await Promise.allSettled([
-    fetchJsonWithMeta<OverviewData>(`${base}/overview`, "Overview fetch failed", signal),
+    fetchJsonWithMeta<OverviewData>(`${v2Base}/overview`, "Overview fetch failed", signal),
     fetchJsonWithMeta<{ candidates: UncertaintyRow[] }>(`${base}/uncertainty`, "Uncertainty fetch failed", signal),
     fetchJsonWithMeta<{ items: DiscoveryRecord[] }>(`${base}/discoveries?limit=100`, "Discoveries fetch failed", signal),
     fetchJsonWithMeta<NexusBundleData["ensemble"]>(`${base}/ensemble`, "Ensemble fetch failed", signal),

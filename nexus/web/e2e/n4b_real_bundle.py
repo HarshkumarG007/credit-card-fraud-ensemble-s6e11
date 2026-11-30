@@ -174,9 +174,15 @@ def main() -> int:
             browser = p.chromium.launch(headless=True)
             ctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
             page = ctx.new_page()
-            page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+            allow_503 = {"enabled": False}
+            page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" and not allow_503["enabled"] else None)
             page.on("pageerror", lambda e: page_errors.append(str(e)))
-            page.on("response", lambda r: bad_responses.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+            page.on(
+                "response",
+                lambda r: bad_responses.append(f"{r.status} {r.url}")
+                if r.status >= 400 and not (allow_503["enabled"] and r.status == 503 and "/api/v2/score" in r.url)
+                else None,
+            )
 
             page.goto(f"{base}/", wait_until="networkidle")
             badge_text = page.locator("header").inner_text()
@@ -227,14 +233,36 @@ def main() -> int:
             _assert_a11y(page, "real-validity")
 
             page.get_by_role("button", name="Simulator", exact=True).click()
-            page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            page.get_by_text("/api/v2/score (ADDITIVE_BINNED_GAM)").wait_for()
             page.get_by_text("0.942682 reference OOF AUC").wait_for()
             sliders = page.locator('input[type="range"]')
             sliders.first.fill("9")
             sliders.first.dispatch_event("change")
-            page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            page.get_by_text("/api/v2/score (ADDITIVE_BINNED_GAM)").wait_for()
             page.screenshot(path=str(SHOTS_DIR / "n4b_real_sim_desktop.png"), full_page=False)
             _assert_a11y(page, "real-simulator")
+
+            allow_503["enabled"] = True
+            page.get_by_role("button", name="FULL_ENSEMBLE [UNAVAILABLE]", exact=True).click()
+            page.get_by_text("MODEL_MODE_UNAVAILABLE").wait_for()
+            page.get_by_role("button", name="ADDITIVE_BINNED_GAM [SIMULATED]", exact=True).click()
+            page.get_by_text("Feature Log-Odds Contributions").wait_for()
+            allow_503["enabled"] = False
+
+            page.get_by_role("button", name="Governance", exact=True).click()
+            page.get_by_text("Model Governance Center").wait_for()
+            _assert_a11y(page, "real-governance")
+
+            page.get_by_role("button", name="Quality", exact=True).click()
+            page.get_by_text("HISTORICAL_BENCHMARK_SUMMARY").wait_for()
+            page.get_by_role("button", name="Run Batch Check", exact=True).click()
+            page.get_by_text("Exact duplicates:").wait_for()
+            _assert_a11y(page, "real-quality")
+
+            page.get_by_role("button", name="Audit", exact=True).click()
+            page.get_by_text("in_memory_ephemeral_session_only").wait_for()
+            page.get_by_text("REJECTED_MODE_UNAVAILABLE").first.wait_for()
+            _assert_a11y(page, "real-audit")
 
             # Keyboard Tab focuses Skip to content link and Light Theme preserves WCAG AA contrast
             page.keyboard.press("Tab")
@@ -256,6 +284,9 @@ def main() -> int:
             m_page.goto(f"{base}/command", wait_until="networkidle")
             m_page.get_by_text("0.949421").first.wait_for()
             _assert_a11y(m_page, "real-command-mobile")
+            m_page.get_by_role("button", name="Governance", exact=True).click()
+            m_page.get_by_text("Model Governance Center").wait_for()
+            _assert_a11y(m_page, "real-governance-mobile")
             m_ctx.close()
             ctx.close()
 

@@ -1,9 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { api } from "./api";
+import { api, v2Api } from "./api";
 import { CommandDock } from "./components/CommandDock";
+import { ProvenancePill } from "./components/ProvenancePill";
 import { CinematicEntryView } from "./views/CinematicEntryView";
+import type { V2DataStatus, V2HealthResponse } from "./types/v2";
 import type {
   ArchetypesResponse,
   CodebookInspectorResponse,
@@ -45,6 +47,9 @@ const EnsembleRoiView = lazy(() =>
 const SimulationSandboxView = lazy(() =>
   import("./views/SimulationSandboxView").then((m) => ({ default: m.SimulationSandboxView })),
 );
+const TrustGovernanceView = lazy(() =>
+  import("./views/TrustGovernanceView").then((m) => ({ default: m.TrustGovernanceView })),
+);
 
 interface NexusDataState {
   health: HealthResponse | null;
@@ -75,6 +80,53 @@ const ENV_REQUIRED_SLICES: Record<NexusEnvironment, LazySliceKey[]> = {
   archetypes: ["discoveries", "eda", "forensics", "robustnessAle"],
   ensemble: ["discoveries", "forensics", "thresholds", "familyRescue"],
   sandbox: ["discoveries", "cfValidation"],
+  trust: [],
+};
+
+const ENV_PROVENANCE_META: Record<
+  Exclude<NexusEnvironment, "entry">,
+  { status: V2DataStatus; source: string; note: string }
+> = {
+  command: {
+    status: "DERIVED",
+    source: "/api/discoveries + /api/forensics-xai",
+    note: "Frozen 5-fold OOF research measurements & diversity metrics.",
+  },
+  discoveries: {
+    status: "DERIVED",
+    source: "/api/discoveries + /api/eda + /api/forensics-xai",
+    note: "BH-FDR verified 4-tier epistemic registry (DISC-01..12).",
+  },
+  autopsy: {
+    status: "DERIVED",
+    source: "/api/experiments",
+    note: "45-model & 12-track causal experiment ledger.",
+  },
+  dataset: {
+    status: "DERIVED",
+    source: "/api/eda + /api/research/robustness-ale + /api/research/codebook",
+    note: "DuckDB OLAP aggregate cubes (raw competition rows isolated).",
+  },
+  archetypes: {
+    status: "DERIVED",
+    source: "/api/archetypes + /api/forensics-xai + /api/research/robustness-ale",
+    note: "Aggregated cluster & segment failure telemetry.",
+  },
+  ensemble: {
+    status: "DERIVED",
+    source: "/api/thresholds + /api/research/family-rescue",
+    note: "Historical ensemble stacking calibration & cost frontiers.",
+  },
+  sandbox: {
+    status: "SIMULATED",
+    source: "/api/v2/score + /api/counterfactual",
+    note: "Synthetic surrogate LGBM+GAM inference (FULL_ENSEMBLE UNAVAILABLE).",
+  },
+  trust: {
+    status: "REAL",
+    source: "/api/v2/provenance + /api/v2/governance/* + /api/v2/audit/predictions",
+    note: "Runtime SHA-256 verification, model cards & ephemeral session audit.",
+  },
 };
 
 export function App() {
@@ -98,6 +150,9 @@ export function App() {
   });
 
   const [state, setState] = useState<NexusDataState | null>(null);
+  const [v2Health, setV2Health] = useState<V2HealthResponse | null>(null);
+  const [v2LatencyMs, setV2LatencyMs] = useState<number | null>(null);
+  const [v2HealthError, setV2HealthError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [envError, setEnvError] = useState<string | null>(null);
   const loadingSlicesRef = useRef<Set<LazySliceKey>>(new Set());
@@ -124,9 +179,28 @@ export function App() {
     }
   }, [bookmarks]);
 
+  const loadV2Health = useCallback((signal?: AbortSignal) => {
+    return v2Api
+      .health(signal)
+      .then((res) => {
+        if (signal?.aborted) return;
+        setV2Health(res.data);
+        setV2LatencyMs(res.latencyMs);
+        setV2HealthError(null);
+      })
+      .catch((err) => {
+        if (signal?.aborted) return;
+        setV2Health(null);
+        setV2LatencyMs(null);
+        setV2HealthError(err instanceof Error ? err.message : "API v2 telemetry unavailable.");
+      });
+  }, []);
+
   useEffect(() => {
     let active = true;
-    // Phase 2E cold-start reduction: boot Env 00 on 4 core endpoints instead of 13 upfront
+    const ctrl = new AbortController();
+    // Phase 2E/3B cold-start reduction: boot Env 00 on 4 core endpoints + lightweight /api/v2/health
+    void loadV2Health(ctrl.signal);
     Promise.all([
       api.health(),
       api.overview(),
@@ -145,8 +219,9 @@ export function App() {
       });
     return () => {
       active = false;
+      ctrl.abort();
     };
-  }, []);
+  }, [loadV2Health]);
 
   const ensureEnvSlices = useCallback(
     (env: NexusEnvironment) => {
@@ -271,6 +346,8 @@ export function App() {
             motionMode={motionMode}
             onCycleMotion={cycleMotion}
             health={state.health}
+            v2Health={v2Health}
+            v2LatencyMs={v2LatencyMs}
             bookmarkCount={bookmarks.length}
             discoveries={state.discoveries?.discoveries ?? []}
             onJumpDiscovery={handleJumpDiscovery}
@@ -278,6 +355,25 @@ export function App() {
         )}
 
         <main className={activeEnv === "entry" ? "" : "mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8"}>
+          {activeEnv !== "entry" && (
+            <div className="nx-panel-alt mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <ProvenancePill
+                  status={
+                    v2HealthError && activeEnv === "trust"
+                      ? "UNAVAILABLE"
+                      : ENV_PROVENANCE_META[activeEnv].status
+                  }
+                  source={ENV_PROVENANCE_META[activeEnv].source}
+                />
+                <span className="nx-muted">{ENV_PROVENANCE_META[activeEnv].note}</span>
+              </div>
+              <span className="mono-num nx-muted text-[10px]">
+                Dataset {v2Health?.dataset_version ?? "s6e11-v1"} · Integrity{" "}
+                {v2Health?.artifact_integrity ?? (v2HealthError ? "UNAVAILABLE" : "CHECKING")}
+              </span>
+            </div>
+          )}
           {envError && (
             <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
               <span>Environment data UNAVAILABLE: {envError}</span>
@@ -312,6 +408,10 @@ export function App() {
                     spatial={state.spatial}
                     archetypes={state.archetypes}
                     health={state.health}
+                    v2Health={v2Health}
+                    v2LatencyMs={v2LatencyMs}
+                    v2HealthError={v2HealthError}
+                    onRetryV2Health={() => void loadV2Health()}
                     theme={theme}
                     onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
                     motionMode={motionMode}
@@ -406,6 +506,12 @@ export function App() {
                     cfValidation={state.cfValidation}
                     initialPreset={sandboxPreset}
                     theme={theme}
+                  />
+                )}
+
+                {activeEnv === "trust" && (
+                  <TrustGovernanceView
+                    onOpenSimulator={() => setActiveEnv("sandbox")}
                   />
                 )}
               </motion.div>

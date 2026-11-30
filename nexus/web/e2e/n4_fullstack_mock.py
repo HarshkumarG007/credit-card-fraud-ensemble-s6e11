@@ -86,11 +86,22 @@ def main() -> int:
             page.locator('canvas[data-spatial-scene="feature_network"]').wait_for()
 
             page.get_by_role("button", name="Simulator", exact=True).click()
-            page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            page.get_by_text("/api/v2/score (ADDITIVE_BINNED_GAM)").wait_for()
             sliders = page.locator('input[type="range"]')
             sliders.first.fill("9")
             sliders.first.dispatch_event("change")
-            page.get_by_text("/api/v1/simulate (API Connected)").wait_for()
+            page.get_by_text("/api/v2/score (ADDITIVE_BINNED_GAM)").wait_for()
+
+            page.get_by_role("button", name="Governance", exact=True).click()
+            page.get_by_text("Model Governance Center").wait_for()
+
+            page.get_by_role("button", name="Quality", exact=True).click()
+            page.get_by_text("HISTORICAL_BENCHMARK_SUMMARY").wait_for()
+            page.get_by_role("button", name="Run Batch Check", exact=True).click()
+            page.get_by_text("Exact duplicates:").wait_for()
+
+            page.get_by_role("button", name="Audit", exact=True).click()
+            page.get_by_text("in_memory_ephemeral_session_only").wait_for()
 
             page.get_by_role("button", name="Discoveries", exact=True).click()
             page.get_by_role("button", name="Bookmarked", exact=True).click()
@@ -107,11 +118,11 @@ def main() -> int:
             ctx_dyn = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
             p_dyn = ctx_dyn.new_page()
             p_dyn.route(
-                "**/api/v1/overview",
+                "**/api/v2/overview",
                 lambda route: route.fulfill(
                     status=200,
                     content_type="application/json",
-                    body='{"dataset":{"train_rows":777777,"test_rows":299984,"fraud_cases":11689,"fraud_prior":0.0167,"features":24},"headline":{"slot1_oof_auc":0.951234,"slot1_oof_prauc":0.526712,"best_single_auc":0.948878},"progression":[{"stage":"Slot1","oof_auc":0.951234}],"discovery_counts":{"Validated":1,"Exploratory":1,"Rejected":1,"Inconclusive":1}}',
+                    body='{"dataset":{"train_rows":777777,"test_rows":299984,"fraud_cases":11689,"fraud_prior":0.0167,"features":24},"headline":{"slot1_oof_auc":0.951234,"slot1_oof_prauc":0.526712,"best_single_auc":0.948878},"progression":[{"stage":"Slot1","oof_auc":0.951234}],"discovery_counts":{"Validated":1,"Exploratory":1,"Rejected":1,"Inconclusive":1},"available_modes":[],"provenance":{"data_status":"DERIVED","is_mock":false,"is_stale":false,"stale_reason":null,"dataset_version":"s6e11-v1","model_version":"test","artifact_hash":"a","manifest_version":"2.2.0","source":"/api/v2/overview","sample_count":777777,"generated_at":"2026-11-30","limitations":[]}}',
                 ),
             )
             p_dyn.goto("http://127.0.0.1:4174/", wait_until="networkidle")

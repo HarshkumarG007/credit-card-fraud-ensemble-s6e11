@@ -87,18 +87,27 @@ def _stop_services(procs: list[subprocess.Popen[Any]]) -> None:
         dbg.unlink(missing_ok=True)
 
 
-def _attach_error_listeners(page: Page, console_errors: list[str], page_errors: list[str], bad_responses: list[str]) -> None:
+def _attach_error_listeners(
+    page: Page,
+    console_errors: list[str],
+    page_errors: list[str],
+    bad_responses: list[str],
+    allow_expected_503: dict[str, bool] | None = None,
+) -> None:
     def on_console(msg: Any) -> None:
         if msg.type == "error":
             text = msg.text
-            # Ignore benign headless WebGL fallback warnings only if canvas falls back cleanly
+            if allow_expected_503 and allow_expected_503.get("enabled") and "503" in text:
+                return
             console_errors.append(text)
 
     page.on("console", on_console)
     page.on("pageerror", lambda err: page_errors.append(str(err)))
     page.on(
         "response",
-        lambda res: bad_responses.append(f"{res.status} {res.url}") if res.status >= 400 else None,
+        lambda res: bad_responses.append(f"{res.status} {res.url}")
+        if res.status >= 400 and not (allow_expected_503 and allow_expected_503.get("enabled") and res.status == 503 and "/api/v2/score" in res.url)
+        else None,
     )
 
 
@@ -107,10 +116,13 @@ def run_desktop_journey(page: Page) -> None:
     console_errors: list[str] = []
     page_errors: list[str] = []
     bad_responses: list[str] = []
-    _attach_error_listeners(page, console_errors, page_errors, bad_responses)
+    allow_503 = {"enabled": False}
+    _attach_error_listeners(page, console_errors, page_errors, bad_responses, allow_503)
 
     page.goto(BASE_URL, wait_until="networkidle")
     expect(page.get_by_text("Beyond the visible signal.")).to_be_visible()
+    expect(page.get_by_text("API v2 Runtime Telemetry & Provenance")).to_be_visible()
+    expect(page.get_by_text("FULL_ENSEMBLE [UNAVAILABLE")).to_be_visible()
 
     # Env 00 landing must hide CommandDock nav (separated visual cinema vs command workstation)
     expect(page.locator('nav[aria-label="NEXUS Environments"]')).to_have_count(0)
@@ -206,14 +218,23 @@ def run_desktop_journey(page: Page) -> None:
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Archetype & Failures")).click()
     expect(page.get_by_text("Exact Closed-Form")).to_be_visible()
     expect(page.get_by_text("Second-Order Bivariate ALE Interaction Surfaces")).to_be_visible()
-    with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200):
+    with page.expect_response(lambda r: "/api/v2/score" in r.url and r.status == 200):
         page.get_by_role("button", name=re.compile(r"Inspect in Simulation")).nth(2).click()
 
     expect(page.get_by_text("[Synthetic Simulation]").first).to_be_visible()
     expect(page.locator(".js-plotly-plot").first).to_be_visible()
 
+    # Probe FULL_ENSEMBLE 503 fail-closed behavior and verify return to SURROGATE_LGBM_GAM
+    allow_503["enabled"] = True
+    with page.expect_response(lambda r: "/api/v2/score" in r.url and r.status == 503):
+        page.get_by_role("button", name="FULL_ENSEMBLE [UNAVAILABLE]").click()
+    expect(page.get_by_text(re.compile(r"MODEL_MODE_UNAVAILABLE")).first).to_be_visible()
+    allow_503["enabled"] = False
+    with page.expect_response(lambda r: "/api/v2/score" in r.url and r.status == 200):
+        page.get_by_role("button", name="Switch Back to SURROGATE_LGBM_GAM [SIMULATED]").click()
+
     # Solve Counterfactual Recourse on Cross-Border Attack preset before Safe Harbor test
-    with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200):
+    with page.expect_response(lambda r: "/api/v2/score" in r.url and r.status == 200):
         page.get_by_role("button", name="Cross-Border Attack").click()
     solve_btn = page.get_by_role("button", name="Solve Minimal Recourse")
     solve_btn.scroll_into_view_if_needed()
@@ -239,14 +260,31 @@ def run_desktop_journey(page: Page) -> None:
     metrics_resp = page.request.get(f"{BASE_URL}/api/metrics")
     assert metrics_resp.status == 200 and "nexus_http_requests_total" in metrics_resp.text()
 
-    # Click Safe Harbor preset -> confirm low risk probability (< 5%) both in API payload and rendered DOM
+    # Click Safe Harbor preset -> confirm low risk probability (< 5%) both in API v2 payload and rendered DOM
     prob_loc = page.locator("text=Blended Prob").locator("..").locator(".mono-num")
-    with page.expect_response(lambda r: "/api/score" in r.url and r.status == 200) as resp_info:
+    with page.expect_response(lambda r: "/api/v2/score" in r.url and r.status == 200) as resp_info:
         page.get_by_role("button", name=re.compile(r"Safe Harbor", re.I)).click()
     score_json = resp_info.value.json()
-    expected_pct = f"{score_json['blended_probability'] * 100:.2f}%"
+    assert score_json["prediction_id"]
+    expected_pct = f"{score_json['fraud_probability'] * 100:.2f}%"
     expect(prob_loc).to_have_text(expected_pct)
-    assert score_json["blended_probability"] < 0.05, f"Expected Safe Harbor < 5%, got {score_json['blended_probability']}"
+    assert score_json["fraud_probability"] < 0.05, f"Expected Safe Harbor < 5%, got {score_json['fraud_probability']}"
+
+    # Env 08 Trust & Governance -> Model Governance, Data Quality & Provenance (+ batch check), Prediction Audit
+    page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Trust & Governance")).click()
+    expect(page.get_by_text("Verifiable Model Lineage, SHA-256 Artifact Checks & Session Audit")).to_be_visible()
+    expect(page.get_by_text("Slot 1 — Strict Nested Pruned Rank-Logit Ensemble").first).to_be_visible()
+
+    page.get_by_role("button", name="Data Quality & Provenance").click()
+    expect(page.get_by_text("HISTORICAL_BENCHMARK_SUMMARY")).to_be_visible()
+    expect(page.get_by_text("Active Runtime Artifact SHA-256 Registry")).to_be_visible()
+    with page.expect_response(lambda r: "/api/v2/data-quality/validate" in r.url and r.status == 200):
+        page.get_by_role("button", name="Run Batch Validation").click()
+    expect(page.get_by_text("Exact Duplicates: 0")).to_be_visible()
+
+    page.get_by_role("button", name="Prediction Audit").click()
+    expect(page.get_by_text("in_memory_ephemeral_session_only")).to_be_visible()
+    expect(page.get_by_text("REJECTED_MODE_UNAVAILABLE").first).to_be_visible()
 
     # Env 05 Ensemble & ROI -> Six-Family Rescue Matrix + update review cost slider -> confirm live recalculation
     page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Ensemble & ROI")).click()
@@ -283,6 +321,10 @@ def run_mobile_journey(page: Page) -> None:
 
     page.get_by_role("button", name=re.compile(r"ENTER INTELLIGENCE CENTER", re.I)).click()
     expect(page.locator('nav[aria-label="NEXUS Environments"]')).to_be_visible()
+    page.locator('nav[aria-label="NEXUS Environments"]').get_by_role("button", name=re.compile(r"Trust & Governance")).click()
+    expect(page.get_by_text("Verifiable Model Lineage, SHA-256 Artifact Checks & Session Audit")).to_be_visible()
+    m_scroll_w = page.evaluate("document.documentElement.scrollWidth")
+    assert m_scroll_w <= 420, f"Mobile horizontal overflow on Env 08 Trust: scrollWidth={m_scroll_w}"
 
     assert not page_errors, f"Mobile uncaught page errors: {page_errors}"
     assert not bad_responses, f"Mobile HTTP >= 400 responses: {bad_responses}"

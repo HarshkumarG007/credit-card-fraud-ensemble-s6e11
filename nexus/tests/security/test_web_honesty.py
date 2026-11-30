@@ -74,3 +74,34 @@ def test_phase1_production_dist_purged_of_mock_markers():
             if marker in txt:
                 leaks.append(f"{js_file.name}: leaked {marker!r}")
     assert leaks == [], f"Mock fixture markers leaked into production dist bundle: {leaks}"
+
+
+def test_phase3a_v2_typescript_schema_parity():
+    web_v2 = (ROOT / "nexus" / "web" / "src" / "types" / "v2.ts").read_text(encoding="utf-8")
+    wb_v2 = (ROOT / "frontend" / "src" / "types" / "v2.ts").read_text(encoding="utf-8")
+    assert web_v2.replace("\r\n", "\n") == wb_v2.replace("\r\n", "\n"), (
+        "nexus/web/src/types/v2.ts and frontend/src/types/v2.ts have drifted; keep canonical v2 schemas byte-identical."
+    )
+    required_types = (
+        "V2DataStatus",
+        "V2InferenceMode",
+        "ProvenanceEnvelope",
+        "V2CapabilityStatus",
+        "V2ArtifactCheckItem",
+        "V2HealthResponse",
+        "V2ProvenanceResponse",
+        "V2ModelsResponse",
+        "V2ModelCard",
+        "V2ModelCardsResponse",
+        "V2QualityCheckItem",
+        "V2HistoricalQualityBenchmarks",
+        "V2DataQualityResponse",
+        "V2FeatureQualitySummary",
+        "V2DataQualityValidateResponse",
+        "V2ScoreResponse",
+        "V2AuditPredictionRecord",
+        "V2AuditPredictionsResponse",
+        "V2TimedResult",
+    )
+    missing = [name for name in required_types if f"export interface {name}" not in web_v2 and f"export type {name}" not in web_v2]
+    assert missing == [], f"Missing canonical v2 TypeScript exports: {missing}"

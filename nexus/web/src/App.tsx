@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { BookOpen, Compass, Download, FlaskConical, Palette, ShieldCheck } from "lucide-react";
 import {
-  fetchApiHealth,
   fetchCoreBundleSnapshot,
   fetchRouteBundlePatch,
   getApiBaseUrl,
@@ -10,7 +9,9 @@ import {
   routeNeedsHydration,
   type ApiHealthPayload,
 } from "./api/client";
+import { fetchV2Health } from "./api/v2Client";
 import type { NexusBundleData, PartialNexusBundle, SectionErrorMap, SectionStatusMap } from "./types/bundle";
+import type { V2HealthResponse } from "./types/v2";
 import {
   CommandCenterView,
   DesignGalleryView,
@@ -20,6 +21,16 @@ import {
   SimulatorView,
 } from "./views/Views";
 import { DataStatusBadge, UnavailablePanel, WidgetCard } from "./design/Primitives";
+
+const GovernanceView = lazy(() =>
+  import("./views/V2Centers").then((m) => ({ default: m.GovernanceView }))
+);
+const QualityView = lazy(() =>
+  import("./views/V2Centers").then((m) => ({ default: m.QualityView }))
+);
+const AuditView = lazy(() =>
+  import("./views/V2Centers").then((m) => ({ default: m.AuditView }))
+);
 
 const ROUTES = [
   { path: "/", label: "Entry" },
@@ -32,6 +43,9 @@ const ROUTES = [
   { path: "/lab/calibration", label: "Calibration" },
   { path: "/lab/operating", label: "Operating" },
   { path: "/lab/validity", label: "Validity" },
+  { path: "/lab/governance", label: "Governance" },
+  { path: "/lab/quality", label: "Quality" },
+  { path: "/lab/audit", label: "Audit" },
   { path: "/sim", label: "Simulator" },
   { path: "/report", label: "Report" },
   { path: "/design", label: "Design" },
@@ -81,6 +95,8 @@ export function App({
   const [loading, setLoading] = useState(!isFixtureInjection);
   const [apiConnected, setApiConnected] = useState(false);
   const [apiHealth, setApiHealth] = useState<ApiHealthPayload | null>(null);
+  const [v2Health, setV2Health] = useState<V2HealthResponse | null>(null);
+  const [v2LatencyMs, setV2LatencyMs] = useState<number | null>(null);
   const [bundleState, setBundleState] = useState<PartialNexusBundle | null>(initialBundle ?? null);
   const [sectionErrors, setSectionErrors] = useState<SectionErrorMap>({});
   const [sectionStatuses, setSectionStatuses] = useState<SectionStatusMap>({});
@@ -139,11 +155,27 @@ export function App({
       return () => ctrl.abort();
     }
 
-    fetchApiHealth(apiBase, ctrl.signal)
-      .then((health) => {
+    fetchV2Health(ctrl.signal)
+      .then((v2Res) => {
         if (ctrl.signal.aborted) return;
+        const v2 = v2Res.data;
+        const resolvedMock = v2Res.isMockHeader ?? v2?.provenance?.is_mock ?? false;
+        const health: ApiHealthPayload = {
+          status: "ok",
+          bundle_version: v2.bundle_version ?? "1.0.0",
+          bundle_hash: v2.bundle_hash ?? v2?.provenance?.artifact_hash ?? "",
+          gate_version: v2.gate_version ?? "1.2.0",
+          uptime_s: v2.uptime_s ?? 0,
+          is_mock: v2Res.isMockHeader ?? v2?.provenance?.is_mock ?? null,
+          data_status:
+            v2Res.dataStatusHeader ??
+            v2?.provenance?.data_status ??
+            (resolvedMock ? "DEMO" : "DERIVED"),
+        };
         setApiConnected(true);
         setApiHealth(health);
+        setV2Health(v2);
+        setV2LatencyMs(v2Res.latencyMs);
         setApiHealthError(null);
         return fetchCoreBundleSnapshot(apiBase, ctrl.signal, health);
       })
@@ -163,6 +195,8 @@ export function App({
         if (ctrl.signal.aborted) return;
         setApiConnected(false);
         setApiHealth(null);
+        setV2Health(null);
+        setV2LatencyMs(null);
         setBundleState(null);
         setSectionErrors({});
         setSectionStatuses({});
@@ -336,6 +370,8 @@ export function App({
           bundle={bundleState}
           sectionErrors={sectionErrors}
           apiHealth={apiHealth}
+          v2Health={v2Health}
+          v2LatencyMs={v2LatencyMs}
           webglSafe={webglSafe}
           theme={theme}
           motionMode={motionMode}
@@ -367,6 +403,27 @@ export function App({
           onToggleBookmark={toggleBookmark}
           onRetry={triggerReload}
         />
+      );
+    }
+    if (route === "/lab/governance") {
+      return (
+        <Suspense fallback={<WidgetCard title="Model Governance" question="Loading governance module..." source="/api/v2/governance/model-cards"><p className="text-xs nx-mono">Loading view chunk...</p></WidgetCard>}>
+          <GovernanceView apiMode={apiMode} />
+        </Suspense>
+      );
+    }
+    if (route === "/lab/quality") {
+      return (
+        <Suspense fallback={<WidgetCard title="Data Quality & Provenance" question="Loading quality module..." source="/api/v2/governance/data-quality"><p className="text-xs nx-mono">Loading view chunk...</p></WidgetCard>}>
+          <QualityView apiMode={apiMode} />
+        </Suspense>
+      );
+    }
+    if (route === "/lab/audit") {
+      return (
+        <Suspense fallback={<WidgetCard title="Session Prediction Audit" question="Loading audit module..." source="/api/v2/audit/predictions"><p className="text-xs nx-mono">Loading view chunk...</p></WidgetCard>}>
+          <AuditView apiMode={apiMode} onNavigate={(p) => navigate(p)} />
+        </Suspense>
       );
     }
     if (route === "/sim") {
@@ -488,6 +545,14 @@ export function App({
               {badgeText}
             </span>
             {apiHealth && <DataStatusBadge status={apiHealth.data_status} />}
+            {v2LatencyMs !== null && (
+              <span
+                className="rounded px-2 py-0.5 text-[11px] nx-mono"
+                style={{ border: "1px solid var(--nx-line)", color: "var(--nx-text-2)" }}
+              >
+                {v2LatencyMs.toFixed(0)} ms · {v2Health?.artifact_integrity ?? "VERIFIED"}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">

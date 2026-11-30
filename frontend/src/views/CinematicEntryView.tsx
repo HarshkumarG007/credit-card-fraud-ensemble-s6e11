@@ -11,7 +11,9 @@ import {
 } from "lucide-react";
 import gsap from "gsap";
 import { Core2DFallback } from "../components/FallbackVisuals";
+import { ProvenancePill } from "../components/ProvenancePill";
 import { WebGLGuard } from "../components/WebGLGuard";
+import type { V2HealthResponse } from "../types/v2";
 import type {
   ArchetypesResponse,
   HealthResponse,
@@ -29,6 +31,10 @@ interface CinematicEntryViewProps {
   spatial: SpatialResponse;
   archetypes: ArchetypesResponse;
   health: HealthResponse | null;
+  v2Health?: V2HealthResponse | null;
+  v2LatencyMs?: number | null;
+  v2HealthError?: string | null;
+  onRetryV2Health?: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
   motionMode: MotionMode;
@@ -41,6 +47,10 @@ export function CinematicEntryView({
   spatial,
   archetypes,
   health,
+  v2Health = null,
+  v2LatencyMs = null,
+  v2HealthError = null,
+  onRetryV2Health,
   theme,
   onToggleTheme,
   motionMode,
@@ -88,13 +98,22 @@ export function CinematicEntryView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="hidden items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-400 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             <span className="mono-num">
-              {health?.duckdb_ready ? "DuckDB+Parquet Live" : "SQLite Live"} · Raw Data Isolated
+              {health?.duckdb_ready ? "DuckDB+Parquet Active" : "SQLite Active"} · Raw Data Isolated
             </span>
           </div>
+          <ProvenancePill
+            status={v2Health?.provenance?.data_status ?? (v2HealthError ? "UNAVAILABLE" : "DERIVED")}
+            compact
+          />
+          {v2LatencyMs !== null && (
+            <span className="mono-num nx-muted hidden text-[11px] sm:inline">
+              {v2LatencyMs.toFixed(0)} ms
+            </span>
+          )}
 
           <button
             type="button"
@@ -206,6 +225,71 @@ export function CinematicEntryView({
                 </div>
                 <div className="nx-muted text-[10px]">DuckDB + TreeSHAP</div>
               </div>
+            </div>
+
+            <div className="nx-hero-stagger nx-panel-alt mt-2 space-y-2 rounded-2xl p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="mono-num text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+                  API v2 Runtime Telemetry &amp; Provenance
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ProvenancePill
+                    status={v2Health?.provenance?.data_status ?? (v2HealthError ? "UNAVAILABLE" : "DERIVED")}
+                    compact
+                  />
+                  {v2LatencyMs !== null && (
+                    <span className="mono-num nx-muted text-[11px]">{v2LatencyMs.toFixed(0)} ms</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onEnterEnv("trust")}
+                    className="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/20"
+                  >
+                    08 · Governance, Quality &amp; Audit
+                  </button>
+                </div>
+              </div>
+
+              {v2HealthError ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-300">
+                  <span>API v2 telemetry UNAVAILABLE: {v2HealthError}</span>
+                  {onRetryV2Health && (
+                    <button
+                      type="button"
+                      onClick={onRetryV2Health}
+                      className="rounded border border-rose-400/50 bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-100"
+                    >
+                      Retry Telemetry
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
+                  <div className="mono-num nx-muted">
+                    Dataset <span className="nx-heading">{v2Health?.dataset_version ?? "s6e11-v1"}</span> · Integrity{" "}
+                    <span className={v2Health?.artifact_integrity === "VERIFIED" ? "text-emerald-400" : "text-amber-400"}>
+                      {v2Health?.artifact_integrity ?? "PENDING"}
+                    </span>
+                  </div>
+                  <div className="mono-num nx-muted">
+                    SHA-256{" "}
+                    <span className="nx-heading">
+                      {v2Health?.provenance?.artifact_hash ? v2Health.provenance.artifact_hash.slice(0, 12) : "—"}
+                    </span>
+                    {v2Health?.provenance?.generated_at ? ` · ${v2Health.provenance.generated_at}` : ""}
+                  </div>
+                  <div className="mono-num nx-muted sm:col-span-2">
+                    Modes: <span className="text-violet-400">SURROGATE_LGBM_GAM [SIMULATED]</span> ·{" "}
+                    <span className="text-rose-400">
+                      FULL_ENSEMBLE [{v2Health?.full_ensemble_status ?? "UNAVAILABLE"} — checkpoints absent]
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <p className="nx-muted text-[11px] leading-relaxed">
+                Scientific Boundary: <span className="mono-num text-cyan-400">0.949422</span> ({slot1.n_samples.toLocaleString()} rows) is frozen historical 5-fold OOF research; runtime scoring uses the isolated LGBM+Spline surrogate only.
+              </p>
             </div>
           </div>
 

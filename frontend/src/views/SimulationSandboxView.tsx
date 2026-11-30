@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, Lock, Play, ShieldAlert, Sparkles } from "lucide-react";
-import { api } from "../api";
+import { api, V2ApiError, v2Api } from "../api";
 import { PanelCard, StatTile } from "../components/PanelCard";
+import { ProvenancePill } from "../components/ProvenancePill";
 import { PlotlyChart } from "../components/PlotlyChart";
+import type { V2InferenceMode, V2ScoreResponse } from "../types/v2";
 import type {
   ArchetypesResponse,
   BatchSweepResponse,
@@ -85,7 +87,12 @@ export function SimulationSandboxView({
 }: SimulationSandboxViewProps) {
   const [form, setForm] = useState<TransactionSimulationInput>(initialPreset?.input ?? DEFAULT_HIGH_RISK);
   const [activeLabel, setActiveLabel] = useState<string>(initialPreset?.label ?? "High-Severity Cross-Border Attack");
+  const [inferenceMode, setInferenceMode] = useState<V2InferenceMode>("SURROGATE_LGBM_GAM");
   const [result, setResult] = useState<TransactionScoreResponse | null>(null);
+  const [v2ScoreMeta, setV2ScoreMeta] = useState<{
+    data: V2ScoreResponse;
+    latencyMs: number;
+  } | null>(null);
   const [scoring, setScoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,15 +134,47 @@ export function SimulationSandboxView({
   const catLevels = overview.kpis.surrogate.cat_levels;
   const safetyBufferTarget = cfValidation.surrogate_fidelity?.calibrated_safety_buffers?.local_boundary_5pct_discordance_target;
 
-  const runScore = async (payload: TransactionSimulationInput) => {
+  const runScore = async (
+    payload: TransactionSimulationInput,
+    modeOverride?: V2InferenceMode,
+  ) => {
+    const activeMode = modeOverride ?? inferenceMode;
     setScoring(true);
     setError(null);
     setRecourseResult(null);
     try {
-      const res = await api.scoreTransaction(payload);
-      setResult(res);
+      const res = await v2Api.score({ mode: activeMode, transaction: payload });
+      const d = res.data;
+      const activeFlags = [
+        payload.is_foreign_transaction,
+        payload.used_vpn,
+        payload.ip_country_mismatch,
+        payload.billing_shipping_mismatch,
+        payload.is_ai_generated_scam_attempt,
+      ].filter(Boolean).length;
+      setV2ScoreMeta({ data: d, latencyMs: res.latencyMs });
+      setResult({
+        is_surrogate_simulation: true,
+        simulation_notice: d.limitations[0] ?? overview.kpis.surrogate.simulation_disclaimer,
+        risk_tier: d.risk_category,
+        blended_probability: d.fraud_probability,
+        lgb_surrogate_prob: d.lgb_surrogate_prob ?? d.fraud_probability,
+        spline_gam_prob: d.spline_gam_prob ?? d.fraud_probability,
+        base_logit: d.base_logit ?? 0,
+        predicted_logit: d.predicted_logit ?? 0,
+        active_risk_flags: activeFlags,
+        top_contributors: d.top_contributors ?? [],
+        surrogate_oof_auc: d.approximation_oof_auc,
+        slot1_benchmark_oof_auc: d.slot1_reference_oof_auc,
+      });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to score transaction");
+      setResult(null);
+      setV2ScoreMeta(null);
+      if (e instanceof V2ApiError) {
+        setError(`[${e.status} ${e.code}] ${e.message}`);
+      } else {
+        setError(e instanceof Error ? e.message : "Failed to score transaction via /api/v2/score");
+      }
     } finally {
       setScoring(false);
     }
@@ -194,6 +233,45 @@ export function SimulationSandboxView({
           </p>
         </div>
       </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700/40 bg-slate-900/30 p-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="nx-muted font-semibold">Inference Mode (POST /api/v2/score):</span>
+          <button
+            type="button"
+            onClick={() => {
+              setInferenceMode("SURROGATE_LGBM_GAM");
+              void runScore(form, "SURROGATE_LGBM_GAM");
+            }}
+            className={`mono-num rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              inferenceMode === "SURROGATE_LGBM_GAM"
+                ? "border-violet-500/50 bg-violet-500/15 text-violet-300"
+                : "nx-panel-alt nx-muted"
+            }`}
+          >
+            SURROGATE_LGBM_GAM [SIMULATED]
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setInferenceMode("FULL_ENSEMBLE");
+              void runScore(form, "FULL_ENSEMBLE");
+            }}
+            className={`mono-num rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              inferenceMode === "FULL_ENSEMBLE"
+                ? "border-rose-500/50 bg-rose-500/15 text-rose-300"
+                : "nx-panel-alt nx-muted"
+            }`}
+          >
+            FULL_ENSEMBLE [UNAVAILABLE]
+          </button>
+        </div>
+        <ProvenancePill
+          status={error ? "UNAVAILABLE" : v2ScoreMeta?.data.data_status ?? "SIMULATED"}
+          source={v2ScoreMeta ? `ID ${v2ScoreMeta.data.prediction_id.slice(0, 10)} · ${v2ScoreMeta.latencyMs.toFixed(0)}ms` : "/api/v2/score"}
+          compact
+        />
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="nx-muted text-xs font-semibold">Scenario Presets:</span>
@@ -332,9 +410,25 @@ export function SimulationSandboxView({
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-cyan-300 disabled:opacity-60"
             >
               <Play className="h-4 w-4" />
-              {scoring ? "Computing Surrogate & TreeSHAP..." : "Execute Surrogate Score & Live TreeSHAP"}
+              {scoring ? "Computing /api/v2/score..." : `Execute ${inferenceMode} & TreeSHAP`}
             </button>
-            {error && <p className="text-xs text-rose-400">{error}</p>}
+            {error && (
+              <div role="alert" className="space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
+                <p>{error}</p>
+                {inferenceMode === "FULL_ENSEMBLE" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInferenceMode("SURROGATE_LGBM_GAM");
+                      void runScore(form, "SURROGATE_LGBM_GAM");
+                    }}
+                    className="rounded-lg border border-violet-400/50 bg-violet-500/20 px-2.5 py-1 text-[11px] font-semibold text-violet-200"
+                  >
+                    Switch Back to SURROGATE_LGBM_GAM [SIMULATED]
+                  </button>
+                )}
+              </div>
+            )}
           </form>
         </PanelCard>
 

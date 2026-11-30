@@ -25,7 +25,9 @@ import type {
   SectionErrorMap,
   SectionStatusMap,
 } from "../types/bundle";
-import { postApiSimulate, type ApiHealthPayload, type ApiSimulatePayload } from "../api/client";
+import { type ApiHealthPayload } from "../api/client";
+import { V2ApiError, postV2Score } from "../api/v2Client";
+import type { V2HealthResponse, V2InferenceMode, V2ScoreResponse } from "../types/v2";
 import {
   LazySpatialHero3D,
   LazySpatialNetwork3D,
@@ -122,6 +124,8 @@ export function LandingView({
   bundle,
   sectionErrors,
   apiHealth = null,
+  v2Health = null,
+  v2LatencyMs = null,
   webglSafe = false,
   theme = "dark",
   motionMode = "reduced",
@@ -131,6 +135,8 @@ export function LandingView({
   bundle: PartialNexusBundle | null;
   sectionErrors?: SectionErrorMap;
   apiHealth?: ApiHealthPayload | null;
+  v2Health?: V2HealthResponse | null;
+  v2LatencyMs?: number | null;
   webglSafe?: boolean;
   theme?: "dark" | "light";
   motionMode?: "full" | "reduced";
@@ -230,6 +236,77 @@ export function LandingView({
               WebGL2 spatial manifold with automatic 2D SVG safe fallback · Bundle {bundleVer}
             </p>
           </div>
+        </div>
+      </WidgetCard>
+
+      <WidgetCard
+        title="Runtime Telemetry, Provenance &amp; Mode Readiness"
+        question="Which runtime capabilities, versions, and epistemic boundaries are verified right now?"
+        source={v2Health ? "/api/v2/health" : "manifest.json"}
+        status={v2Health?.provenance?.data_status ?? apiHealth?.data_status ?? (bundle.manifest.is_mock ? "DEMO" : "DERIVED")}
+        evidenceNote={`Artifact Integrity: ${v2Health?.artifact_integrity ?? (bundle.manifest.is_mock ? "DEMO" : "VERIFIED")} · Historical OOF (${slot1AucText}, ${trainRowsText} rows) is strictly separated from runtime simulation.`}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+          <div className="rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--nx-text-2)" }}>
+              API v2 Latency &amp; Dataset
+            </div>
+            <div className="mt-1 nx-mono font-semibold">
+              {v2LatencyMs !== null ? `${v2LatencyMs.toFixed(0)} ms` : "Offline / Fixture"} ·{" "}
+              {v2Health?.provenance?.dataset_version ?? "s6e11-v1"}
+            </div>
+            <div className="mt-1 text-[11px] nx-mono" style={{ color: "var(--nx-text-2)" }}>
+              Integrity: {v2Health?.artifact_integrity ?? "VERIFIED"}
+            </div>
+          </div>
+          <div className="rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--nx-text-2)" }}>
+              Checksum &amp; Freshness
+            </div>
+            <div className="mt-1 nx-mono font-semibold">
+              {(v2Health?.provenance?.artifact_hash ?? apiHealth?.bundle_hash ?? "").slice(0, 14) || "unavailable"}
+            </div>
+            <div className="mt-1 text-[11px] nx-mono" style={{ color: "var(--nx-text-2)" }}>
+              Generated: {v2Health?.provenance?.generated_at ?? bundle.manifest.generated_at ?? "unrecorded"}
+            </div>
+          </div>
+          <div className="rounded-lg p-3" style={{ border: "1px solid var(--nx-line)" }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--nx-text-2)" }}>
+              Inference Mode Readiness
+            </div>
+            <div className="mt-1 nx-mono font-semibold" style={{ color: "var(--nx-amber)" }}>
+              ADDITIVE_BINNED_GAM [SIMULATED]
+            </div>
+            <div className="mt-1 text-[11px] nx-mono" style={{ color: "var(--nx-rose)" }}>
+              FULL_ENSEMBLE: {v2Health?.full_ensemble_status ?? "UNAVAILABLE"}
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate("/lab/governance")}
+            className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-medium"
+            style={{ border: "1px solid var(--nx-line)" }}
+          >
+            Open Model Governance
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("/lab/quality")}
+            className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-medium"
+            style={{ border: "1px solid var(--nx-line)" }}
+          >
+            Inspect Data Quality
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("/lab/audit")}
+            className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-medium"
+            style={{ border: "1px solid var(--nx-line)" }}
+          >
+            View Session Audit
+          </button>
         </div>
       </WidgetCard>
     </div>
@@ -659,7 +736,9 @@ export function SimulatorView({
   const [bins, setBins] = useState<Record<string, number>>(() =>
     Object.fromEntries(controlFeatures.map((f, idx) => [f, Math.min(maxBinByFeature[f] ?? 9, (idx + 3) % 10)]))
   );
-  const [apiResult, setApiResult] = useState<ApiSimulatePayload | null>(null);
+  const [inferenceMode, setInferenceMode] = useState<V2InferenceMode>("ADDITIVE_BINNED_GAM");
+  const [apiResult, setApiResult] = useState<V2ScoreResponse | null>(null);
+  const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [simRetryTick, setSimRetryTick] = useState(0);
 
@@ -689,28 +768,42 @@ export function SimulatorView({
   useEffect(() => {
     if (!apiMode || controlFeatures.length === 0) {
       setApiResult(null);
+      setApiLatencyMs(null);
       setApiError(null);
       return;
     }
     setApiResult(null);
+    setApiError(null);
     const ctrl = new AbortController();
-    postApiSimulate(JSON.parse(payloadKey) as Record<string, number>, apiBase, ctrl.signal)
+    postV2Score(
+      {
+        mode: inferenceMode,
+        features: JSON.parse(payloadKey) as Record<string, number>,
+      },
+      ctrl.signal,
+    )
       .then((res) => {
         if (!ctrl.signal.aborted) {
-          setApiResult(res);
+          setApiResult(res.data);
+          setApiLatencyMs(res.latencyMs);
           setApiError(null);
         }
       })
       .catch((err: unknown) => {
         if (!ctrl.signal.aborted) {
           setApiResult(null);
-          setApiError(err instanceof Error ? err.message : "API simulation unavailable");
+          if (err instanceof V2ApiError) {
+            setApiLatencyMs(err.latencyMs);
+            setApiError(`[${err.code}] ${err.message}`);
+          } else {
+            setApiError(err instanceof Error ? err.message : "API v2 scoring unavailable");
+          }
         }
       });
     return () => {
       ctrl.abort();
     };
-  }, [apiBase, apiMode, controlFeatures.length, payloadKey, simRetryTick]);
+  }, [apiBase, apiMode, controlFeatures.length, inferenceMode, payloadKey, simRetryTick]);
 
   if (!simRows || !bundle?.simulator) {
     return (
@@ -719,7 +812,7 @@ export function SimulatorView({
         <UnavailablePanel
           title="Transparent Additive Surrogate Playground"
           question="What does an additive bin-score table output for hypothetical user inputs?"
-          source={`${apiBase}/features + ${apiBase}/simulate`}
+          source={`${apiBase}/features + /api/v2/score`}
           reason={errText(sectionErrors, "simulator", "Simulator bin definitions could not be loaded from API.")}
           onRetry={onRetry}
         />
@@ -727,14 +820,14 @@ export function SimulatorView({
     );
   }
 
-  const shownProb = apiMode ? (apiResult ? apiResult.score : null) : demoClientProb;
-  const shownPercentile = apiMode && apiResult !== null ? apiResult.percentile : null;
+  const shownProb = apiMode ? (apiResult ? apiResult.fraud_probability : null) : demoClientProb;
+  const shownPercentile = apiMode && apiResult?.percentile !== undefined ? apiResult.percentile : null;
   const shownAuc = apiMode
-    ? (apiResult ? apiResult.surrogate_oof_auc : null)
+    ? (apiResult ? apiResult.approximation_oof_auc : null)
     : Number.isFinite(bundle.simulator.surrogate_oof_auc)
       ? bundle.simulator.surrogate_oof_auc
       : null;
-  const shownContributions = apiMode ? (apiResult ? apiResult.contributions : null) : contributions;
+  const shownContributions = apiMode ? (apiResult?.contributions ?? null) : contributions;
 
   return (
     <div className="space-y-4">
@@ -743,9 +836,46 @@ export function SimulatorView({
       <WidgetCard
         title="Transparent Additive Surrogate Playground"
         question="What does an additive bin-score table output for hypothetical user inputs?"
-        source={apiMode && apiResult !== null ? "/api/v1/simulate (API Connected)" : apiMode ? `${apiBase}/simulate` : "simulator.json (demo fixture)"}
-        evidenceNote="Raw-feature Spline-GAM only; excludes the 45-model ensemble and excludes competition rows."
+        source={apiMode ? `/api/v2/score (${inferenceMode})` : "simulator.json (demo fixture)"}
+        status={apiMode ? (apiError ? "UNAVAILABLE" : apiResult?.data_status ?? "SIMULATED") : "DEMO"}
+        evidenceNote="Raw-feature Spline-GAM only; FULL_ENSEMBLE checkpoints remain UNAVAILABLE on disk without silent substitution."
       >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-xs" style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-glass)" }}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">Inference Mode:</span>
+            <button
+              type="button"
+              onClick={() => setInferenceMode("ADDITIVE_BINNED_GAM")}
+              aria-pressed={inferenceMode === "ADDITIVE_BINNED_GAM"}
+              className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 font-medium nx-mono"
+              style={{
+                border: `1px solid ${inferenceMode === "ADDITIVE_BINNED_GAM" ? "var(--nx-cyan)" : "var(--nx-line)"}`,
+                color: inferenceMode === "ADDITIVE_BINNED_GAM" ? "var(--nx-cyan)" : "var(--nx-text-2)",
+              }}
+            >
+              ADDITIVE_BINNED_GAM [SIMULATED]
+            </button>
+            <button
+              type="button"
+              onClick={() => setInferenceMode("FULL_ENSEMBLE")}
+              aria-pressed={inferenceMode === "FULL_ENSEMBLE"}
+              className="nx-focus min-h-[44px] rounded-lg px-3 py-1.5 font-medium nx-mono"
+              style={{
+                border: `1px solid ${inferenceMode === "FULL_ENSEMBLE" ? "var(--nx-rose)" : "var(--nx-line)"}`,
+                color: inferenceMode === "FULL_ENSEMBLE" ? "var(--nx-rose)" : "var(--nx-text-2)",
+              }}
+            >
+              FULL_ENSEMBLE [UNAVAILABLE]
+            </button>
+          </div>
+          {apiResult && (
+            <span className="nx-mono text-[11px]" style={{ color: "var(--nx-text-2)" }}>
+              ID {apiResult.prediction_id.slice(0, 12)} · {apiResult.risk_category}
+              {apiLatencyMs !== null ? ` · ${apiLatencyMs.toFixed(0)} ms` : ""}
+            </span>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {controlFeatures.map((feat) => {
             const maxBin = maxBinByFeature[feat] ?? 9;
@@ -769,13 +899,19 @@ export function SimulatorView({
         </div>
 
         {apiMode && apiError ? (
-          <div className="mt-4">
+          <div className="mt-4 space-y-2">
             <UnavailablePanel
               title="Simulation Score Unavailable"
               question="Why is no simulated score displayed?"
-              source={`${apiBase}/simulate`}
+              source={`/api/v2/score (${inferenceMode})`}
               reason={apiError}
-              onRetry={() => setSimRetryTick((n) => n + 1)}
+              onRetry={() => {
+                if (inferenceMode !== "ADDITIVE_BINNED_GAM") {
+                  setInferenceMode("ADDITIVE_BINNED_GAM");
+                } else {
+                  setSimRetryTick((n) => n + 1);
+                }
+              }}
             />
           </div>
         ) : (

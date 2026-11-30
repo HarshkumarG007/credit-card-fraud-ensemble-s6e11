@@ -51,10 +51,11 @@ export interface WidgetCardProps {
   question: string;
   source: string;
   evidenceNote?: string;
+  status?: DataStatus;
   children: React.ReactNode;
 }
 
-export function WidgetCard({ title, question, source, evidenceNote, children }: WidgetCardProps) {
+export function WidgetCard({ title, question, source, evidenceNote, status, children }: WidgetCardProps) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -81,7 +82,8 @@ export function WidgetCard({ title, question, source, evidenceNote, children }: 
           </p>
         </div>
 
-        <div className="relative">
+        <div className="relative flex flex-wrap items-center gap-2">
+          {status && <DataStatusBadge status={status} />}
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
