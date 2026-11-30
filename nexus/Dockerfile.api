@@ -1,0 +1,30 @@
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=4 \
+    MKL_NUM_THREADS=4 \
+    NEXUS_BUNDLE_DIR=/app/nexus/artifacts/bundle \
+    NEXUS_STRICT_STARTUP=true
+
+WORKDIR /app
+
+COPY nexus/requirements.txt /app/nexus/requirements.txt
+RUN pip install --no-cache-dir -r /app/nexus/requirements.txt && \
+    groupadd -r -g 10001 nexusgrp && \
+    useradd -r -u 10001 -g nexusgrp nexususer
+
+COPY nexus/contracts /app/nexus/contracts
+COPY nexus/research/export_gate.py /app/nexus/research/export_gate.py
+COPY nexus/api /app/nexus/api
+COPY nexus/mock/bundle /app/nexus/mock/bundle
+
+RUN mkdir -p /app/nexus/artifacts/bundle && chown -R nexususer:nexusgrp /app/nexus
+
+USER nexususer
+EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/v1/health').read()"]
+
+CMD ["uvicorn", "nexus.api.app.main:app", "--host", "0.0.0.0", "--port", "8001"]

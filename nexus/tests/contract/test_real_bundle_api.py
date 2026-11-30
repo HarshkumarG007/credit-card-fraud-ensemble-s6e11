@@ -8,9 +8,12 @@ raw-feature additive Binned GAM `/api/v1/simulate` scoring.
 """
 from __future__ import annotations
 
+import ast
+import json
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from nexus.api.app.main import create_app
@@ -66,3 +69,29 @@ class TestRealBundleAPIIntegration:
             exp_resp = client.post("/api/v1/report/export", json={"discovery_ids": ["D001", "D005", "D010"]})
             assert exp_resp.status_code == 200
             assert "Bundle Version: `1.0.0`" in exp_resp.text
+
+    def test_walkthrough_notebook_syntax_and_clean_isolation(self):
+        nb_path = ROOT / "nexus" / "notebooks" / "nexus_research_walkthrough.ipynb"
+        assert nb_path.is_file()
+        nb = json.loads(nb_path.read_text(encoding="utf-8"))
+        assert nb.get("nbformat") == 4
+        code_cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code"]
+        assert len(code_cells) >= 4
+        for cell in code_cells:
+            src = "".join(cell.get("source", []))
+            ast.parse(src)
+            assert "playground-series-s6e11" not in src
+            assert "oof" not in src.lower() or "oof_auc" in src.lower()
+
+    def test_nexus_docker_compose_hardened_and_read_only(self):
+        compose_path = ROOT / "nexus" / "docker-compose.yml"
+        assert compose_path.is_file()
+        cfg = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+        for svc_name, svc in cfg["services"].items():
+            assert svc.get("read_only") is True, f"{svc_name} must be read_only"
+            assert "ALL" in svc.get("cap_drop", []), f"{svc_name} must drop ALL caps"
+            assert "no-new-privileges:true" in svc.get("security_opt", [])
+            for p in svc.get("ports", []):
+                assert str(p).startswith("127.0.0.1:"), f"{svc_name} port must bind 127.0.0.1: {p}"
+            for v in svc.get("volumes", []):
+                assert str(v).endswith(":ro") and "playground-series-s6e11" not in str(v)

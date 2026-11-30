@@ -1,0 +1,37 @@
+services:
+  nexus-api:
+    build:
+      context: ..
+      dockerfile: nexus/Dockerfile.api
+    environment:
+      NEXUS_BUNDLE_DIR: /app/nexus/artifacts/bundle
+      NEXUS_STRICT_STARTUP: "true"
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./artifacts/bundle:/app/nexus/artifacts/bundle:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m
+
+  nexus-web:
+    build:
+      context: ..
+      dockerfile: nexus/web/Dockerfile
+    depends_on:
+      nexus-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4174:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /var/cache/nginx:size=32m,mode=1777
+      - /tmp:size=8m,mode=1777
