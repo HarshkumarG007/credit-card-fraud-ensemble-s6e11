@@ -87,12 +87,21 @@ class TestEndpointsAndContracts:
             assert d3.json()["status"] == "Rejected"
             assert client.get("/api/v1/discoveries/D999").status_code == 404
 
-            # Static vs parameterized precedence & features/models
+            # Static vs parameterized precedence & features/models + deep schema parity check
             fg = client.get("/api/v1/features/graph")
             assert fg.status_code == 200 and len(fg.json()["edges"]) >= 1
             f1 = client.get("/api/v1/features/amount_usd")
             assert f1.status_code == 200 and len(f1.json()["bins"]) == 10
+            feat_spec = yaml.safe_load((CONTRACTS / "openapi.yaml").read_text(encoding="utf-8"))
+            feat_schema = feat_spec["paths"]["/features/{name}"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+            assert set(feat_schema["required"]) <= set(f1.json().keys())
+            assert set(f1.json().keys()) <= set(feat_schema["properties"].keys())
             assert client.get("/api/v1/features/no_such_feature").status_code == 404
+
+            unc_schema = feat_spec["paths"]["/uncertainty"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["candidates"]["items"]
+            for cand in unc["candidates"]:
+                assert set(unc_schema["required"]) <= set(cand.keys())
+                assert cand["n"] >= 50
 
             mg = client.get("/api/v1/models/graph")
             assert mg.status_code == 200 and len(mg.json()["nodes"]) == 45

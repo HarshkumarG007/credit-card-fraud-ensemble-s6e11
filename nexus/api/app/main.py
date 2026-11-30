@@ -107,19 +107,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
-    @app.exception_handler(Exception)
-    async def unhandled_exc_handler(_request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled API exception: %s", exc)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "error": {
-                    "code": "INTERNAL_ERROR",
-                    "message": "An unexpected internal error occurred.",
-                }
-            },
-        )
-
     @app.get("/api/v1/health", response_model=HealthResponse, tags=["Infrastructure"])
     def get_health(store: research.BundleDep) -> HealthResponse:
         return HealthResponse(

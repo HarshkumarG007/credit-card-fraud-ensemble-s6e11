@@ -243,3 +243,112 @@ class TestExportGateViolations:
         assert any("violates score_hist suppression" in e for e in errs)
         assert any("differs from models.json" in e for e in errs)
         assert any("unsafe markup" in e for e in errs)
+
+    def test_manifest_disc_mismatch_all_string_xss_sim_gap_sym_corr_and_symlink(self, tmp_path: Path, monkeypatch):
+        import shutil
+        mock_src = ROOT / "nexus" / "mock" / "bundle"
+        bdir = tmp_path / "full_copy"
+        shutil.copytree(mock_src, bdir)
+        mpath = bdir / "manifest.json"
+        mdata = json.loads(mpath.read_text(encoding="utf-8"))
+
+        # 1. manifest.discoveries mismatch
+        mdata["discoveries"] = [{"id": "D999", "status": "Validated"}]
+
+        # 2. XSS in discoveries.effect.unit & models.name
+        dpath = bdir / "discoveries.json"
+        ddata = json.loads(dpath.read_text(encoding="utf-8"))
+        ddata["records"][0]["effect"]["unit"] = "<script>alert(1)</script>"
+        dtxt = json.dumps(ddata)
+        dpath.write_text(dtxt, encoding="utf-8")
+
+        mopath = bdir / "models.json"
+        modata = json.loads(mopath.read_text(encoding="utf-8"))
+        modata["rows"][0]["name"] = "<img src=x onerror=alert(1)>"
+        motxt = json.dumps(modata)
+        mopath.write_text(motxt, encoding="utf-8")
+
+        # 3. Non-contiguous simulator bin gap
+        spath = bdir / "simulator.json"
+        sdata = json.loads(spath.read_text(encoding="utf-8"))
+        for r in sdata["rows"]:
+            if r["feature"] == "amount_usd" and r["bin_index"] == 1:
+                r["bin_low"] = 0.2
+        stxt = json.dumps(sdata)
+        spath.write_text(stxt, encoding="utf-8")
+
+        # 4. Asymmetric correlation matrix
+        cpath = bdir / "corr_matrix.json"
+        cdata = json.loads(cpath.read_text(encoding="utf-8"))
+        cdata["matrix"][0][1] = 0.81
+        cdata["matrix"][1][0] = 0.99
+        ctxt = json.dumps(cdata)
+        cpath.write_text(ctxt, encoding="utf-8")
+
+        for entry in mdata["tables"]:
+            if entry["name"] == "discoveries":
+                entry["sha256"] = hashlib.sha256(dtxt.encode()).hexdigest()
+            elif entry["name"] == "models":
+                entry["sha256"] = hashlib.sha256(motxt.encode()).hexdigest()
+            elif entry["name"] == "simulator":
+                entry["sha256"] = hashlib.sha256(stxt.encode()).hexdigest()
+            elif entry["name"] == "corr_matrix":
+                entry["sha256"] = hashlib.sha256(ctxt.encode()).hexdigest()
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+
+        errs = check_bundle(bdir, require_table_schemas=True)
+        assert any("discoveries index does not match" in e for e in errs)
+        assert any("effect.unit" in e and "unsafe markup" in e for e in errs)
+        assert any("rows[0].name" in e and "unsafe markup" in e for e in errs)
+        assert any("non-contiguous bins" in e for e in errs)
+        assert any("matrix not symmetric" in e for e in errs)
+
+        # 5. Symlink rejection guard (mocked for unprivileged Windows host compatibility)
+        monkeypatch.setattr(Path, "is_symlink", lambda self: self.name == "manifest.json")
+        sym_errs = check_bundle(mock_src)
+        assert any("symlink" in e.lower() for e in sym_errs)
+
+    def test_malformed_types_c0_tabs_svg_data_entities_and_microgap(self, tmp_path: Path, monkeypatch):
+        import shutil
+        mock_src = ROOT / "nexus" / "mock" / "bundle"
+        bdir = tmp_path / "adv_copy"
+        shutil.copytree(mock_src, bdir)
+        mpath = bdir / "manifest.json"
+        mdata = json.loads(mpath.read_text(encoding="utf-8"))
+
+        # 1. Mixed bin_index type ('zero' str vs int) and non-numeric models.oof_auc must NOT crash
+        sim_p = bdir / "simulator.json"
+        sim_d = json.loads(sim_p.read_text(encoding="utf-8"))
+        sim_d["rows"][0]["bin_index"] = "zero"
+        sim_d["rows"][-1]["bin_low"] = 0.900001  # micro-gap (>1e-7)
+        sim_txt = json.dumps(sim_d)
+        sim_p.write_text(sim_txt, encoding="utf-8")
+
+        mod_p = bdir / "models.json"
+        mod_d = json.loads(mod_p.read_text(encoding="utf-8"))
+        mod_d["rows"][0]["oof_auc"] = "bad"
+        mod_txt = json.dumps(mod_d)
+        mod_p.write_text(mod_txt, encoding="utf-8")
+
+        # 2. C0 tab, vbscript:, data:image/svg+xml, and &#x3c; entity injection rejected globally
+        val_p = bdir / "validity.json"
+        val_d = json.loads(val_p.read_text(encoding="utf-8"))
+        val_d["rows"][0]["note"] = "java\tscript:alert(1)"
+        val_d["rows"][1]["note"] = "vbscript:msgbox(1) data:image/svg+xml;base64,PHN2Zz4="
+        val_d["rows"][2]["note"] = "&#x3c;script&#x3e;alert(1)"
+        val_txt = json.dumps(val_d)
+        val_p.write_text(val_txt, encoding="utf-8")
+
+        for entry in mdata["tables"]:
+            if entry["name"] == "simulator":
+                entry["sha256"] = hashlib.sha256(sim_txt.encode()).hexdigest()
+            elif entry["name"] == "models":
+                entry["sha256"] = hashlib.sha256(mod_txt.encode()).hexdigest()
+            elif entry["name"] == "validity":
+                entry["sha256"] = hashlib.sha256(val_txt.encode()).hexdigest()
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+
+        errs = check_bundle(bdir, require_table_schemas=True)
+        assert any("invalid feature or bin_index type" in e for e in errs)
+        assert any("non-contiguous bins" in e for e in errs)
+        assert any("validity.json: unsafe markup or control characters" in e for e in errs)

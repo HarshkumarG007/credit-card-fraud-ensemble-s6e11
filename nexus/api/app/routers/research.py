@@ -64,7 +64,7 @@ def _project_discovery(rec: dict[str, Any]) -> dict[str, Any]:
 @router.get("/overview")
 def get_overview(store: BundleDep) -> dict[str, Any]:
     unc = store.query_dicts("SELECT name, oof_auc FROM uncertainty_tbl ORDER BY oof_auc DESC")
-    ens = store.tables["ensemble"]
+    ens = store.get_table("ensemble")
     disc_counts = {"Validated": 0, "Exploratory": 0, "Rejected": 0, "Inconclusive": 0}
     for row in store.query_dicts("SELECT status, COUNT(*)::INT AS cnt FROM discoveries_index_tbl GROUP BY status"):
         if row["status"] in disc_counts:
@@ -239,12 +239,12 @@ def list_models(store: BundleDep) -> dict[str, Any]:
 
 @router.get("/models/graph")
 def get_model_graph(store: BundleDep) -> dict[str, Any]:
-    return store.tables["model_graph"]
+    return store.get_table("model_graph")
 
 
 @router.get("/models/correlations")
 def get_model_correlations(store: BundleDep) -> dict[str, Any]:
-    return store.tables["corr_matrix"]
+    return store.get_table("corr_matrix")
 
 
 @router.get("/models/{model_id}")
@@ -266,7 +266,7 @@ def get_model(
 
 @router.get("/ensemble")
 def get_ensemble(store: BundleDep) -> dict[str, Any]:
-    return store.tables["ensemble"]
+    return store.get_table("ensemble")
 
 
 @router.get("/archetypes")
@@ -300,10 +300,10 @@ def get_calibration(
     clauses: list[str] = []
     params: list[Any] = []
     if model:
-        clauses.append("model = ?")
+        clauses.append("LOWER(model) = LOWER(?)")
         params.append(model)
     if subgroup:
-        clauses.append("subgroup = ?")
+        clauses.append("LOWER(subgroup) = LOWER(?)")
         params.append(subgroup)
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.query_dicts(

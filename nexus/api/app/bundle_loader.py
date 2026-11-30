@@ -214,6 +214,13 @@ class BundleStore:
             )
             self._conn.unregister("_tmp_discoveries_index_tbl")
 
+    def get_table(self, name: str) -> dict[str, Any]:
+        """Return a loaded verified bundle table while respecting closed-store state."""
+        with self.lock:
+            if self._closed:
+                raise BundleIntegrityError("Bundle store is closed.")
+            return self.tables[name]
+
     def query_dicts(self, sql: str, params: list[Any] | tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         """Execute parameterized read-only SQL over DuckDB analytical tables."""
         with self.lock:

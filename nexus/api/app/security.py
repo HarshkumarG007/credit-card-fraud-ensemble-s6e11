@@ -8,6 +8,7 @@ bundle provenance headers, and uniform security / cache headers across all HTTP 
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from collections import OrderedDict, deque
@@ -16,6 +17,8 @@ from typing import Any
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .settings import resolve_client_ip
+
+logger = logging.getLogger("nexus.api.security")
 
 _CSP_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
 _PERMISSIONS_POLICY = "geolocation=(), camera=(), microphone=()"
@@ -189,22 +192,25 @@ class NexusSecurityMiddleware:
         raw_headers = scope.get("headers") or []
         cl_values: list[str] = []
         origin_present = False
-        xff_value: str | None = None
+        xff_values: list[str] = []
         if_none_match: str | None = None
 
         for raw_k, raw_v in raw_headers:
             kl = raw_k.lower()
             if kl == b"content-length":
-                cl_values.append(raw_v.decode("latin-1").strip())
+                cl_values.append(raw_v.decode("latin-1").strip(" \t"))
             elif kl == b"origin":
                 origin_present = True
             elif kl == b"x-forwarded-for":
-                xff_value = raw_v.decode("latin-1").strip()
+                part = raw_v.decode("latin-1").strip(" \t")
+                if part:
+                    xff_values.append(part)
             elif kl == b"if-none-match":
-                if_none_match = raw_v.decode("latin-1").strip()
+                if_none_match = raw_v.decode("latin-1").strip(" \t")
 
         client = scope.get("client")
         peer_host = client[0] if client else None
+        xff_value = ", ".join(xff_values) if xff_values else None
         client_ip = resolve_client_ip(peer_host, xff_value, self.allowed_proxies)
 
         # Reject duplicate conflicting Content-Length or non-ASCII / negative / signed headers
@@ -353,6 +359,19 @@ class NexusSecurityMiddleware:
                     status=413,
                     code="PAYLOAD_TOO_LARGE",
                     message=f"Request exceeds maximum {self.max_request_bytes} bytes.",
+                    method=method,
+                    path=path,
+                    remaining=remaining,
+                    store=store,
+                )
+        except Exception:
+            logger.exception("Unhandled exception inside API application")
+            if not response_started:
+                await self._send_json_error(
+                    send,
+                    status=500,
+                    code="INTERNAL_ERROR",
+                    message="An unexpected internal error occurred.",
                     method=method,
                     path=path,
                     remaining=remaining,

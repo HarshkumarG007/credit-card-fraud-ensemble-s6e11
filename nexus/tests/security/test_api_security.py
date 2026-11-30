@@ -281,3 +281,132 @@ class TestRedBlackHardeningRegressions:
             store.close()
         with pytest.raises(BundleIntegrityError):
             store.query_dicts("SELECT 1")
+
+    def test_required_tables_invalid_utf8_calibration_ci_and_concurrency(self, tmp_path: Path):
+        import concurrent.futures
+        import json
+
+        from nexus.api.app.security import BoundedSlidingWindowRateLimiter
+
+        # 1. Missing REQUIRED_TABLES rejected even if custom table schema checks pass cleanly
+        bad_dir = tmp_path / "missing_tbl"
+        shutil.copytree(MOCK_BUNDLE, bad_dir)
+        mpath = bad_dir / "manifest.json"
+        mdata = json.loads(mpath.read_text(encoding="utf-8"))
+        mdata["tables"] = [t for t in mdata["tables"] if t["name"] != "operating"]
+        (bad_dir / "operating.json").unlink()
+        mpath.write_text(json.dumps(mdata), encoding="utf-8")
+        with pytest.raises(BundleIntegrityError, match="missing required table"):
+            BundleStore(bad_dir)
+
+        # 2. Invalid UTF-8 bytes & case-insensitive calibration filters
+        app = create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=1000))
+        with TestClient(app) as client:
+            r_utf8 = client.post(
+                "/api/v1/simulate",
+                content=b"\xff\xfe\xfd",
+                headers={"Content-Type": "application/json"},
+            )
+            assert r_utf8.status_code == 400
+            assert r_utf8.json()["error"]["code"] == "HTTP_400"
+
+            cal = client.get("/api/v1/calibration", params={"model": "slot1", "subgroup": "OVERALL"})
+            assert cal.status_code == 200
+            assert len(cal.json()["curves"]) >= 1
+
+        # 3. Multi-thread stress test on rate limiter + BundleStore reads
+        limiter = BoundedSlidingWindowRateLimiter(limit_per_min=500, max_clients=6)
+        thread_errors: list[str] = []
+
+        def _hit(wid: int) -> None:
+            try:
+                for idx in range(150):
+                    limiter.allow(f"10.0.0.{(wid + idx) % 14}")
+            except (RuntimeError, KeyError, IndexError, ValueError) as exc:
+                thread_errors.append(repr(exc))
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+            list(ex.map(_hit, range(10)))
+        assert thread_errors == []
+
+        store = BundleStore(MOCK_BUNDLE)
+        try:
+            def _query(_: int) -> int:
+                return len(store.query_dicts("SELECT model_id FROM models_tbl"))
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+                counts = list(ex.map(_query, range(24)))
+            assert all(c == 45 for c in counts)
+        finally:
+            store.close()
+
+    def test_500_carries_security_cors_headers_huge_int_422_dup_json_422_multi_xff_and_table_closed(self, monkeypatch):
+        import asyncio
+
+        app = create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=20, allowed_proxies=("127.0.0.1",)))
+        with TestClient(app) as client:
+            # 1. Oversized 400-digit integer -> 422 VALIDATION_ERROR (never 500 OverflowError)
+            huge_int = "9" * 400
+            r_huge = client.post(
+                "/api/v1/simulate",
+                content=f'{{"features":{{"amount_usd":{huge_int}}}}}',
+                headers={"Content-Type": "application/json"},
+            )
+            assert r_huge.status_code == 422
+            assert r_huge.json()["error"]["code"] == "VALIDATION_ERROR"
+
+            # 2. Duplicate JSON keys rejected cleanly (never last-key-wins 200)
+            r_dup_sim = client.post(
+                "/api/v1/simulate",
+                content='{"features":{"amount_usd":999.0,"amount_usd":0.5}}',
+                headers={"Content-Type": "application/json"},
+            )
+            assert r_dup_sim.status_code == 422
+            assert r_dup_sim.json()["error"]["code"] == "INVALID_JSON"
+
+            r_dup_exp = client.post(
+                "/api/v1/report/export",
+                content='{"discovery_ids":["D999"],"discovery_ids":["D001"]}',
+                headers={"Content-Type": "application/json"},
+            )
+            assert r_dup_exp.status_code == 422
+            assert r_dup_exp.json()["error"]["code"] == "INVALID_JSON"
+
+            # 3. Unhandled 500 inside app still carries ALL security, cache, and CORS headers
+            store = client.app.state.bundle_store
+            monkeypatch.setattr(store, "get_table", lambda _name: (_ for _ in ()).throw(RuntimeError("boom")))
+            r500 = client.get("/api/v1/ensemble", headers={"Origin": "http://127.0.0.1:4174"})
+            assert r500.status_code == 500
+            assert r500.json()["error"]["code"] == "INTERNAL_ERROR"
+            assert r500.headers.get("access-control-allow-origin") == "http://127.0.0.1:4174"
+            assert r500.headers.get("x-content-type-options") == "nosniff"
+            assert r500.headers.get("x-frame-options") == "DENY"
+            assert r500.headers.get("cache-control") == "no-store"
+            assert "default-src 'none'" in r500.headers.get("content-security-policy", "")
+
+        # 4. Multiple XFF headers comma-joined (cannot bypass limit by trailing trusted IP) + vertical-tab CL -> 400
+        app2 = create_app(Settings(bundle_dir=MOCK_BUNDLE, rate_limit_per_min=2, allowed_proxies=("127.0.0.1",)))
+
+        async def _send_raw(headers: list[tuple[bytes, bytes]]) -> int:
+            scope = {
+                "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+                "method": "GET", "path": "/api/v1/health", "raw_path": b"/api/v1/health",
+                "query_string": b"", "headers": headers, "client": ("127.0.0.1", 12345), "app": app2,
+            }
+            sent = []
+            async def recv(): return {"type": "http.request", "body": b"", "more_body": False}
+            async def snd(m): sent.append(m)
+            await app2(scope, recv, snd)
+            return next(m["status"] for m in sent if m["type"] == "http.response.start")
+
+        with TestClient(app2):
+            multi_xff = [(b"x-forwarded-for", b"203.0.113.77"), (b"x-forwarded-for", b"127.0.0.1")]
+            assert asyncio.run(_send_raw(multi_xff)) == 200
+            assert asyncio.run(_send_raw(multi_xff)) == 200
+            assert asyncio.run(_send_raw(multi_xff)) == 429
+            assert asyncio.run(_send_raw([(b"content-length", b"0\x0b")])) == 400
+
+        store2 = BundleStore(MOCK_BUNDLE)
+        store2.close()
+        with pytest.raises(BundleIntegrityError):
+            store2.get_table("ensemble")

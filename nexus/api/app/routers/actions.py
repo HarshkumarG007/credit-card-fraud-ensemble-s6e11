@@ -7,12 +7,15 @@ Implements:
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
+
+from nexus.research.export_gate import load_json_strict
 
 from ..schemas import (
     ReportExportRequest,
@@ -24,6 +27,27 @@ from .research import BundleDep
 
 router = APIRouter(tags=["Actions"])
 DISC_ID_RE = re.compile(r"^D[0-9]{3}\Z")
+
+
+async def _require_strict_json(request: Request) -> None:
+    raw = await request.body()
+    if not raw:
+        return
+    try:
+        load_json_strict(raw.decode("utf-8"))
+    except UnicodeDecodeError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "HTTP_400", "message": "Invalid UTF-8 request body."},
+        ) from exc
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_JSON", "message": f"Invalid strict JSON payload: {exc}"},
+        ) from exc
+
+
+StrictJsonDep = Depends(_require_strict_json)
 
 
 def _md_safe(val: Any) -> str:
@@ -38,9 +62,9 @@ def _md_safe(val: Any) -> str:
     )
 
 
-@router.post("/simulate", response_model=SimulationResponse)
+@router.post("/simulate", response_model=SimulationResponse, dependencies=[StrictJsonDep])
 def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationResponse:
-    sim_table = store.tables["simulator"]
+    sim_table = store.get_table("simulator")
     rows_by_feature = store.simulator_bins
 
     total_logit = float(sim_table["intercept"])
@@ -117,7 +141,7 @@ def post_simulate(req: SimulationRequest, store: BundleDep) -> SimulationRespons
     )
 
 
-@router.post("/report/export", response_class=PlainTextResponse)
+@router.post("/report/export", response_class=PlainTextResponse, dependencies=[StrictJsonDep])
 def post_report_export(req: ReportExportRequest, store: BundleDep) -> PlainTextResponse:
     by_id = store.discoveries_by_id
     lines = [

@@ -10,6 +10,7 @@ import re
 from typing import Annotated, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -21,7 +22,20 @@ from pydantic import (
 _FEATURE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}\Z")
 _DISC_ID_RE = re.compile(r"^D[0-9]{3}\Z")
 
-StrictFiniteFloat = Annotated[StrictFloat | StrictInt, Field(allow_inf_nan=False)]
+
+def _check_finite_number(val: float) -> float:
+    if isinstance(val, bool):
+        raise TypeError("Boolean is not permitted as a finite number.")
+    try:
+        fval = float(val)
+    except OverflowError as exc:
+        raise ValueError("Numeric value overflows finite IEEE-754 float range.") from exc
+    if not math.isfinite(fval):
+        raise ValueError("Numeric value must be finite (not NaN/Infinity).")
+    return val
+
+
+StrictFiniteFloat = Annotated[StrictFloat | StrictInt, AfterValidator(_check_finite_number)]
 DiscoveryIdStr = Annotated[str, Field(min_length=4, max_length=4, pattern=r"^D[0-9]{3}$")]
 
 

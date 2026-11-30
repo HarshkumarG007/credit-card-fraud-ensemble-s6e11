@@ -32,4 +32,15 @@ def test_q10_simulation_screen_enforces_simulation_banner_and_qualifier():
     views_tsx = (WEB_SRC / "views" / "Views.tsx").read_text(encoding="utf-8")
     assert "SimulationBanner" in views_tsx
     assert "SIMULATION" in views_tsx
-    assert "association, not causation" in (WEB_SRC / "views" / "Views.tsx").read_text(encoding="utf-8")
+    assert "association, not causation" in views_tsx
+
+
+def test_sec_ids_never_leak_into_bundle_content():
+    sec_re = re.compile(r"\bSEC-\d{2}\b")
+    bundle_dir = ROOT / "nexus" / "mock" / "bundle"
+    leaks = [
+        p.name
+        for p in sorted(bundle_dir.glob("*.json"))
+        if sec_re.search(p.read_text(encoding="utf-8"))
+    ]
+    assert leaks == [], f"Internal SEC- audit markers leaked into mock bundle: {leaks}"

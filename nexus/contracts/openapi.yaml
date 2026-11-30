@@ -174,7 +174,7 @@ paths:
           schema: { type: string, pattern: "^T(0[1-9]|1[0-2])$" }
         - in: query
           name: q
-          schema: { type: string }
+          schema: { type: string, maxLength: 120 }
         - in: query
           name: limit
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
@@ -197,6 +197,11 @@ paths:
                     type: array
                     items: { $ref: 'discovery.schema.json' }
                   next_cursor: { type: ["string","null"] }
+        "422":
+          description: Invalid filter, limit, or cursor parameter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /discoveries/{id}:
     get:
@@ -215,6 +220,11 @@ paths:
             application/json:
               schema: { $ref: 'discovery.schema.json' }
         "404": { $ref: '#/components/responses/NotFound' }
+        "422":
+          description: Invalid discovery identifier format
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /features:
     get:
@@ -279,11 +289,20 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [name, summary, bins, codebook, shift, shap_summary]
                 properties:
-                  name: { type: string }
-                  bins: { type: array }
+                  name:         { type: string }
+                  summary:      { type: object }
+                  bins:         { type: array }
+                  codebook:     { type: ["object", "null"] }
+                  shift:        { type: array }
                   shap_summary: { type: array }
         "404": { $ref: '#/components/responses/NotFound' }
+        "422":
+          description: Invalid feature identifier format
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /models:
     get:
@@ -380,6 +399,11 @@ paths:
               schema:
                 type: object
         "404": { $ref: '#/components/responses/NotFound' }
+        "422":
+          description: Invalid model identifier format
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /ensemble:
     get:
@@ -454,10 +478,10 @@ paths:
       parameters:
         - in: query
           name: model
-          schema: { type: string }
+          schema: { type: string, maxLength: 64 }
         - in: query
           name: subgroup
-          schema: { type: string }
+          schema: { type: string, maxLength: 64 }
       responses:
         "200":
           description: OK
@@ -534,10 +558,14 @@ paths:
             schema:
               type: object
               required: [features]
+              additionalProperties: false
               properties:
                 features:
                   type: object
-                  description: 24 raw feature values (validated against ranges in simulator table)
+                  minProperties: 1
+                  maxProperties: 24
+                  additionalProperties: { type: number }
+                  description: 1 to 24 raw feature values (validated strictly as finite numbers against simulator table)
       responses:
         "200":
           description: OK
@@ -580,6 +608,7 @@ paths:
             schema:
               type: object
               required: [discovery_ids]
+              additionalProperties: false
               properties:
                 discovery_ids:
                   type: array
