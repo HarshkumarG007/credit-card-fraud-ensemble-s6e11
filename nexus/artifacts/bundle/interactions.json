@@ -1,0 +1,532 @@
+{
+  "rows": [
+    {
+      "n": 81,
+      "feature_a": "merchant_category",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 4.1574,
+      "q": 0.0
+    },
+    {
+      "n": 229,
+      "feature_a": "ip_country_mismatch",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 3.932,
+      "q": 0.0
+    },
+    {
+      "n": 260722,
+      "feature_a": "velocity_score",
+      "feature_b": "cvv_retry_count",
+      "status": "Validated",
+      "log_odds_diff": 3.8463,
+      "q": 0.0
+    },
+    {
+      "n": 71,
+      "feature_a": "merchant_category",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 3.8305,
+      "q": 0.0
+    },
+    {
+      "n": 563,
+      "feature_a": "auth_method",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 3.7929,
+      "q": 0.0
+    },
+    {
+      "n": 213,
+      "feature_a": "is_foreign_transaction",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 3.7446,
+      "q": 0.0
+    },
+    {
+      "n": 880,
+      "feature_a": "is_new_merchant",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 3.616,
+      "q": 0.0
+    },
+    {
+      "n": 564,
+      "feature_a": "auth_method",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 3.591,
+      "q": 0.0
+    },
+    {
+      "n": 139,
+      "feature_a": "merchant_category",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 3.3208,
+      "q": 0.0
+    },
+    {
+      "n": 902,
+      "feature_a": "is_new_merchant",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 3.1992,
+      "q": 0.0
+    },
+    {
+      "n": 2501,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 3.0966,
+      "q": 0.0
+    },
+    {
+      "n": 1439,
+      "feature_a": "ip_country_mismatch",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 3.0783,
+      "q": 0.0
+    },
+    {
+      "n": 1042,
+      "feature_a": "auth_method",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 2.9425,
+      "q": 0.0
+    },
+    {
+      "n": 442,
+      "feature_a": "auth_method",
+      "feature_b": "merchant_category",
+      "status": "Validated",
+      "log_odds_diff": 2.8956,
+      "q": 0.0
+    },
+    {
+      "n": 2782,
+      "feature_a": "txn_count_last_24h",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 2.8443,
+      "q": 0.0
+    },
+    {
+      "n": 2479,
+      "feature_a": "customer_age",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 2.8144,
+      "q": 0.0
+    },
+    {
+      "n": 2539,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 2.8033,
+      "q": 0.0
+    },
+    {
+      "n": 4289,
+      "feature_a": "velocity_score",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 2.6693,
+      "q": 0.0
+    },
+    {
+      "n": 1590,
+      "feature_a": "is_new_merchant",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 2.6268,
+      "q": 0.0
+    },
+    {
+      "n": 4542,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "ip_country_mismatch",
+      "status": "Validated",
+      "log_odds_diff": 2.6032,
+      "q": 0.0
+    },
+    {
+      "n": 4431,
+      "feature_a": "auth_method",
+      "feature_b": "is_new_merchant",
+      "status": "Validated",
+      "log_odds_diff": 2.582,
+      "q": 0.0
+    },
+    {
+      "n": 2569,
+      "feature_a": "customer_age",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 2.4895,
+      "q": 0.0
+    },
+    {
+      "n": 2962,
+      "feature_a": "txn_count_last_24h",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 2.4657,
+      "q": 0.0
+    },
+    {
+      "n": 638,
+      "feature_a": "is_new_merchant",
+      "feature_b": "merchant_category",
+      "status": "Validated",
+      "log_odds_diff": 2.4402,
+      "q": 0.0
+    },
+    {
+      "n": 4552,
+      "feature_a": "velocity_score",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 2.3182,
+      "q": 0.0
+    },
+    {
+      "n": 2221,
+      "feature_a": "ip_country_mismatch",
+      "feature_b": "hours_since_last_txn",
+      "status": "Validated",
+      "log_odds_diff": 2.2955,
+      "q": 0.0
+    },
+    {
+      "n": 4824,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 2.2549,
+      "q": 0.0
+    },
+    {
+      "n": 14185,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "auth_method",
+      "status": "Validated",
+      "log_odds_diff": 2.2536,
+      "q": 0.0
+    },
+    {
+      "n": 4961,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 2.1191,
+      "q": 0.0
+    },
+    {
+      "n": 21895,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "is_new_merchant",
+      "status": "Validated",
+      "log_odds_diff": 1.9988,
+      "q": 0.0
+    },
+    {
+      "n": 2426,
+      "feature_a": "hours_since_last_txn",
+      "feature_b": "is_foreign_transaction",
+      "status": "Validated",
+      "log_odds_diff": 1.9556,
+      "q": 0.0
+    },
+    {
+      "n": 130920,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "velocity_score",
+      "status": "Validated",
+      "log_odds_diff": 1.9145,
+      "q": 0.0
+    },
+    {
+      "n": 14219,
+      "feature_a": "auth_method",
+      "feature_b": "customer_age",
+      "status": "Validated",
+      "log_odds_diff": 1.9107,
+      "q": 0.0
+    },
+    {
+      "n": 16307,
+      "feature_a": "auth_method",
+      "feature_b": "txn_count_last_24h",
+      "status": "Validated",
+      "log_odds_diff": 1.8992,
+      "q": 0.0
+    },
+    {
+      "n": 4936,
+      "feature_a": "customer_age",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 1.8427,
+      "q": 0.0
+    },
+    {
+      "n": 2319,
+      "feature_a": "merchant_category",
+      "feature_b": "txn_count_last_24h",
+      "status": "Validated",
+      "log_odds_diff": 1.8412,
+      "q": 0.0
+    },
+    {
+      "n": 25268,
+      "feature_a": "velocity_score",
+      "feature_b": "auth_method",
+      "status": "Validated",
+      "log_odds_diff": 1.8174,
+      "q": 0.0
+    },
+    {
+      "n": 140158,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "cvv_retry_count",
+      "status": "Validated",
+      "log_odds_diff": 1.792,
+      "q": 0.0
+    },
+    {
+      "n": 5710,
+      "feature_a": "txn_count_last_24h",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 1.7846,
+      "q": 0.0
+    },
+    {
+      "n": 2051,
+      "feature_a": "merchant_category",
+      "feature_b": "customer_age",
+      "status": "Validated",
+      "log_odds_diff": 1.7563,
+      "q": 0.0
+    },
+    {
+      "n": 26950,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "auth_method",
+      "status": "Validated",
+      "log_odds_diff": 1.7465,
+      "q": 0.0
+    },
+    {
+      "n": 8890,
+      "feature_a": "velocity_score",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 1.6802,
+      "q": 0.0
+    },
+    {
+      "n": 3507,
+      "feature_a": "velocity_score",
+      "feature_b": "merchant_category",
+      "status": "Validated",
+      "log_odds_diff": 1.6365,
+      "q": 0.0
+    },
+    {
+      "n": 22136,
+      "feature_a": "is_new_merchant",
+      "feature_b": "customer_age",
+      "status": "Validated",
+      "log_odds_diff": 1.6362,
+      "q": 0.0
+    },
+    {
+      "n": 9528,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 1.6031,
+      "q": 0.0
+    },
+    {
+      "n": 25550,
+      "feature_a": "is_new_merchant",
+      "feature_b": "txn_count_last_24h",
+      "status": "Validated",
+      "log_odds_diff": 1.5994,
+      "q": 0.0
+    },
+    {
+      "n": 3756,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "merchant_category",
+      "status": "Validated",
+      "log_odds_diff": 1.5657,
+      "q": 0.0
+    },
+    {
+      "n": 3750,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "merchant_category",
+      "status": "Validated",
+      "log_odds_diff": 1.5632,
+      "q": 0.0
+    },
+    {
+      "n": 39837,
+      "feature_a": "velocity_score",
+      "feature_b": "is_new_merchant",
+      "status": "Validated",
+      "log_odds_diff": 1.5565,
+      "q": 0.0
+    },
+    {
+      "n": 84245,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "txn_count_last_24h",
+      "status": "Validated",
+      "log_odds_diff": 1.4851,
+      "q": 0.0
+    },
+    {
+      "n": 42723,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "is_new_merchant",
+      "status": "Validated",
+      "log_odds_diff": 1.4725,
+      "q": 0.0
+    },
+    {
+      "n": 72278,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "customer_age",
+      "status": "Validated",
+      "log_odds_diff": 1.3819,
+      "q": 0.0
+    },
+    {
+      "n": 4716,
+      "feature_a": "hours_since_last_txn",
+      "feature_b": "used_vpn",
+      "status": "Validated",
+      "log_odds_diff": 1.3477,
+      "q": 0.0
+    },
+    {
+      "n": 13341,
+      "feature_a": "auth_method",
+      "feature_b": "hours_since_last_txn",
+      "status": "Validated",
+      "log_odds_diff": 1.2419,
+      "q": 0.0
+    },
+    {
+      "n": 1840,
+      "feature_a": "merchant_category",
+      "feature_b": "hours_since_last_txn",
+      "status": "Validated",
+      "log_odds_diff": 1.2062,
+      "q": 0.0
+    },
+    {
+      "n": 21145,
+      "feature_a": "is_new_merchant",
+      "feature_b": "hours_since_last_txn",
+      "status": "Validated",
+      "log_odds_diff": 0.9524,
+      "q": 0.0
+    },
+    {
+      "n": 86364,
+      "feature_a": "customer_age",
+      "feature_b": "txn_count_last_24h",
+      "status": "Validated",
+      "log_odds_diff": 0.8968,
+      "q": 0.0
+    },
+    {
+      "n": 134686,
+      "feature_a": "velocity_score",
+      "feature_b": "customer_age",
+      "status": "Validated",
+      "log_odds_diff": 0.8314,
+      "q": 0.0
+    },
+    {
+      "n": 166037,
+      "feature_a": "velocity_score",
+      "feature_b": "txn_count_last_24h",
+      "status": "Validated",
+      "log_odds_diff": 0.7631,
+      "q": 0.0
+    },
+    {
+      "n": 167201,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "txn_count_last_24h",
+      "status": "Validated",
+      "log_odds_diff": 0.7468,
+      "q": 0.0
+    },
+    {
+      "n": 144634,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "customer_age",
+      "status": "Validated",
+      "log_odds_diff": 0.6907,
+      "q": 0.0
+    },
+    {
+      "n": 69450,
+      "feature_a": "merchant_risk_score",
+      "feature_b": "hours_since_last_txn",
+      "status": "Validated",
+      "log_odds_diff": 0.4758,
+      "q": 0.0
+    },
+    {
+      "n": 139696,
+      "feature_a": "cvv_retry_count",
+      "feature_b": "hours_since_last_txn",
+      "status": "Validated",
+      "log_odds_diff": -0.3865,
+      "q": 0.0
+    },
+    {
+      "n": 124199,
+      "feature_a": "velocity_score",
+      "feature_b": "hours_since_last_txn",
+      "status": "Exploratory",
+      "log_odds_diff": -0.1668,
+      "q": 0.0
+    },
+    {
+      "n": 71773,
+      "feature_a": "customer_age",
+      "feature_b": "hours_since_last_txn",
+      "status": "Exploratory",
+      "log_odds_diff": 0.0966,
+      "q": 0.00348
+    },
+    {
+      "n": 81489,
+      "feature_a": "txn_count_last_24h",
+      "feature_b": "hours_since_last_txn",
+      "status": "Exploratory",
+      "log_odds_diff": 0.0934,
+      "q": 0.00345
+    }
+  ]
+}

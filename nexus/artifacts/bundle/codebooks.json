@@ -1,0 +1,95 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "feature": "amount_usd",
+      "unique_count": 14800,
+      "collision_rate": 0.9852,
+      "orig_overlap": 0.97363
+    },
+    {
+      "n": 699960,
+      "feature": "hours_since_last_txn",
+      "unique_count": 3755,
+      "collision_rate": 0.99625,
+      "orig_overlap": 0.99562
+    },
+    {
+      "n": 699960,
+      "feature": "txn_count_last_24h",
+      "unique_count": 12,
+      "collision_rate": 0.99999,
+      "orig_overlap": 1.0
+    },
+    {
+      "n": 699960,
+      "feature": "distance_from_home_km",
+      "unique_count": 4465,
+      "collision_rate": 0.99553,
+      "orig_overlap": 0.99537
+    },
+    {
+      "n": 699960,
+      "feature": "card_age_months",
+      "unique_count": 50,
+      "collision_rate": 0.99995,
+      "orig_overlap": 1.0
+    },
+    {
+      "n": 699960,
+      "feature": "customer_age",
+      "unique_count": 64,
+      "collision_rate": 0.99994,
+      "orig_overlap": 1.0
+    },
+    {
+      "n": 699960,
+      "feature": "account_balance_usd",
+      "unique_count": 49123,
+      "collision_rate": 0.95087,
+      "orig_overlap": 0.84833
+    },
+    {
+      "n": 699960,
+      "feature": "cvv_retry_count",
+      "unique_count": 4,
+      "collision_rate": 1.0,
+      "orig_overlap": 1.0
+    },
+    {
+      "n": 699960,
+      "feature": "velocity_score",
+      "unique_count": 674,
+      "collision_rate": 0.99933,
+      "orig_overlap": 0.99975
+    },
+    {
+      "n": 699960,
+      "feature": "time_of_day_hour",
+      "unique_count": 24,
+      "collision_rate": 0.99998,
+      "orig_overlap": 1.0
+    },
+    {
+      "n": 699960,
+      "feature": "day_of_week",
+      "unique_count": 7,
+      "collision_rate": 0.99999,
+      "orig_overlap": 1.0
+    },
+    {
+      "n": 699960,
+      "feature": "merchant_risk_score",
+      "unique_count": 959,
+      "collision_rate": 0.99904,
+      "orig_overlap": 0.99987
+    },
+    {
+      "n": 699960,
+      "feature": "prior_disputes",
+      "unique_count": 5,
+      "collision_rate": 0.99999,
+      "orig_overlap": 1.0
+    }
+  ]
+}

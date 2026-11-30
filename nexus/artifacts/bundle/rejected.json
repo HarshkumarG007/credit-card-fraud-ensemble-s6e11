@@ -1,0 +1,32 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "experiment": "+GroupA_ratios_cutoffs",
+      "delta": -0.000157,
+      "root_cause": "Collinear engineered feature block reduced CV below raw baseline",
+      "folds": 5
+    },
+    {
+      "n": 699960,
+      "experiment": "+GroupB_risk_interactions",
+      "delta": -0.000371,
+      "root_cause": "Collinear engineered feature block reduced CV below raw baseline",
+      "folds": 5
+    },
+    {
+      "n": 699960,
+      "experiment": "aug_orig_20k_append",
+      "delta": -0.00022,
+      "root_cause": "Raw external 20k row append shifted target balance and feature copulas",
+      "folds": 5
+    },
+    {
+      "n": 139992,
+      "experiment": "sparse_ohe_linear_baseline",
+      "delta": -0.007764,
+      "root_cause": "Linear model over unbinned sparse indicators missed continuous thresholds",
+      "folds": 5
+    }
+  ]
+}

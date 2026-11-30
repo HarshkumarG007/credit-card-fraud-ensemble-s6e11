@@ -1,0 +1,32 @@
+{
+  "rows": [
+    {
+      "n": 120000,
+      "check": "adversarial_auc",
+      "value": 0.500144,
+      "status": "pass",
+      "note": "5-fold train vs test adversarial ROC-AUC near chance"
+    },
+    {
+      "n": 699960,
+      "check": "duplicate_24col",
+      "value": 0,
+      "status": "pass",
+      "note": "exact 24-feature row duplicates inside train.csv"
+    },
+    {
+      "n": 699960,
+      "check": "id_target_spearman",
+      "value": -0.000644,
+      "status": "pass",
+      "note": "row identifier carries negligible correlation with fraud"
+    },
+    {
+      "n": 139992,
+      "check": "leakage_permutation_max_delta",
+      "value": 0.0,
+      "status": "pass",
+      "note": "fold-0 validation prediction delta under outer-label flip"
+    }
+  ]
+}

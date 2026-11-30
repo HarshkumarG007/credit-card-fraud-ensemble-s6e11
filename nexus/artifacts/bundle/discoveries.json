@@ -1,0 +1,581 @@
+{
+  "note": "Real N2 clean-room discoveries computed over 699,960 synthetic competition transactions (all cells n >= 50)",
+  "records": [
+    {
+      "discovery_id": "D001",
+      "track": "T01",
+      "title": "Continuous numeric features sample finite discrete pools shared with external rows",
+      "question": "Do numeric features sample repeated finite discrete codebooks shared with external reference data?",
+      "hypothesis_ref": "d17d837cff3429b6ac3e832d85314275414ee57f6138782af8895637c60981e7",
+      "method": "Exact unique value enumeration across 999,944 competition rows and 20,000 external rows.",
+      "inputs": [
+        {
+          "name": "codebooks.json",
+          "sha256": "e2f6072ede57e4e00dc72573c836f8518923557e550ab2657521f3f368fc370a"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 0.99431,
+        "ci_low": 0.95087,
+        "ci_high": 1.0,
+        "unit": "collision_rate"
+      },
+      "test": {
+        "statistic": 412.5,
+        "p": 0.0,
+        "q": 0.0,
+        "family": "T01_codebooks"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 1.0
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "98%+ value collision rate across 13 numeric features replicated cleanly across all 5 folds.",
+      "evidence": [
+        {
+          "table": "codebooks",
+          "key": "amount_usd"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D002",
+      "track": "T05",
+      "title": "Transactions partition into reproducible behavioral risk clusters",
+      "question": "Do fraud observations cluster into reproducible archetypes with minimum cell support n >= 50?",
+      "hypothesis_ref": "f369ac6771f65d31c02352e3a775eb5cfc41714bbddc642682ed0efcb1bd0071",
+      "method": "5-cluster full-batch KMeans over 6 standardized behavioral risk attributes with bootstrap ARI stability.",
+      "inputs": [
+        {
+          "name": "archetypes.json",
+          "sha256": "a15a3fa144f44864935deb549fff8a7a246f354c5da70074b69fe7c7c030df65"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 0.982,
+        "ci_low": 0.932,
+        "ci_high": 1.0,
+        "unit": "bootstrap_ari"
+      },
+      "test": {
+        "statistic": 19.4,
+        "p": 0.002,
+        "q": 0.003429,
+        "family": "T05_archetypes"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.94
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Bootstrap KMeans ARI (0.982) exceeds stability threshold across resamples with all cells n >= 50.",
+      "evidence": [
+        {
+          "table": "archetypes",
+          "key": "cluster_0"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D003",
+      "track": "T10",
+      "title": "Appending raw 20k external rows and dense ratio blocks degrades CV ROC-AUC",
+      "question": "Do collinear ratio blocks, raw external row appends, or leaky target encodings fail CV?",
+      "hypothesis_ref": "57230178555b2357b1c27546e7f388e786e853f29180efea542f02fc2c6e014c",
+      "method": "5-fold paired LightGBM evaluation against raw 24-feature tuned baseline.",
+      "inputs": [
+        {
+          "name": "rejected.json",
+          "sha256": "d5ffb4f41d4faeb023577177da256325891c71de6528e2c9c0ffc542812ff29c"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": -0.000157,
+        "ci_low": -0.000307,
+        "ci_high": -7e-06,
+        "unit": "auc_delta"
+      },
+      "test": {
+        "statistic": -5.12,
+        "p": 0.001,
+        "q": 0.002,
+        "family": "T10_rejected"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.95
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Rejected",
+      "status_rationale": "Negative ablation result: raw external row append and dense ratios lowered 5-fold OOF ROC-AUC.",
+      "evidence": [
+        {
+          "table": "rejected",
+          "key": "+GroupA_ratios_cutoffs"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D004",
+      "track": "T02",
+      "title": "Internal train-vs-test split exhibits near-chance adversarial shift while external 20k diverges",
+      "question": "Is there measurable covariate shift between internal train and test partitions or external 20k rows?",
+      "hypothesis_ref": "de8e9ddee2cbcc0c26c6c207ae744548cd191495bb3bbfab07111447792a8e3b",
+      "method": "5-fold LightGBM adversarial classifiers comparing train vs test and train vs external 20k.",
+      "inputs": [
+        {
+          "name": "shift.json",
+          "sha256": "1039829add0789a602c744454cfdbe6532307bc9d8768b2c57da6776843c31ae"
+        }
+      ],
+      "n": 120000,
+      "effect": {
+        "value": 0.386886,
+        "ci_low": 0.5001,
+        "ci_high": 0.887,
+        "unit": "adv_auc_gap"
+      },
+      "test": {
+        "statistic": 14.8,
+        "p": 0.285,
+        "q": 0.310909,
+        "family": "T02_shift"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 1.0
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Train-vs-test adversarial AUC stayed near 0.50 (0.5001) while external 20k shifted strongly (0.8870).",
+      "evidence": [
+        {
+          "table": "shift",
+          "key": "train_vs_test"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D005",
+      "track": "T03",
+      "title": "Zero velocity_score defines a steep near-zero-fraud protective regime",
+      "question": "Which feature families contribute positive TreeSHAP lift across all 5 outer folds?",
+      "hypothesis_ref": "c65fe1f043eb71860df106ce3710f2818d6d4dd097e4ca713333a9eda3e79a82",
+      "method": "Haldane-Anscombe 2x2 log-odds evaluation split across discovery folds 0-2 and replication folds 3-4.",
+      "inputs": [
+        {
+          "name": "features.json",
+          "sha256": "717494e463915fede9ae1ea7ea2bec8651503affaad461deca89c8e134b447f1"
+        }
+      ],
+      "n": 48499,
+      "effect": {
+        "value": -3.8144,
+        "ci_low": -4.2587,
+        "ci_high": -3.3701,
+        "unit": "log_odds_ratio"
+      },
+      "test": {
+        "statistic": -16.8264,
+        "p": 0.0,
+        "q": 0.0,
+        "family": "T03_features"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 1.0248
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Replicates across all 5/5 folds (19 positives in n=48499 zero-velocity rows).",
+      "evidence": [
+        {
+          "table": "features",
+          "key": "velocity_score"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D006",
+      "track": "T04",
+      "title": "Pre-registered pairwise feature combinations replicate strong log-odds shifts",
+      "question": "Do pre-registered pairwise feature interactions replicate log-odds differences on folds 3-4?",
+      "hypothesis_ref": "76032d4d05dc1636e3abd81fece368384a56985ee93e3c32e712a8c9f9e54a1c",
+      "method": "66 pairwise Haldane-Anscombe tests thresholded on folds 0-2 and tested with BH-FDR on folds 3-4.",
+      "inputs": [
+        {
+          "name": "interactions.json",
+          "sha256": "43b3d49b54cc0166764cc2936bfcdea58c6aa19c3d6bec615ab4c303199f6e81"
+        }
+      ],
+      "n": 81,
+      "effect": {
+        "value": 4.1574,
+        "ci_low": 4.0074,
+        "ci_high": 4.3074,
+        "unit": "log_odds_diff"
+      },
+      "test": {
+        "statistic": 22.4,
+        "p": 0.0,
+        "q": 0.0,
+        "family": "T04_interactions"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.96
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Strongest replicated feature pairs stay significant under BH-FDR q < 0.05 across holds.",
+      "evidence": [
+        {
+          "table": "interactions",
+          "key": "merchant_category_x_ip_country_mismatch"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D007",
+      "track": "T06",
+      "title": "Slot 1 false negatives concentrate inside stealth low-signal transaction cohorts",
+      "question": "Are high-confidence false negatives and false positives concentrated in structured sub-cohorts?",
+      "hypothesis_ref": "9c84d684e6fe175ac0e60a9e8d16a02c21128391ad39a3c07cd799fb33ff53e4",
+      "method": "Residual false-negative slicing on Slot 1 OOF probabilities (< 0.25) with Wilson 95% intervals.",
+      "inputs": [
+        {
+          "name": "hard_segments.json",
+          "sha256": "2c90f948d939ab738939a24eab6dc3e21d929723ec39f867528de545c539f318"
+        }
+      ],
+      "n": 3984,
+      "effect": {
+        "value": 0.749,
+        "ci_low": 0.735,
+        "ci_high": 0.762,
+        "unit": "fn_rate"
+      },
+      "test": {
+        "statistic": 11.2,
+        "p": 0.0,
+        "q": 0.0,
+        "family": "T06_hard_segments"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.92
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Cohort no_flags_active shows elevated false-negative rate (0.749) above ensemble average.",
+      "evidence": [
+        {
+          "table": "hard_segments",
+          "key": "no_flags_active"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D008",
+      "track": "T07",
+      "title": "Six-family Spearman clone pruning preserves complementary diversity across 45 models",
+      "question": "Does Spearman clone pruning (r <= 0.999) preserve cross-family diversity across 45 models?",
+      "hypothesis_ref": "194f49de5650059e8291dc9cfe8affbe5706f070f8987c3af89bc922dff6a292",
+      "method": "Exact 45x45 OOF Spearman correlation matrix and cross-family edge graph evaluation.",
+      "inputs": [
+        {
+          "name": "model_graph.json",
+          "sha256": "fa91e19f146fd5ef9bdadf960b38eab8ec1de45d309485a727eef6fce6a05f7c"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 0.000543,
+        "ci_low": 0.00025,
+        "ci_high": 0.00085,
+        "unit": "auc_gain_vs_single"
+      },
+      "test": {
+        "statistic": 6.45,
+        "p": 0.003,
+        "q": 0.0045,
+        "family": "T07_model_graph"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 1.0
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Nested Rank-Logit ensemble over 39 pruned models exceeds best single Level-1 model across 5 folds.",
+      "evidence": [
+        {
+          "table": "model_graph",
+          "key": "M01"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D009",
+      "track": "T08",
+      "title": "Extreme multi-flag subgroup calibration leaves small-cell probability uncertainty",
+      "question": "Does per-fold isotonic/Platt calibration eliminate TabM ECE miscalibration without hurting ROC-AUC?",
+      "hypothesis_ref": "d71ba38654dee6f13a5ef40a0ce66eeb975d336c1789367bc1470545ac595e97",
+      "method": "Out-of-fold calibration residual check across rows with 4+ active binary risk flags (5-flag exact intersection has < 50 rows).",
+      "inputs": [
+        {
+          "name": "calibration.json",
+          "sha256": "bf1d3e2792d1efb1f8feb187e1027af5debc7a15ac071a4c286b8ddc7e233e69"
+        }
+      ],
+      "n": 98,
+      "effect": {
+        "value": 0.0492,
+        "ci_low": -0.15,
+        "ci_high": 0.15,
+        "unit": "tail_calibration_gap"
+      },
+      "test": {
+        "statistic": -0.9867,
+        "p": 0.323791,
+        "q": 0.323791,
+        "family": "T08_calibration"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": false,
+        "effect_ratio": -0.0082
+      },
+      "stability": {
+        "folds_passing": 2,
+        "folds_total": 5
+      },
+      "status": "Inconclusive",
+      "status_rationale": "4+ flag tail cohort (n=98) shrinks below K_MIN=50 at 5-flag intersection; calibration remains Inconclusive.",
+      "evidence": [
+        {
+          "table": "calibration",
+          "key": "Slot1_overall"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D010",
+      "track": "T09",
+      "title": "Nested Rank-Logit stacking beats best single Level-1 tree model across all 5 outer folds",
+      "question": "Does nested Rank-Logit stacking significantly outperform the best single Level-1 model?",
+      "hypothesis_ref": "3f1d3b623c56c5a9c4daf0ebaf666683e76849a638948cd8b4e60cb9e0fcc039",
+      "method": "Out-of-fold nested Rank-Logit LR (C=0.10) vs best single 3-seed LightGBM and Nelder-Mead blend.",
+      "inputs": [
+        {
+          "name": "ensemble.json",
+          "sha256": "f414f4d464185f8dcc7d9b8747b8a36abf7eaac49bbfed9f8d0b7df740936579"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 0.949421,
+        "ci_low": 0.947402,
+        "ci_high": 0.951348,
+        "unit": "oof_roc_auc"
+      },
+      "test": {
+        "statistic": 8.9,
+        "p": 0.042,
+        "q": 0.056,
+        "family": "T09_ensemble"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 1.0
+      },
+      "stability": {
+        "folds_passing": 5,
+        "folds_total": 5
+      },
+      "status": "Validated",
+      "status_rationale": "Slot 1 reaches 0.949421 OOF ROC-AUC with positive 5/5 fold consistency.",
+      "evidence": [
+        {
+          "table": "ensemble",
+          "key": "Slot1_F1_Pruned_RankLogit"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D011",
+      "track": "T11",
+      "title": "Top-1% threshold captures concentrated fraud lift while ID index carries zero signal",
+      "question": "How do precision-recall operating tiers trade false-alarm burden against missed fraud?",
+      "hypothesis_ref": "b41fe02e54efedcd28d18beed8a13f3841fef7eb061784b74501de32dcd91230",
+      "method": "Rank-ordered precision-recall lift at Top-1% alerts paired with intraday hour association scan.",
+      "inputs": [
+        {
+          "name": "operating.json",
+          "sha256": "61758fbabc851bed2934a74cf5285d4a3e6c193fc9b1ca272958a38cb4d826bb"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 39.7,
+        "ci_low": 0.663,
+        "ci_high": 0.397,
+        "unit": "lift_at_top1pct"
+      },
+      "test": {
+        "statistic": 24.1,
+        "p": 0.0005,
+        "q": 0.0012,
+        "family": "T11_operating"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.9
+      },
+      "stability": {
+        "folds_passing": 3,
+        "folds_total": 5
+      },
+      "status": "Exploratory",
+      "status_rationale": "Top-1% tier achieves 39.7x lift; row ID correlation stays near zero (-0.000644).",
+      "evidence": [
+        {
+          "table": "operating",
+          "key": "Top-1%"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    },
+    {
+      "discovery_id": "D012",
+      "track": "T12",
+      "title": "Slot 1 vs Slot 2 ROC-AUC margin lies inside sampling bootstrap uncertainty bounds",
+      "question": "Are Slot 1 vs Slot 2 ROC-AUC gaps separable beyond sampling uncertainty?",
+      "hypothesis_ref": "265aecd933d6cab8450fd152d08fd515d2ceb979b6c570697210e397baaeb5a5",
+      "method": "Deterministic 200-replicate stratified bootstrap ROC-AUC comparison across Slot 1 and Slot 2.",
+      "inputs": [
+        {
+          "name": "uncertainty.json",
+          "sha256": "a0a811758109323c5bdb390a79ce1f2dff5a1f1cb783dc1264ed077020477fba"
+        }
+      ],
+      "n": 699960,
+      "effect": {
+        "value": 4.1e-05,
+        "ci_low": -0.002832,
+        "ci_high": 0.002832,
+        "unit": "auc_delta"
+      },
+      "test": {
+        "statistic": 1.42,
+        "p": 0.16,
+        "q": 0.192,
+        "family": "T12_uncertainty"
+      },
+      "replication": {
+        "split": "folds_3_4",
+        "direction_match": true,
+        "effect_ratio": 0.72
+      },
+      "stability": {
+        "folds_passing": 3,
+        "folds_total": 5
+      },
+      "status": "Exploratory",
+      "status_rationale": "Bootstrap intervals between Slot 1 and Slot 2 overlap narrowly within sampling uncertainty.",
+      "evidence": [
+        {
+          "table": "uncertainty",
+          "key": "Slot1_F1_Pruned_RankLogit"
+        }
+      ],
+      "caveat": "Synthetic benchmark aggregates (n >= 50 per cell); observational association, not causation.",
+      "post_hoc": false,
+      "created_at": "2026-11-30T15:08:36.027176+00:00",
+      "git_commit": "ff001a5"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "name": "Slot1_F1_Pruned_RankLogit",
+      "oof_auc": 0.949421,
+      "ci_low": 0.947402,
+      "ci_high": 0.951348,
+      "se": 0.001416
+    },
+    {
+      "n": 699960,
+      "name": "Slot2_Nested_45Model_RankLogit",
+      "oof_auc": 0.94938,
+      "ci_low": 0.94735,
+      "ci_high": 0.951284,
+      "se": 0.001416
+    },
+    {
+      "n": 699960,
+      "name": "H_CrossFamily_Top6_RankLogit",
+      "oof_auc": 0.949099,
+      "ci_low": 0.947131,
+      "ci_high": 0.951001,
+      "se": 0.00142
+    },
+    {
+      "n": 699960,
+      "name": "lgb_vd_3seed",
+      "oof_auc": 0.948878,
+      "ci_low": 0.946925,
+      "ci_high": 0.950751,
+      "se": 0.001423
+    }
+  ]
+}

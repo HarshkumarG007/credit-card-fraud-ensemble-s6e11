@@ -1,0 +1,172 @@
+{
+  "rows": [
+    {
+      "n": 699960,
+      "name": "merchant_risk_score",
+      "type_": "numeric",
+      "univariate_auc": 0.7489,
+      "mi": 0.0733
+    },
+    {
+      "n": 699960,
+      "name": "velocity_score",
+      "type_": "numeric",
+      "univariate_auc": 0.7108,
+      "mi": 0.04957
+    },
+    {
+      "n": 699960,
+      "name": "cvv_retry_count",
+      "type_": "numeric",
+      "univariate_auc": 0.7081,
+      "mi": 0.08482
+    },
+    {
+      "n": 699960,
+      "name": "auth_method",
+      "type_": "categorical",
+      "univariate_auc": 0.685,
+      "mi": 0.04519
+    },
+    {
+      "n": 699960,
+      "name": "is_new_merchant",
+      "type_": "flag",
+      "univariate_auc": 0.6422,
+      "mi": 0.03405
+    },
+    {
+      "n": 699960,
+      "name": "merchant_category",
+      "type_": "categorical",
+      "univariate_auc": 0.636,
+      "mi": 0.02685
+    },
+    {
+      "n": 699960,
+      "name": "customer_age",
+      "type_": "numeric",
+      "univariate_auc": 0.6247,
+      "mi": 0.02328
+    },
+    {
+      "n": 699960,
+      "name": "txn_count_last_24h",
+      "type_": "numeric",
+      "univariate_auc": 0.6203,
+      "mi": 0.01803
+    },
+    {
+      "n": 699960,
+      "name": "ip_country_mismatch",
+      "type_": "flag",
+      "univariate_auc": 0.573,
+      "mi": 0.03056
+    },
+    {
+      "n": 699960,
+      "name": "hours_since_last_txn",
+      "type_": "numeric",
+      "univariate_auc": 0.5682,
+      "mi": 0.01626
+    },
+    {
+      "n": 699960,
+      "name": "is_foreign_transaction",
+      "type_": "flag",
+      "univariate_auc": 0.5574,
+      "mi": 0.02203
+    },
+    {
+      "n": 699960,
+      "name": "used_vpn",
+      "type_": "flag",
+      "univariate_auc": 0.5502,
+      "mi": 0.01239
+    },
+    {
+      "n": 699960,
+      "name": "amount_usd",
+      "type_": "numeric",
+      "univariate_auc": 0.5448,
+      "mi": 0.01535
+    },
+    {
+      "n": 699960,
+      "name": "billing_shipping_mismatch",
+      "type_": "flag",
+      "univariate_auc": 0.5446,
+      "mi": 0.01621
+    },
+    {
+      "n": 699960,
+      "name": "prior_disputes",
+      "type_": "numeric",
+      "univariate_auc": 0.5322,
+      "mi": 0.00178
+    },
+    {
+      "n": 699960,
+      "name": "is_ai_generated_scam_attempt",
+      "type_": "flag",
+      "univariate_auc": 0.5136,
+      "mi": 0.00536
+    },
+    {
+      "n": 699960,
+      "name": "card_type",
+      "type_": "categorical",
+      "univariate_auc": 0.5091,
+      "mi": 0.00024
+    },
+    {
+      "n": 699960,
+      "name": "day_of_week",
+      "type_": "numeric",
+      "univariate_auc": 0.5081,
+      "mi": 0.00094
+    },
+    {
+      "n": 699960,
+      "name": "channel",
+      "type_": "categorical",
+      "univariate_auc": 0.5072,
+      "mi": 0.00013
+    },
+    {
+      "n": 699960,
+      "name": "account_balance_usd",
+      "type_": "numeric",
+      "univariate_auc": 0.5063,
+      "mi": 0.00993
+    },
+    {
+      "n": 699960,
+      "name": "distance_from_home_km",
+      "type_": "numeric",
+      "univariate_auc": 0.5039,
+      "mi": 0.00313
+    },
+    {
+      "n": 699960,
+      "name": "device_type",
+      "type_": "categorical",
+      "univariate_auc": 0.5034,
+      "mi": 7e-05
+    },
+    {
+      "n": 699960,
+      "name": "card_age_months",
+      "type_": "numeric",
+      "univariate_auc": 0.5019,
+      "mi": 0.0
+    },
+    {
+      "n": 699960,
+      "name": "time_of_day_hour",
+      "type_": "numeric",
+      "univariate_auc": 0.5002,
+      "mi": 0.00011
+    }
+  ]
+}

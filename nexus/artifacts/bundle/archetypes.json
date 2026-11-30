@@ -1,0 +1,34 @@
+{
+  "rows": [
+    {
+      "n": 43328,
+      "cluster": 0,
+      "fraud_rate": 0.0183,
+      "stability_ari": 0.982
+    },
+    {
+      "n": 225212,
+      "cluster": 1,
+      "fraud_rate": 0.0147,
+      "stability_ari": 0.982
+    },
+    {
+      "n": 256158,
+      "cluster": 2,
+      "fraud_rate": 0.0044,
+      "stability_ari": 0.982
+    },
+    {
+      "n": 118825,
+      "cluster": 3,
+      "fraud_rate": 0.008,
+      "stability_ari": 0.982
+    },
+    {
+      "n": 56437,
+      "cluster": 4,
+      "fraud_rate": 0.0976,
+      "stability_ari": 0.982
+    }
+  ]
+}

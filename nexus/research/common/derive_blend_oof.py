@@ -19,7 +19,6 @@ import numpy as np
 from scipy.special import logit
 from scipy.stats import rankdata
 from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
 
 _CLIP_EPS = 1e-6
 
@@ -84,13 +83,9 @@ def fit_predict_nested_rank_logit(
         x_tr = np.column_stack(x_tr_cols)
         x_va = np.column_stack(x_va_cols)
 
-        scaler = StandardScaler()
-        x_tr_s = scaler.fit_transform(x_tr)
-        x_va_s = scaler.transform(x_va)
-
         clf = LogisticRegression(C=float(c_reg), max_iter=1000, solver="lbfgs")
-        clf.fit(x_tr_s, y[tr_mask])
-        oof_out[va_mask] = clf.predict_proba(x_va_s)[:, 1]
+        clf.fit(x_tr, y[tr_mask])
+        oof_out[va_mask] = clf.predict_proba(x_va)[:, 1]
         seen_mask |= va_mask
 
     if not np.all(seen_mask):

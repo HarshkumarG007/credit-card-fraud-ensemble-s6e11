@@ -1,0 +1,116 @@
+{
+  "rows": [
+    {
+      "n": 3984,
+      "segment": "no_flags_active",
+      "fn_rate": 0.749,
+      "ci_low": 0.735,
+      "ci_high": 0.762
+    },
+    {
+      "n": 468,
+      "segment": "auth_method=Biometric",
+      "fn_rate": 0.707,
+      "ci_low": 0.664,
+      "ci_high": 0.747
+    },
+    {
+      "n": 1337,
+      "segment": "auth_method=PIN",
+      "fn_rate": 0.646,
+      "ci_low": 0.62,
+      "ci_high": 0.671
+    },
+    {
+      "n": 1719,
+      "segment": "merchant_category=Online Retail",
+      "fn_rate": 0.598,
+      "ci_low": 0.575,
+      "ci_high": 0.621
+    },
+    {
+      "n": 1159,
+      "segment": "merchant_category=Restaurants",
+      "fn_rate": 0.582,
+      "ci_low": 0.554,
+      "ci_high": 0.61
+    },
+    {
+      "n": 480,
+      "segment": "channel=ATM",
+      "fn_rate": 0.577,
+      "ci_low": 0.532,
+      "ci_high": 0.62
+    },
+    {
+      "n": 3098,
+      "segment": "auth_method=3D Secure",
+      "fn_rate": 0.576,
+      "ci_low": 0.558,
+      "ci_high": 0.593
+    },
+    {
+      "n": 1585,
+      "segment": "merchant_category=Groceries",
+      "fn_rate": 0.574,
+      "ci_low": 0.55,
+      "ci_high": 0.598
+    },
+    {
+      "n": 2464,
+      "segment": "auth_method=OTP",
+      "fn_rate": 0.573,
+      "ci_low": 0.553,
+      "ci_high": 0.592
+    },
+    {
+      "n": 741,
+      "segment": "merchant_category=Fuel",
+      "fn_rate": 0.564,
+      "ci_low": 0.528,
+      "ci_high": 0.599
+    },
+    {
+      "n": 354,
+      "segment": "device_type=ATM Machine",
+      "fn_rate": 0.548,
+      "ci_low": 0.496,
+      "ci_high": 0.599
+    },
+    {
+      "n": 581,
+      "segment": "merchant_category=Utilities",
+      "fn_rate": 0.542,
+      "ci_low": 0.502,
+      "ci_high": 0.582
+    },
+    {
+      "n": 3428,
+      "segment": "channel=POS",
+      "fn_rate": 0.532,
+      "ci_low": 0.516,
+      "ci_high": 0.549
+    },
+    {
+      "n": 581,
+      "segment": "device_type=Mac",
+      "fn_rate": 0.527,
+      "ci_low": 0.486,
+      "ci_high": 0.567
+    },
+    {
+      "n": 359,
+      "segment": "device_type=Smart Watch",
+      "fn_rate": 0.524,
+      "ci_low": 0.472,
+      "ci_high": 0.575
+    },
+    {
+      "n": 462,
+      "segment": "merchant_category=Healthcare",
+      "fn_rate": 0.522,
+      "ci_low": 0.476,
+      "ci_high": 0.567
+    }
+  ]
+}

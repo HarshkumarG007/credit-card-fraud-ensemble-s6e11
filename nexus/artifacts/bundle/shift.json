@@ -1,0 +1,16 @@
+{
+  "rows": [
+    {
+      "n": 120000,
+      "comparison": "train_vs_test",
+      "adversarial_auc": 0.500144,
+      "label": "near-random shift control"
+    },
+    {
+      "n": 40000,
+      "comparison": "train_vs_external",
+      "adversarial_auc": 0.88703,
+      "label": "external source covariate shift"
+    }
+  ]
+}

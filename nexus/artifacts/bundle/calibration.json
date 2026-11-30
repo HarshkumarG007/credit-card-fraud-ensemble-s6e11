@@ -1,0 +1,1404 @@
+{
+  "rows": [
+    {
+      "n": 578665,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.005,
+      "mean_pred": 0.001726,
+      "observed_rate": 0.001906
+    },
+    {
+      "n": 62721,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017223,
+      "observed_rate": 0.017729
+    },
+    {
+      "n": 26991,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045616,
+      "observed_rate": 0.044978
+    },
+    {
+      "n": 10865,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091396,
+      "observed_rate": 0.082743
+    },
+    {
+      "n": 7324,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.16,
+      "mean_pred": 0.154017,
+      "observed_rate": 0.143774
+    },
+    {
+      "n": 4353,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244143,
+      "observed_rate": 0.230875
+    },
+    {
+      "n": 3399,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.375,
+      "mean_pred": 0.36659,
+      "observed_rate": 0.352162
+    },
+    {
+      "n": 2042,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.525,
+      "mean_pred": 0.519546,
+      "observed_rate": 0.532321
+    },
+    {
+      "n": 1425,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.675,
+      "mean_pred": 0.672236,
+      "observed_rate": 0.710877
+    },
+    {
+      "n": 1196,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.825,
+      "mean_pred": 0.823088,
+      "observed_rate": 0.890468
+    },
+    {
+      "n": 979,
+      "model": "Slot1",
+      "subgroup": "overall",
+      "bin_mid": 0.95,
+      "mean_pred": 0.955401,
+      "observed_rate": 0.961185
+    },
+    {
+      "n": 4574,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.005,
+      "mean_pred": 0.003443,
+      "observed_rate": 0.003498
+    },
+    {
+      "n": 1836,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017837,
+      "observed_rate": 0.019063
+    },
+    {
+      "n": 1118,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045942,
+      "observed_rate": 0.04025
+    },
+    {
+      "n": 522,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.095,
+      "mean_pred": 0.093151,
+      "observed_rate": 0.086207
+    },
+    {
+      "n": 440,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.16,
+      "mean_pred": 0.154483,
+      "observed_rate": 0.156818
+    },
+    {
+      "n": 275,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.25,
+      "mean_pred": 0.245169,
+      "observed_rate": 0.232727
+    },
+    {
+      "n": 234,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.375,
+      "mean_pred": 0.370594,
+      "observed_rate": 0.350427
+    },
+    {
+      "n": 151,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.525,
+      "mean_pred": 0.520501,
+      "observed_rate": 0.516556
+    },
+    {
+      "n": 116,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.675,
+      "mean_pred": 0.674758,
+      "observed_rate": 0.715517
+    },
+    {
+      "n": 97,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.825,
+      "mean_pred": 0.826859,
+      "observed_rate": 0.876289
+    },
+    {
+      "n": 93,
+      "model": "Slot1",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.95,
+      "mean_pred": 0.953394,
+      "observed_rate": 0.946237
+    },
+    {
+      "n": 34683,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.005,
+      "mean_pred": 0.003155,
+      "observed_rate": 0.003172
+    },
+    {
+      "n": 13195,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.02,
+      "mean_pred": 0.01766,
+      "observed_rate": 0.017128
+    },
+    {
+      "n": 7286,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.05,
+      "mean_pred": 0.046374,
+      "observed_rate": 0.048449
+    },
+    {
+      "n": 3447,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091547,
+      "observed_rate": 0.08065
+    },
+    {
+      "n": 2569,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.16,
+      "mean_pred": 0.154782,
+      "observed_rate": 0.143636
+    },
+    {
+      "n": 1676,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.25,
+      "mean_pred": 0.24467,
+      "observed_rate": 0.2321
+    },
+    {
+      "n": 1388,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.375,
+      "mean_pred": 0.366397,
+      "observed_rate": 0.34366
+    },
+    {
+      "n": 898,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.525,
+      "mean_pred": 0.521299,
+      "observed_rate": 0.545657
+    },
+    {
+      "n": 721,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.675,
+      "mean_pred": 0.670826,
+      "observed_rate": 0.715673
+    },
+    {
+      "n": 607,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.825,
+      "mean_pred": 0.826089,
+      "observed_rate": 0.902801
+    },
+    {
+      "n": 590,
+      "model": "Slot1",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.95,
+      "mean_pred": 0.9573,
+      "observed_rate": 0.959322
+    },
+    {
+      "n": 530514,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.005,
+      "mean_pred": 0.001859,
+      "observed_rate": 0.002058
+    },
+    {
+      "n": 62464,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017228,
+      "observed_rate": 0.017754
+    },
+    {
+      "n": 26923,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045612,
+      "observed_rate": 0.045054
+    },
+    {
+      "n": 10856,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091397,
+      "observed_rate": 0.082811
+    },
+    {
+      "n": 7317,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.16,
+      "mean_pred": 0.154033,
+      "observed_rate": 0.143775
+    },
+    {
+      "n": 4348,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244157,
+      "observed_rate": 0.230911
+    },
+    {
+      "n": 3397,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.375,
+      "mean_pred": 0.366606,
+      "observed_rate": 0.351781
+    },
+    {
+      "n": 2042,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.525,
+      "mean_pred": 0.519546,
+      "observed_rate": 0.532321
+    },
+    {
+      "n": 1425,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.675,
+      "mean_pred": 0.672236,
+      "observed_rate": 0.710877
+    },
+    {
+      "n": 1196,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.825,
+      "mean_pred": 0.823088,
+      "observed_rate": 0.890468
+    },
+    {
+      "n": 979,
+      "model": "Slot1",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.95,
+      "mean_pred": 0.955401,
+      "observed_rate": 0.961185
+    },
+    {
+      "n": 576693,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.005,
+      "mean_pred": 0.00188,
+      "observed_rate": 0.001892
+    },
+    {
+      "n": 64535,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.02,
+      "mean_pred": 0.01725,
+      "observed_rate": 0.017944
+    },
+    {
+      "n": 28060,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045552,
+      "observed_rate": 0.044939
+    },
+    {
+      "n": 11198,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091119,
+      "observed_rate": 0.087248
+    },
+    {
+      "n": 6998,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.16,
+      "mean_pred": 0.153788,
+      "observed_rate": 0.157616
+    },
+    {
+      "n": 3966,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244422,
+      "observed_rate": 0.246092
+    },
+    {
+      "n": 2988,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.375,
+      "mean_pred": 0.366367,
+      "observed_rate": 0.36245
+    },
+    {
+      "n": 1646,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.525,
+      "mean_pred": 0.520843,
+      "observed_rate": 0.527947
+    },
+    {
+      "n": 1274,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.675,
+      "mean_pred": 0.671996,
+      "observed_rate": 0.650706
+    },
+    {
+      "n": 1319,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.825,
+      "mean_pred": 0.827497,
+      "observed_rate": 0.846096
+    },
+    {
+      "n": 1283,
+      "model": "lgb_vd_3seed",
+      "subgroup": "overall",
+      "bin_mid": 0.95,
+      "mean_pred": 0.950219,
+      "observed_rate": 0.955573
+    },
+    {
+      "n": 4495,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.005,
+      "mean_pred": 0.003623,
+      "observed_rate": 0.003115
+    },
+    {
+      "n": 1905,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017708,
+      "observed_rate": 0.020997
+    },
+    {
+      "n": 1175,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045834,
+      "observed_rate": 0.034043
+    },
+    {
+      "n": 545,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.095,
+      "mean_pred": 0.092425,
+      "observed_rate": 0.111927
+    },
+    {
+      "n": 429,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.16,
+      "mean_pred": 0.155152,
+      "observed_rate": 0.160839
+    },
+    {
+      "n": 251,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.25,
+      "mean_pred": 0.243711,
+      "observed_rate": 0.266932
+    },
+    {
+      "n": 200,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.375,
+      "mean_pred": 0.368968,
+      "observed_rate": 0.325
+    },
+    {
+      "n": 133,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.525,
+      "mean_pred": 0.516696,
+      "observed_rate": 0.518797
+    },
+    {
+      "n": 87,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.675,
+      "mean_pred": 0.670276,
+      "observed_rate": 0.655172
+    },
+    {
+      "n": 115,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.825,
+      "mean_pred": 0.82431,
+      "observed_rate": 0.817391
+    },
+    {
+      "n": 121,
+      "model": "lgb_vd_3seed",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.95,
+      "mean_pred": 0.950143,
+      "observed_rate": 0.942149
+    },
+    {
+      "n": 34215,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.005,
+      "mean_pred": 0.003301,
+      "observed_rate": 0.003157
+    },
+    {
+      "n": 13630,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017745,
+      "observed_rate": 0.017168
+    },
+    {
+      "n": 7595,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.05,
+      "mean_pred": 0.046254,
+      "observed_rate": 0.047663
+    },
+    {
+      "n": 3647,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091408,
+      "observed_rate": 0.08884
+    },
+    {
+      "n": 2479,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.16,
+      "mean_pred": 0.15502,
+      "observed_rate": 0.158128
+    },
+    {
+      "n": 1493,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.25,
+      "mean_pred": 0.245714,
+      "observed_rate": 0.249833
+    },
+    {
+      "n": 1240,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.375,
+      "mean_pred": 0.367084,
+      "observed_rate": 0.357258
+    },
+    {
+      "n": 693,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.525,
+      "mean_pred": 0.523901,
+      "observed_rate": 0.533911
+    },
+    {
+      "n": 666,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.675,
+      "mean_pred": 0.672581,
+      "observed_rate": 0.657658
+    },
+    {
+      "n": 646,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.825,
+      "mean_pred": 0.828394,
+      "observed_rate": 0.859133
+    },
+    {
+      "n": 756,
+      "model": "lgb_vd_3seed",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.95,
+      "mean_pred": 0.951772,
+      "observed_rate": 0.956349
+    },
+    {
+      "n": 528578,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.005,
+      "mean_pred": 0.00202,
+      "observed_rate": 0.002041
+    },
+    {
+      "n": 64243,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017255,
+      "observed_rate": 0.01801
+    },
+    {
+      "n": 27995,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045553,
+      "observed_rate": 0.045008
+    },
+    {
+      "n": 11179,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091125,
+      "observed_rate": 0.087128
+    },
+    {
+      "n": 6995,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.16,
+      "mean_pred": 0.153792,
+      "observed_rate": 0.157684
+    },
+    {
+      "n": 3963,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244428,
+      "observed_rate": 0.246278
+    },
+    {
+      "n": 2986,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.375,
+      "mean_pred": 0.366351,
+      "observed_rate": 0.362023
+    },
+    {
+      "n": 1646,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.525,
+      "mean_pred": 0.520843,
+      "observed_rate": 0.527947
+    },
+    {
+      "n": 1274,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.675,
+      "mean_pred": 0.671996,
+      "observed_rate": 0.650706
+    },
+    {
+      "n": 1319,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.825,
+      "mean_pred": 0.827497,
+      "observed_rate": 0.846096
+    },
+    {
+      "n": 1283,
+      "model": "lgb_vd_3seed",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.95,
+      "mean_pred": 0.950219,
+      "observed_rate": 0.955573
+    },
+    {
+      "n": 516932,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.005,
+      "mean_pred": 0.002904,
+      "observed_rate": 0.001312
+    },
+    {
+      "n": 110477,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017063,
+      "observed_rate": 0.011378
+    },
+    {
+      "n": 40805,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.05,
+      "mean_pred": 0.044877,
+      "observed_rate": 0.040314
+    },
+    {
+      "n": 13860,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.095,
+      "mean_pred": 0.090721,
+      "observed_rate": 0.092063
+    },
+    {
+      "n": 8016,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.16,
+      "mean_pred": 0.153399,
+      "observed_rate": 0.182759
+    },
+    {
+      "n": 4080,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.25,
+      "mean_pred": 0.243377,
+      "observed_rate": 0.322304
+    },
+    {
+      "n": 2745,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.375,
+      "mean_pred": 0.364988,
+      "observed_rate": 0.531148
+    },
+    {
+      "n": 1384,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.525,
+      "mean_pred": 0.517906,
+      "observed_rate": 0.757225
+    },
+    {
+      "n": 831,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.675,
+      "mean_pred": 0.669673,
+      "observed_rate": 0.906137
+    },
+    {
+      "n": 555,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.825,
+      "mean_pred": 0.820666,
+      "observed_rate": 0.936937
+    },
+    {
+      "n": 275,
+      "model": "tabm_ple",
+      "subgroup": "overall",
+      "bin_mid": 0.95,
+      "mean_pred": 0.94788,
+      "observed_rate": 0.996364
+    },
+    {
+      "n": 2911,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.005,
+      "mean_pred": 0.004947,
+      "observed_rate": 0.002061
+    },
+    {
+      "n": 2803,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.02,
+      "mean_pred": 0.018076,
+      "observed_rate": 0.011416
+    },
+    {
+      "n": 1671,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.05,
+      "mean_pred": 0.046138,
+      "observed_rate": 0.040694
+    },
+    {
+      "n": 797,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091031,
+      "observed_rate": 0.099122
+    },
+    {
+      "n": 530,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.16,
+      "mean_pred": 0.155139,
+      "observed_rate": 0.183019
+    },
+    {
+      "n": 301,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244142,
+      "observed_rate": 0.325581
+    },
+    {
+      "n": 188,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.375,
+      "mean_pred": 0.364754,
+      "observed_rate": 0.515957
+    },
+    {
+      "n": 106,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.525,
+      "mean_pred": 0.527695,
+      "observed_rate": 0.754717
+    },
+    {
+      "n": 73,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.675,
+      "mean_pred": 0.667164,
+      "observed_rate": 0.835616
+    },
+    {
+      "n": 50,
+      "model": "tabm_ple",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.825,
+      "mean_pred": 0.813989,
+      "observed_rate": 0.92
+    },
+    {
+      "n": 26208,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.005,
+      "mean_pred": 0.004208,
+      "observed_rate": 0.002328
+    },
+    {
+      "n": 18503,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.02,
+      "mean_pred": 0.018125,
+      "observed_rate": 0.01189
+    },
+    {
+      "n": 10300,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045874,
+      "observed_rate": 0.042136
+    },
+    {
+      "n": 4516,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091439,
+      "observed_rate": 0.092781
+    },
+    {
+      "n": 2930,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.16,
+      "mean_pred": 0.154273,
+      "observed_rate": 0.177474
+    },
+    {
+      "n": 1698,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244461,
+      "observed_rate": 0.330389
+    },
+    {
+      "n": 1237,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.375,
+      "mean_pred": 0.366328,
+      "observed_rate": 0.544058
+    },
+    {
+      "n": 695,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.525,
+      "mean_pred": 0.516321,
+      "observed_rate": 0.748201
+    },
+    {
+      "n": 474,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.675,
+      "mean_pred": 0.669357,
+      "observed_rate": 0.919831
+    },
+    {
+      "n": 327,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.825,
+      "mean_pred": 0.821722,
+      "observed_rate": 0.938838
+    },
+    {
+      "n": 172,
+      "model": "tabm_ple",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.95,
+      "mean_pred": 0.948562,
+      "observed_rate": 0.994186
+    },
+    {
+      "n": 469680,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.005,
+      "mean_pred": 0.003091,
+      "observed_rate": 0.001429
+    },
+    {
+      "n": 109500,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017072,
+      "observed_rate": 0.011425
+    },
+    {
+      "n": 40609,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.05,
+      "mean_pred": 0.044884,
+      "observed_rate": 0.040434
+    },
+    {
+      "n": 13815,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.095,
+      "mean_pred": 0.090712,
+      "observed_rate": 0.092363
+    },
+    {
+      "n": 7996,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.16,
+      "mean_pred": 0.153389,
+      "observed_rate": 0.182966
+    },
+    {
+      "n": 4075,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.25,
+      "mean_pred": 0.243392,
+      "observed_rate": 0.322699
+    },
+    {
+      "n": 2741,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.375,
+      "mean_pred": 0.364997,
+      "observed_rate": 0.531558
+    },
+    {
+      "n": 1384,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.525,
+      "mean_pred": 0.517906,
+      "observed_rate": 0.757225
+    },
+    {
+      "n": 831,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.675,
+      "mean_pred": 0.669673,
+      "observed_rate": 0.906137
+    },
+    {
+      "n": 555,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.825,
+      "mean_pred": 0.820666,
+      "observed_rate": 0.936937
+    },
+    {
+      "n": 275,
+      "model": "tabm_ple",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.95,
+      "mean_pred": 0.94788,
+      "observed_rate": 0.996364
+    },
+    {
+      "n": 555686,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.005,
+      "mean_pred": 0.002006,
+      "observed_rate": 0.001782
+    },
+    {
+      "n": 76125,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017322,
+      "observed_rate": 0.014148
+    },
+    {
+      "n": 33457,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.05,
+      "mean_pred": 0.04524,
+      "observed_rate": 0.039753
+    },
+    {
+      "n": 13024,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091226,
+      "observed_rate": 0.079929
+    },
+    {
+      "n": 8202,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.16,
+      "mean_pred": 0.153768,
+      "observed_rate": 0.137162
+    },
+    {
+      "n": 4510,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244219,
+      "observed_rate": 0.231707
+    },
+    {
+      "n": 3269,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.375,
+      "mean_pred": 0.365563,
+      "observed_rate": 0.332518
+    },
+    {
+      "n": 1784,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.525,
+      "mean_pred": 0.518554,
+      "observed_rate": 0.486547
+    },
+    {
+      "n": 1263,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.675,
+      "mean_pred": 0.67366,
+      "observed_rate": 0.647664
+    },
+    {
+      "n": 1320,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.825,
+      "mean_pred": 0.827508,
+      "observed_rate": 0.800758
+    },
+    {
+      "n": 1320,
+      "model": "tabm_uncalibrated",
+      "subgroup": "overall",
+      "bin_mid": 0.95,
+      "mean_pred": 0.954385,
+      "observed_rate": 0.947727
+    },
+    {
+      "n": 3699,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.005,
+      "mean_pred": 0.003912,
+      "observed_rate": 0.004055
+    },
+    {
+      "n": 2181,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.02,
+      "mean_pred": 0.018125,
+      "observed_rate": 0.011004
+    },
+    {
+      "n": 1385,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.05,
+      "mean_pred": 0.046501,
+      "observed_rate": 0.042599
+    },
+    {
+      "n": 698,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.095,
+      "mean_pred": 0.09247,
+      "observed_rate": 0.084527
+    },
+    {
+      "n": 492,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.16,
+      "mean_pred": 0.15344,
+      "observed_rate": 0.140244
+    },
+    {
+      "n": 320,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.25,
+      "mean_pred": 0.247053,
+      "observed_rate": 0.240625
+    },
+    {
+      "n": 242,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.375,
+      "mean_pred": 0.361966,
+      "observed_rate": 0.309917
+    },
+    {
+      "n": 136,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.525,
+      "mean_pred": 0.520208,
+      "observed_rate": 0.492647
+    },
+    {
+      "n": 79,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.675,
+      "mean_pred": 0.676556,
+      "observed_rate": 0.632911
+    },
+    {
+      "n": 103,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.825,
+      "mean_pred": 0.829197,
+      "observed_rate": 0.815534
+    },
+    {
+      "n": 121,
+      "model": "tabm_uncalibrated",
+      "subgroup": "merchant_category_Gift Cards",
+      "bin_mid": 0.95,
+      "mean_pred": 0.95344,
+      "observed_rate": 0.917355
+    },
+    {
+      "n": 31598,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.005,
+      "mean_pred": 0.003304,
+      "observed_rate": 0.003418
+    },
+    {
+      "n": 14174,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.02,
+      "mean_pred": 0.018021,
+      "observed_rate": 0.013899
+    },
+    {
+      "n": 8465,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.05,
+      "mean_pred": 0.046112,
+      "observed_rate": 0.042528
+    },
+    {
+      "n": 3988,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091665,
+      "observed_rate": 0.080742
+    },
+    {
+      "n": 2876,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.16,
+      "mean_pred": 0.154276,
+      "observed_rate": 0.139777
+    },
+    {
+      "n": 1728,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244982,
+      "observed_rate": 0.225116
+    },
+    {
+      "n": 1385,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.375,
+      "mean_pred": 0.366085,
+      "observed_rate": 0.33935
+    },
+    {
+      "n": 777,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.525,
+      "mean_pred": 0.51776,
+      "observed_rate": 0.499356
+    },
+    {
+      "n": 597,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.675,
+      "mean_pred": 0.674085,
+      "observed_rate": 0.654941
+    },
+    {
+      "n": 678,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.825,
+      "mean_pred": 0.82777,
+      "observed_rate": 0.794985
+    },
+    {
+      "n": 794,
+      "model": "tabm_uncalibrated",
+      "subgroup": "auth_method_No Authentication",
+      "bin_mid": 0.95,
+      "mean_pred": 0.954315,
+      "observed_rate": 0.952141
+    },
+    {
+      "n": 508041,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.005,
+      "mean_pred": 0.002143,
+      "observed_rate": 0.001933
+    },
+    {
+      "n": 75525,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.02,
+      "mean_pred": 0.017327,
+      "observed_rate": 0.014234
+    },
+    {
+      "n": 33298,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.05,
+      "mean_pred": 0.045246,
+      "observed_rate": 0.039762
+    },
+    {
+      "n": 12976,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.095,
+      "mean_pred": 0.091236,
+      "observed_rate": 0.080225
+    },
+    {
+      "n": 8173,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.16,
+      "mean_pred": 0.153784,
+      "observed_rate": 0.137404
+    },
+    {
+      "n": 4500,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.25,
+      "mean_pred": 0.244195,
+      "observed_rate": 0.232222
+    },
+    {
+      "n": 3263,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.375,
+      "mean_pred": 0.365529,
+      "observed_rate": 0.332823
+    },
+    {
+      "n": 1783,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.525,
+      "mean_pred": 0.518579,
+      "observed_rate": 0.48682
+    },
+    {
+      "n": 1262,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.675,
+      "mean_pred": 0.673651,
+      "observed_rate": 0.648177
+    },
+    {
+      "n": 1320,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.825,
+      "mean_pred": 0.827508,
+      "observed_rate": 0.800758
+    },
+    {
+      "n": 1320,
+      "model": "tabm_uncalibrated",
+      "subgroup": "velocity_gt_0",
+      "bin_mid": 0.95,
+      "mean_pred": 0.954385,
+      "observed_rate": 0.947727
+    }
+  ]
+}

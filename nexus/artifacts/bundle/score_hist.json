@@ -1,0 +1,1204 @@
+{
+  "rows": [
+    {
+      "class": "fraud",
+      "bin_low": 0.0,
+      "bin_high": 0.01,
+      "count": 1103
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.01,
+      "bin_high": 0.02,
+      "count": 665
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.02,
+      "bin_high": 0.03,
+      "count": 447
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.03,
+      "bin_high": 0.04,
+      "count": 387
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.04,
+      "bin_high": 0.05,
+      "count": 306
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.05,
+      "bin_high": 0.06,
+      "count": 275
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.06,
+      "bin_high": 0.07,
+      "count": 246
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.07,
+      "bin_high": 0.08,
+      "count": 216
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.08,
+      "bin_high": 0.09,
+      "count": 155
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.09,
+      "bin_high": 0.1,
+      "count": 187
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.1,
+      "bin_high": 0.11,
+      "count": 184
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.11,
+      "bin_high": 0.12,
+      "count": 157
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.12,
+      "bin_high": 0.13,
+      "count": 156
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.13,
+      "bin_high": 0.14,
+      "count": 151
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.14,
+      "bin_high": 0.15,
+      "count": 141
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.15,
+      "bin_high": 0.16,
+      "count": 132
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.16,
+      "bin_high": 0.17,
+      "count": 126
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.17,
+      "bin_high": 0.18,
+      "count": 114
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.18,
+      "bin_high": 0.19,
+      "count": 116
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.19,
+      "bin_high": 0.2,
+      "count": 117
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.2,
+      "bin_high": 0.21,
+      "count": 101
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.21,
+      "bin_high": 0.22,
+      "count": 119
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.22,
+      "bin_high": 0.23,
+      "count": 122
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.23,
+      "bin_high": 0.24,
+      "count": 96
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.24,
+      "bin_high": 0.25,
+      "count": 113
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.25,
+      "bin_high": 0.26,
+      "count": 77
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.26,
+      "bin_high": 0.27,
+      "count": 92
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.27,
+      "bin_high": 0.28,
+      "count": 94
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.28,
+      "bin_high": 0.29,
+      "count": 105
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.29,
+      "bin_high": 0.3,
+      "count": 86
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.3,
+      "bin_high": 0.31,
+      "count": 89
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.31,
+      "bin_high": 0.32,
+      "count": 76
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.32,
+      "bin_high": 0.33,
+      "count": 97
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.33,
+      "bin_high": 0.34,
+      "count": 88
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.34,
+      "bin_high": 0.35,
+      "count": 73
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.35,
+      "bin_high": 0.36,
+      "count": 90
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.36,
+      "bin_high": 0.37,
+      "count": 84
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.37,
+      "bin_high": 0.38,
+      "count": 90
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.38,
+      "bin_high": 0.39,
+      "count": 80
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.39,
+      "bin_high": 0.4,
+      "count": 65
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.4,
+      "bin_high": 0.41,
+      "count": 62
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.41,
+      "bin_high": 0.42,
+      "count": 79
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.42,
+      "bin_high": 0.43,
+      "count": 71
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.43,
+      "bin_high": 0.44,
+      "count": 82
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.44,
+      "bin_high": 0.45,
+      "count": 71
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.45,
+      "bin_high": 0.46,
+      "count": 72
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.46,
+      "bin_high": 0.47,
+      "count": 82
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.47,
+      "bin_high": 0.48,
+      "count": 71
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.48,
+      "bin_high": 0.49,
+      "count": 81
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.49,
+      "bin_high": 0.5,
+      "count": 69
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.5,
+      "bin_high": 0.51,
+      "count": 75
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.51,
+      "bin_high": 0.52,
+      "count": 70
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.52,
+      "bin_high": 0.53,
+      "count": 80
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.53,
+      "bin_high": 0.54,
+      "count": 57
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.54,
+      "bin_high": 0.55,
+      "count": 79
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.55,
+      "bin_high": 0.56,
+      "count": 66
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.56,
+      "bin_high": 0.57,
+      "count": 78
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.57,
+      "bin_high": 0.58,
+      "count": 78
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.58,
+      "bin_high": 0.59,
+      "count": 70
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.59,
+      "bin_high": 0.6,
+      "count": 59
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.6,
+      "bin_high": 0.61,
+      "count": 63
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.61,
+      "bin_high": 0.62,
+      "count": 64
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.62,
+      "bin_high": 0.63,
+      "count": 71
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.63,
+      "bin_high": 0.64,
+      "count": 70
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.64,
+      "bin_high": 0.65,
+      "count": 67
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.65,
+      "bin_high": 0.66,
+      "count": 60
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.66,
+      "bin_high": 0.67,
+      "count": 64
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.67,
+      "bin_high": 0.68,
+      "count": 76
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.68,
+      "bin_high": 0.69,
+      "count": 66
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.69,
+      "bin_high": 0.7,
+      "count": 62
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.7,
+      "bin_high": 0.71,
+      "count": 80
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.71,
+      "bin_high": 0.72,
+      "count": 69
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.72,
+      "bin_high": 0.73,
+      "count": 59
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.73,
+      "bin_high": 0.74,
+      "count": 72
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.74,
+      "bin_high": 0.75,
+      "count": 70
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.75,
+      "bin_high": 0.76,
+      "count": 70
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.76,
+      "bin_high": 0.77,
+      "count": 74
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.77,
+      "bin_high": 0.78,
+      "count": 82
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.78,
+      "bin_high": 0.79,
+      "count": 75
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.79,
+      "bin_high": 0.8,
+      "count": 72
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.8,
+      "bin_high": 0.81,
+      "count": 66
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.81,
+      "bin_high": 0.82,
+      "count": 57
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.82,
+      "bin_high": 0.83,
+      "count": 54
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.83,
+      "bin_high": 0.84,
+      "count": 73
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.84,
+      "bin_high": 0.85,
+      "count": 73
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.85,
+      "bin_high": 0.86,
+      "count": 81
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.86,
+      "bin_high": 0.87,
+      "count": 74
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.87,
+      "bin_high": 0.88,
+      "count": 64
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.88,
+      "bin_high": 0.89,
+      "count": 66
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.89,
+      "bin_high": 0.9,
+      "count": 84
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.9,
+      "bin_high": 0.91,
+      "count": 74
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.91,
+      "bin_high": 0.92,
+      "count": 63
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.92,
+      "bin_high": 0.93,
+      "count": 88
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.93,
+      "bin_high": 0.94,
+      "count": 90
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.94,
+      "bin_high": 0.95,
+      "count": 77
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.95,
+      "bin_high": 0.96,
+      "count": 91
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.96,
+      "bin_high": 0.97,
+      "count": 103
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.97,
+      "bin_high": 0.98,
+      "count": 101
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.98,
+      "bin_high": 0.99,
+      "count": 105
+    },
+    {
+      "class": "fraud",
+      "bin_low": 0.99,
+      "bin_high": 1.0,
+      "count": 149
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.0,
+      "bin_high": 0.01,
+      "count": 577562
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.01,
+      "bin_high": 0.02,
+      "count": 43229
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.02,
+      "bin_high": 0.03,
+      "count": 18380
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.03,
+      "bin_high": 0.04,
+      "count": 10244
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.04,
+      "bin_high": 0.05,
+      "count": 6859
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.05,
+      "bin_high": 0.06,
+      "count": 4959
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.06,
+      "bin_high": 0.07,
+      "count": 3715
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.07,
+      "bin_high": 0.08,
+      "count": 2862
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.08,
+      "bin_high": 0.09,
+      "count": 2292
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.09,
+      "bin_high": 0.1,
+      "count": 1874
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.1,
+      "bin_high": 0.11,
+      "count": 1599
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.11,
+      "bin_high": 0.12,
+      "count": 1339
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.12,
+      "bin_high": 0.13,
+      "count": 1198
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.13,
+      "bin_high": 0.14,
+      "count": 1021
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.14,
+      "bin_high": 0.15,
+      "count": 871
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.15,
+      "bin_high": 0.16,
+      "count": 805
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.16,
+      "bin_high": 0.17,
+      "count": 686
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.17,
+      "bin_high": 0.18,
+      "count": 633
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.18,
+      "bin_high": 0.19,
+      "count": 594
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.19,
+      "bin_high": 0.2,
+      "count": 463
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.2,
+      "bin_high": 0.21,
+      "count": 491
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.21,
+      "bin_high": 0.22,
+      "count": 444
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.22,
+      "bin_high": 0.23,
+      "count": 380
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.23,
+      "bin_high": 0.24,
+      "count": 366
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.24,
+      "bin_high": 0.25,
+      "count": 334
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.25,
+      "bin_high": 0.26,
+      "count": 309
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.26,
+      "bin_high": 0.27,
+      "count": 285
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.27,
+      "bin_high": 0.28,
+      "count": 279
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.28,
+      "bin_high": 0.29,
+      "count": 220
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.29,
+      "bin_high": 0.3,
+      "count": 240
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.3,
+      "bin_high": 0.31,
+      "count": 248
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.31,
+      "bin_high": 0.32,
+      "count": 180
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.32,
+      "bin_high": 0.33,
+      "count": 203
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.33,
+      "bin_high": 0.34,
+      "count": 182
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.34,
+      "bin_high": 0.35,
+      "count": 165
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.35,
+      "bin_high": 0.36,
+      "count": 152
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.36,
+      "bin_high": 0.37,
+      "count": 178
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.37,
+      "bin_high": 0.38,
+      "count": 114
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.38,
+      "bin_high": 0.39,
+      "count": 125
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.39,
+      "bin_high": 0.4,
+      "count": 113
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.4,
+      "bin_high": 0.41,
+      "count": 115
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.41,
+      "bin_high": 0.42,
+      "count": 103
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.42,
+      "bin_high": 0.43,
+      "count": 111
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.43,
+      "bin_high": 0.44,
+      "count": 101
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.44,
+      "bin_high": 0.45,
+      "count": 112
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.45,
+      "bin_high": 0.46,
+      "count": 82
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.46,
+      "bin_high": 0.47,
+      "count": 89
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.47,
+      "bin_high": 0.48,
+      "count": 93
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.48,
+      "bin_high": 0.49,
+      "count": 86
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.49,
+      "bin_high": 0.5,
+      "count": 73
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.5,
+      "bin_high": 0.51,
+      "count": 55
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.51,
+      "bin_high": 0.52,
+      "count": 65
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.52,
+      "bin_high": 0.53,
+      "count": 50
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.53,
+      "bin_high": 0.54,
+      "count": 61
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.54,
+      "bin_high": 0.55,
+      "count": 59
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.55,
+      "bin_high": 0.56,
+      "count": 54
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.56,
+      "bin_high": 0.57,
+      "count": 57
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.57,
+      "bin_high": 0.58,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.58,
+      "bin_high": 0.59,
+      "count": 50
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.59,
+      "bin_high": 0.6,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.6,
+      "bin_high": 0.61,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.61,
+      "bin_high": 0.62,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.62,
+      "bin_high": 0.63,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.63,
+      "bin_high": 0.64,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.64,
+      "bin_high": 0.65,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.65,
+      "bin_high": 0.66,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.66,
+      "bin_high": 0.67,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.67,
+      "bin_high": 0.68,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.68,
+      "bin_high": 0.69,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.69,
+      "bin_high": 0.7,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.7,
+      "bin_high": 0.71,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.71,
+      "bin_high": 0.72,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.72,
+      "bin_high": 0.73,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.73,
+      "bin_high": 0.74,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.74,
+      "bin_high": 0.75,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.75,
+      "bin_high": 0.76,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.76,
+      "bin_high": 0.77,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.77,
+      "bin_high": 0.78,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.78,
+      "bin_high": 0.79,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.79,
+      "bin_high": 0.8,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.8,
+      "bin_high": 0.81,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.81,
+      "bin_high": 0.82,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.82,
+      "bin_high": 0.83,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.83,
+      "bin_high": 0.84,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.84,
+      "bin_high": 0.85,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.85,
+      "bin_high": 0.86,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.86,
+      "bin_high": 0.87,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.87,
+      "bin_high": 0.88,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.88,
+      "bin_high": 0.89,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.89,
+      "bin_high": 0.9,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.9,
+      "bin_high": 0.91,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.91,
+      "bin_high": 0.92,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.92,
+      "bin_high": 0.93,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.93,
+      "bin_high": 0.94,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.94,
+      "bin_high": 0.95,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.95,
+      "bin_high": 0.96,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.96,
+      "bin_high": 0.97,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.97,
+      "bin_high": 0.98,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.98,
+      "bin_high": 0.99,
+      "count": 0
+    },
+    {
+      "class": "non_fraud",
+      "bin_low": 0.99,
+      "bin_high": 1.0,
+      "count": 0
+    }
+  ]
+}

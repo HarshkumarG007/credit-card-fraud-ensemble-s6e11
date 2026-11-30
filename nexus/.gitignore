@@ -11,8 +11,11 @@ web/dist/
 # Staging artifacts (pre-gate; never committed)
 artifacts/staging/
 
-# Generated bundle (committed only after gate passes)
-# artifacts/bundle/   <- intentionally tracked after gate passes
+# Generated bundle (tracked after passing export_gate --strict-schemas)
+!artifacts/
+artifacts/*
+!artifacts/bundle/
+artifacts/staging/
 
 # Python cache
 __pycache__/

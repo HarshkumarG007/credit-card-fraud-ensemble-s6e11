@@ -1,0 +1,148 @@
+{
+  "rows": [
+    {
+      "n": 25000,
+      "feature": "merchant_risk_score",
+      "mean_abs_shap": 0.67015,
+      "rank": 1
+    },
+    {
+      "n": 25000,
+      "feature": "velocity_score",
+      "mean_abs_shap": 0.53451,
+      "rank": 2
+    },
+    {
+      "n": 25000,
+      "feature": "cvv_retry_count",
+      "mean_abs_shap": 0.30786,
+      "rank": 3
+    },
+    {
+      "n": 25000,
+      "feature": "is_new_merchant",
+      "mean_abs_shap": 0.3011,
+      "rank": 4
+    },
+    {
+      "n": 25000,
+      "feature": "customer_age",
+      "mean_abs_shap": 0.29188,
+      "rank": 5
+    },
+    {
+      "n": 25000,
+      "feature": "auth_method",
+      "mean_abs_shap": 0.28374,
+      "rank": 6
+    },
+    {
+      "n": 25000,
+      "feature": "used_vpn",
+      "mean_abs_shap": 0.07836,
+      "rank": 7
+    },
+    {
+      "n": 25000,
+      "feature": "merchant_category",
+      "mean_abs_shap": 0.07305,
+      "rank": 8
+    },
+    {
+      "n": 25000,
+      "feature": "ip_country_mismatch",
+      "mean_abs_shap": 0.05808,
+      "rank": 9
+    },
+    {
+      "n": 25000,
+      "feature": "prior_disputes",
+      "mean_abs_shap": 0.05462,
+      "rank": 10
+    },
+    {
+      "n": 25000,
+      "feature": "billing_shipping_mismatch",
+      "mean_abs_shap": 0.05245,
+      "rank": 11
+    },
+    {
+      "n": 25000,
+      "feature": "hours_since_last_txn",
+      "mean_abs_shap": 0.04434,
+      "rank": 12
+    },
+    {
+      "n": 25000,
+      "feature": "is_foreign_transaction",
+      "mean_abs_shap": 0.03965,
+      "rank": 13
+    },
+    {
+      "n": 25000,
+      "feature": "channel",
+      "mean_abs_shap": 0.01527,
+      "rank": 14
+    },
+    {
+      "n": 25000,
+      "feature": "is_ai_generated_scam_attempt",
+      "mean_abs_shap": 0.01257,
+      "rank": 15
+    },
+    {
+      "n": 25000,
+      "feature": "amount_usd",
+      "mean_abs_shap": 0.00981,
+      "rank": 16
+    },
+    {
+      "n": 25000,
+      "feature": "account_balance_usd",
+      "mean_abs_shap": 0.00729,
+      "rank": 17
+    },
+    {
+      "n": 25000,
+      "feature": "txn_count_last_24h",
+      "mean_abs_shap": 0.00684,
+      "rank": 18
+    },
+    {
+      "n": 25000,
+      "feature": "distance_from_home_km",
+      "mean_abs_shap": 0.0061,
+      "rank": 19
+    },
+    {
+      "n": 25000,
+      "feature": "device_type",
+      "mean_abs_shap": 0.00477,
+      "rank": 20
+    },
+    {
+      "n": 25000,
+      "feature": "time_of_day_hour",
+      "mean_abs_shap": 0.00374,
+      "rank": 21
+    },
+    {
+      "n": 25000,
+      "feature": "card_age_months",
+      "mean_abs_shap": 0.00273,
+      "rank": 22
+    },
+    {
+      "n": 25000,
+      "feature": "card_type",
+      "mean_abs_shap": 0.00187,
+      "rank": 23
+    },
+    {
+      "n": 25000,
+      "feature": "day_of_week",
+      "mean_abs_shap": 0.00166,
+      "rank": 24
+    }
+  ]
+}
