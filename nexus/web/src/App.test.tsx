@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App";
+import { fetchWithWakeRetry, subscribeWakeStatus } from "./api/wakeRetry";
 import { MOCK_BUNDLE } from "./mock/bundleLoader";
 import { LandingView } from "./views/Views";
 
@@ -589,5 +590,39 @@ describe("NEXUS N1/N4a Web Prototype & Epistemic Quality Gates", () => {
       expect(screen.getByText(/in_memory_ephemeral_session_only/i)).toBeTruthy();
       expect(screen.getByText(/REJECTED_MODE_UNAVAILABLE/i)).toBeTruthy();
     });
+  });
+
+  it("retries transient 502 wake responses with waking notice while never retrying 503 MODEL_MODE_UNAVAILABLE", async () => {
+    const events: boolean[] = [];
+    const unsub = subscribeWakeStatus((s) => events.push(s.waking));
+    let calls = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      calls += 1;
+      if ((init?.method ?? "GET").toUpperCase() === "POST") {
+        return new Response(JSON.stringify({ detail: { code: "MODEL_MODE_UNAVAILABLE" } }), { status: 503 });
+      }
+      if (calls === 1) {
+        return new Response("Bad Gateway", { status: 502 });
+      }
+      return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    });
+
+    const okRes = await fetchWithWakeRetry("/api/v2/health", undefined, {
+      baseDelayMs: 10,
+      maxWakeAttempts: 2,
+    });
+    expect(okRes.status).toBe(200);
+    expect(calls).toBe(2);
+    expect(events).toContain(true);
+    expect(events[events.length - 1]).toBe(false);
+
+    const postRes = await fetchWithWakeRetry(
+      "/api/v2/score",
+      { method: "POST", body: "{}" },
+      { baseDelayMs: 10, maxWakeAttempts: 2 },
+    );
+    expect(postRes.status).toBe(503);
+    expect(calls).toBe(3);
+    unsub();
   });
 });

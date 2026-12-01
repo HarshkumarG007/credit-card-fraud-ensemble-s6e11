@@ -1,6 +1,8 @@
 FROM python:3.13-slim
 
 ARG NEXUS_REQUIRE_RUNTIME_ARTIFACTS=1
+ARG NEXUS_ARTIFACTS_TAR_URL=""
+ARG NEXUS_ARTIFACTS_TAR_SHA256=""
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -14,7 +16,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     NUMEXPR_NUM_THREADS=4 \
     PORT=8000 \
     NEXUS_WORKERS=1 \
-    NEXUS_REQUIRE_RUNTIME_ARTIFACTS=${NEXUS_REQUIRE_RUNTIME_ARTIFACTS}
+    NEXUS_REQUIRE_RUNTIME_ARTIFACTS=${NEXUS_REQUIRE_RUNTIME_ARTIFACTS} \
+    NEXUS_ARTIFACTS_TAR_URL=${NEXUS_ARTIFACTS_TAR_URL} \
+    NEXUS_ARTIFACTS_TAR_SHA256=${NEXUS_ARTIFACTS_TAR_SHA256}
 
 WORKDIR /app
 
@@ -43,18 +47,58 @@ COPY nexus/registry /app/nexus/registry
 COPY nexus/artifacts/bundle /app/nexus/artifacts/bundle
 COPY nexus/research/phase4_summary.py /app/nexus/research/phase4_summary.py
 
-# Stage self-contained runtime artifacts (Parquet OLAP cubes + pickle-free LightGBM/Spline-GAM
-# surrogate weights + SHA-256 provenance manifest) cleanly when present on host, keeping raw Kaggle
-# CSVs and oof/ permanently excluded via .dockerignore. Production builds fail if missing/corrupted.
+# Stage self-contained runtime artifacts cleanly from host context when present, or download &
+# verify an explicit HTTPS GitHub Release tarball (NEXUS_ARTIFACTS_TAR_URL + SHA-256) on remote
+# Render/CI builders where gitignored ~22 MiB artifacts are not in git. Raw CSVs & oof/ stay excluded.
 RUN --mount=type=bind,source=.,target=/ctx \
-    mkdir -p /app/artifacts && \
-    if [ -d /ctx/artifacts/parquet ] && [ -d /ctx/artifacts/surrogate ]; then \
-      cp -r /ctx/artifacts/parquet /app/artifacts/parquet && \
-      cp -r /ctx/artifacts/surrogate /app/artifacts/surrogate && \
-      [ -f /ctx/artifacts/provenance.json ] && cp /ctx/artifacts/provenance.json /app/artifacts/provenance.json || true; \
-      [ -f /ctx/artifacts/checksums.sha256 ] && cp /ctx/artifacts/checksums.sha256 /app/artifacts/checksums.sha256 || true; \
-    fi && \
-    chown -R nexus:nexusgrp /app && \
+    python - <<'PY'
+import hashlib
+import os
+import shutil
+import tarfile
+import urllib.request
+from pathlib import Path
+
+ctx_art = Path("/ctx/artifacts")
+ctx_duck = Path("/ctx/backend/data/workbench.duckdb")
+app_art = Path("/app/artifacts")
+app_art.mkdir(parents=True, exist_ok=True)
+
+tar_url = os.environ.get("NEXUS_ARTIFACTS_TAR_URL", "").strip()
+tar_sha = os.environ.get("NEXUS_ARTIFACTS_TAR_SHA256", "").strip().lower()
+
+if (ctx_art / "parquet").is_dir() and (ctx_art / "surrogate").is_dir():
+    for sub in ("parquet", "surrogate"):
+        dst = app_art / sub
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(ctx_art / sub, dst)
+    for fname in ("provenance.json", "checksums.sha256"):
+        if (ctx_art / fname).is_file():
+            shutil.copy2(ctx_art / fname, app_art / fname)
+    if ctx_duck.is_file():
+        Path("/app/backend/data").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ctx_duck, Path("/app/backend/data/workbench.duckdb"))
+elif tar_url:
+    if not tar_url.startswith("https://"):
+        raise SystemExit("NEXUS_ARTIFACTS_TAR_URL must use https://")
+    if len(tar_sha) != 64 or any(c not in "0123456789abcdef" for c in tar_sha):
+        raise SystemExit("NEXUS_ARTIFACTS_TAR_SHA256 must be a valid 64-char hex digest")
+    tmp_tar = Path("/tmp/nexus-workbench-artifacts.tar.gz")
+    with urllib.request.urlopen(tar_url, timeout=60) as resp, tmp_tar.open("wb") as out:
+        shutil.copyfileobj(resp, out)
+    actual = hashlib.sha256(tmp_tar.read_bytes()).hexdigest().lower()
+    if actual != tar_sha:
+        raise SystemExit(f"Release tarball SHA-256 mismatch: expected={tar_sha}, got={actual}")
+    with tarfile.open(tmp_tar, mode="r:gz") as tf:
+        for member in tf.getmembers():
+            norm = member.name.replace("\\", "/").lstrip("/")
+            if not (norm.startswith("artifacts/") or norm == "backend/data/workbench.duckdb"):
+                raise SystemExit(f"Unexpected release archive path: {member.name}")
+        tf.extractall(Path("/app"), filter="data")
+    tmp_tar.unlink(missing_ok=True)
+PY
+RUN chown -R nexus:nexusgrp /app && \
     chmod -R a+rX /app
 
 USER nexus

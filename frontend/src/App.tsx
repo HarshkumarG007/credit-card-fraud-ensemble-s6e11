@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { api, v2Api } from "./api";
+import { subscribeWakeStatus, type WakeStatus } from "./api/wakeRetry";
 import { CommandDock } from "./components/CommandDock";
 import { ProvenancePill } from "./components/ProvenancePill";
 import { CinematicEntryView } from "./views/CinematicEntryView";
@@ -155,6 +156,9 @@ export function App() {
   const [v2HealthError, setV2HealthError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [envError, setEnvError] = useState<string | null>(null);
+  const [wakeStatus, setWakeStatus] = useState<WakeStatus>({ waking: false, attempt: 0, maxAttempts: 3 });
+
+  useEffect(() => subscribeWakeStatus(setWakeStatus), []);
   const loadingSlicesRef = useRef<Set<LazySliceKey>>(new Set());
   const [sandboxPreset, setSandboxPreset] = useState<{
     input: TransactionSimulationInput;
@@ -322,11 +326,20 @@ export function App() {
 
   if (!state) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center">
+      <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
         <Loader2 className="h-9 w-9 animate-spin text-cyan-400" />
         <p className="mono-num nx-muted mt-3 text-xs tracking-widest">
           INITIALIZING NEXUS // DUCKDB OLAP + SURROGATE ENGINE...
         </p>
+        {wakeStatus.waking && (
+          <p
+            role="status"
+            className="mono-num mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-300"
+          >
+            Backend waking from free-tier sleep, retrying automatically... (attempt {wakeStatus.attempt}/
+            {wakeStatus.maxAttempts})
+          </p>
+        )}
       </div>
     );
   }
@@ -372,6 +385,15 @@ export function App() {
                 Dataset {v2Health?.dataset_version ?? "s6e11-v1"} · Integrity{" "}
                 {v2Health?.artifact_integrity ?? (v2HealthError ? "UNAVAILABLE" : "CHECKING")}
               </span>
+            </div>
+          )}
+          {wakeStatus.waking && (
+            <div
+              role="status"
+              className="mono-num mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-300"
+            >
+              Backend waking from free-tier sleep, retrying automatically... (attempt {wakeStatus.attempt}/
+              {wakeStatus.maxAttempts})
             </div>
           )}
           {envError && (

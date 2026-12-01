@@ -25,6 +25,8 @@ import type {
   ValidityAuditRow,
 } from "../types/bundle";
 
+import { fetchWithWakeRetry } from "./wakeRetry";
+
 export interface ApiHealthPayload {
   status: "ok";
   bundle_version: string;
@@ -97,7 +99,7 @@ async function parseApiError(res: Response, fallback: string): Promise<string> {
   return `${fallback}: HTTP ${res.status}`;
 }
 
-function withTimeout(signal?: AbortSignal, timeoutMs = 10_000): { signal: AbortSignal; cleanup: () => void } {
+function withTimeout(signal?: AbortSignal, timeoutMs = 25_000): { signal: AbortSignal; cleanup: () => void } {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   const onAbort = () => ctrl.abort();
@@ -131,15 +133,14 @@ function readProvenanceHeaders(res: Response): { isMockHeader: boolean | null; d
 }
 
 async function fetchJsonWithMeta<T>(url: string, label: string, signal?: AbortSignal): Promise<HttpResult<T>> {
-  const t = withTimeout(signal);
-  try {
-    const res = await fetch(url, { signal: t.signal });
-    if (!res.ok) throw new Error(await parseApiError(res, label));
-    const data = (await res.json()) as T;
-    return { data, ...readProvenanceHeaders(res) };
-  } finally {
-    t.cleanup();
-  }
+  const res = await fetchWithWakeRetry(
+    url,
+    signal ? { signal } : undefined,
+    { timeoutMs: 25_000, maxWakeAttempts: 3, baseDelayMs: 800 },
+  );
+  if (!res.ok) throw new Error(await parseApiError(res, label));
+  const data = (await res.json()) as T;
+  return { data, ...readProvenanceHeaders(res) };
 }
 
 export async function fetchApiHealth(base = getApiBaseUrl(), signal?: AbortSignal): Promise<ApiHealthPayload> {

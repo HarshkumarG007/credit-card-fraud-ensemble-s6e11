@@ -22,6 +22,8 @@ import type {
   TransactionSimulationInput,
 } from "./types";
 
+import { fetchWithWakeRetry } from "./api/wakeRetry";
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 function apiUrl(path: string): string {
@@ -29,7 +31,11 @@ function apiUrl(path: string): string {
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(apiUrl(url), init);
+  const res = await fetchWithWakeRetry(apiUrl(url), init, {
+    timeoutMs: 25_000,
+    maxWakeAttempts: 3,
+    baseDelayMs: 800,
+  });
   if (!res.ok) {
     const detail = await res.text();
     throw new Error(`API ${res.status}: ${detail || res.statusText}`);

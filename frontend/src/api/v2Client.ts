@@ -1,3 +1,4 @@
+import { fetchWithWakeRetry } from "./wakeRetry";
 import type { TransactionSimulationInput } from "../types";
 import type {
   ProvenanceEnvelope,
@@ -90,13 +91,17 @@ async function requestV2<T>(path: string, init?: RequestInit): Promise<V2TimedRe
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${getV2ApiBaseUrl()}${normalizedPath}`;
   const started = typeof performance !== "undefined" ? performance.now() : Date.now();
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      ...(init?.headers ?? {}),
+  const res = await fetchWithWakeRetry(
+    url,
+    {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...(init?.headers ?? {}),
+      },
     },
-  });
+    { timeoutMs: 25_000, maxWakeAttempts: 3, baseDelayMs: 800 },
+  );
   const finished = typeof performance !== "undefined" ? performance.now() : Date.now();
   const latencyMs = Math.max(0, Math.round((finished - started) * 100) / 100);
   const dataStatusHeader = parseDataStatusHeader(res.headers.get("x-data-status"));

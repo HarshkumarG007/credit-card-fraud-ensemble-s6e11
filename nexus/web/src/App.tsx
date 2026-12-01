@@ -10,6 +10,7 @@ import {
   type ApiHealthPayload,
 } from "./api/client";
 import { fetchV2Health } from "./api/v2Client";
+import { subscribeWakeStatus, type WakeStatus } from "./api/wakeRetry";
 import type { NexusBundleData, PartialNexusBundle, SectionErrorMap, SectionStatusMap } from "./types/bundle";
 import type { V2HealthResponse } from "./types/v2";
 import {
@@ -105,6 +106,9 @@ export function App({
   const [exportedMd, setExportedMd] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState<string | null>(null);
+  const [wakeStatus, setWakeStatus] = useState<WakeStatus>({ waking: false, attempt: 0, maxAttempts: 3 });
+
+  useEffect(() => subscribeWakeStatus(setWakeStatus), []);
 
   const triggerReload = useCallback(() => setReloadTick((n) => n + 1), []);
 
@@ -331,8 +335,14 @@ export function App({
           question="Waiting for verified aggregate bundle provenance and contract check."
           source={apiMode ? `${apiBase}/health` : "isolated-demo-fixture"}
         >
-          <div className="py-6 text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
-            Verifying bundle integrity and loading requested evidence...
+          <div className="py-6 text-xs nx-mono space-y-2" style={{ color: "var(--nx-text-2)" }}>
+            <p>Verifying bundle integrity and loading requested evidence...</p>
+            {wakeStatus.waking && (
+              <p role="status" style={{ color: "var(--nx-amber)" }}>
+                Backend waking from free-tier sleep, retrying automatically... (attempt {wakeStatus.attempt}/
+                {wakeStatus.maxAttempts})
+              </p>
+            )}
           </div>
         </WidgetCard>
       );
@@ -615,6 +625,20 @@ export function App({
       </header>
 
       <main id="nexus-main" className="mx-auto max-w-6xl px-4 py-6">
+        {wakeStatus.waking && !loading && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl px-4 py-2.5 text-xs nx-mono"
+            style={{
+              backgroundColor: "var(--nx-glass)",
+              border: "1px solid var(--nx-amber)",
+              color: "var(--nx-amber)",
+            }}
+          >
+            Backend waking from free-tier sleep, retrying automatically... (attempt {wakeStatus.attempt}/
+            {wakeStatus.maxAttempts})
+          </div>
+        )}
         {modeResolution.demoRejected && (
           <div
             role="alert"

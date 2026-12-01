@@ -12,6 +12,7 @@ RUN npm --prefix nexus/web ci --no-audit --no-fund
 # Vite tree-shaking purges it completely when VITE_ALLOW_DEMO_MODE=false.
 COPY nexus/mock/bundle ./nexus/mock/bundle
 COPY nexus/web/index.html nexus/web/tsconfig.json nexus/web/vite.config.ts ./nexus/web/
+COPY nexus/web/public ./nexus/web/public
 COPY nexus/web/src ./nexus/web/src
 RUN npm --prefix nexus/web run build && \
     node -e "const fs=require('fs'),p=require('path'),d='/build/nexus/web/dist/assets'; \

@@ -1,0 +1,75 @@
+name: NEXUS Phase 6 Free-Tier Build & Release Prep
+
+on:
+  workflow_dispatch:
+    inputs:
+      cleanroom_api_url:
+        description: "Optional Render Clean-Room HTTPS URL (VITE_API_BASE_URL)"
+        required: false
+        default: ""
+      workbench_api_url:
+        description: "Optional Render Workbench HTTPS URL (VITE_API_BASE_URL)"
+        required: false
+        default: ""
+      publish_cloudflare:
+        description: "Deploy built static dist/ assets to Cloudflare when CLOUDFLARE_API_TOKEN is set"
+        type: boolean
+        default: false
+
+jobs:
+  prepare-edge-bundles:
+    name: Build & Verify Clean-Room & Workbench Edge Bundles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install & verify Clean-Room Web
+        env:
+          VITE_API_BASE_URL: ${{ inputs.cleanroom_api_url }}
+          VITE_DEFAULT_DATA_MODE: api
+          VITE_ALLOW_DEMO_MODE: "false"
+        run: |
+          npm --prefix nexus/web ci
+          npm --prefix nexus/web run check:react
+          npm --prefix nexus/web run build
+          npm --prefix nexus/web test
+          test -f nexus/web/dist/_headers
+          test -f nexus/web/dist/_redirects
+
+      - name: Install & verify Workbench Frontend
+        env:
+          VITE_API_BASE_URL: ${{ inputs.workbench_api_url }}
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+          npm --prefix frontend test
+          test -f frontend/dist/_headers
+          test -f frontend/dist/_redirects
+
+      - name: Run Phase 5/6 static & bundle purity checks
+        run: |
+          pip install pyyaml pytest
+          python -m pytest nexus/tests/security/test_web_honesty.py nexus/tests/security/test_phase5_integrity.py nexus/tests/research/test_phase6_release_and_deploy.py -v
+
+      - name: Upload Cloudflare static dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-cloudflare-static-dists
+          path: |
+            nexus/web/dist/
+            frontend/dist/
+
+      - name: Deploy Clean-Room static edge via Cloudflare CLI (optional gated step)
+        if: ${{ inputs.publish_cloudflare && env.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm install --global cf
+          npx wrangler pages deploy nexus/web/dist --project-name=nexus-fraud-cleanroom

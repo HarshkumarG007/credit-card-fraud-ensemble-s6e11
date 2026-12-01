@@ -1,0 +1,51 @@
+# Render Free Blueprint — NEXUS v2.2 Public Deployment Architecture
+# Note: Only lightweight read-only Clean-Room / Workbench analytics + pickle-free
+# surrogate weights belong in public services. Never deploy competition CSVs or oof/.
+services:
+  - type: web
+    name: nexus-cleanroom-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./nexus/Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /api/v2/health
+    autoDeploy: false
+    envVars:
+      - key: NEXUS_WORKERS
+        value: "1"
+      - key: NEXUS_BUNDLE_DIR
+        value: /app/nexus/artifacts/bundle
+      - key: NEXUS_REGISTRY_DIR
+        value: /app/nexus/registry
+      - key: NEXUS_STRICT_STARTUP
+        value: "true"
+      - key: NEXUS_REQUIRE_REAL_DATA
+        value: "true"
+      - key: NEXUS_RATE_LIMIT_PER_MIN
+        value: "120"
+      - key: NEXUS_CORS_ORIGINS
+        sync: false
+
+  - type: web
+    name: nexus-workbench-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.backend
+    dockerContext: .
+    healthCheckPath: /api/v2/health
+    autoDeploy: false
+    envVars:
+      - key: NEXUS_WORKERS
+        value: "1"
+      - key: NEXUS_REQUIRE_RUNTIME_ARTIFACTS
+        value: "1"
+      - key: NEXUS_ARTIFACTS_TAR_URL
+        sync: false
+      - key: NEXUS_ARTIFACTS_TAR_SHA256
+        sync: false
+      - key: NEXUS_RATE_LIMIT_PER_MIN
+        value: "120"
+      - key: NEXUS_CORS_ORIGINS
+        sync: false
+      - key: NEXUS_API_KEY
+        sync: false

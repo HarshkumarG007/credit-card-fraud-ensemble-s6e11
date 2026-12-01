@@ -1,6 +1,6 @@
 {
   "phase5_version": "5.0",
-  "generated_at": "2026-12-01T05:02:52.567560+00:00",
+  "generated_at": "2026-12-01T05:42:07.156532+00:00",
   "static_container_hardening": {
     "status": "PASS",
     "issues": []
@@ -32,45 +32,45 @@
     "cleanroom_api": {
       "container": "nexus-p5-cleanroom",
       "dynamic_port_tested": 9101,
-      "startup_ready_ms": 1345.98,
-      "idle_app_rss_mb": 144.34,
+      "startup_ready_ms": 885.74,
+      "idle_app_rss_mb": 144.49,
       "artifact_integrity": "VERIFIED",
       "cold_first_score_status": 200,
-      "cold_first_score_ms": 21.24,
-      "post_cold_app_rss_mb": 146.07,
+      "cold_first_score_ms": 5.56,
+      "post_cold_app_rss_mb": 146.2,
       "full_ensemble_503_status": 503,
       "full_ensemble_503_body_ok": true,
-      "full_ensemble_503_ms": 14.43,
+      "full_ensemble_503_ms": 2.16,
       "burst_status_counts": {
         "503": 32,
         "200": 128
       },
       "burst_unexpected_errors": 0,
-      "burst_p95_ms": 27.35,
-      "post_burst_app_rss_mb": 147.97,
-      "cgroup_memory_peak_mb": 89.83,
+      "burst_p95_ms": 25.89,
+      "post_burst_app_rss_mb": 148.21,
+      "cgroup_memory_peak_mb": 90.65,
       "oom_killed": false
     },
     "workbench_api": {
       "container": "nexus-p5-workbench",
       "dynamic_port_tested": 9102,
-      "startup_ready_ms": 1839.77,
-      "idle_app_rss_mb": 242.61,
+      "startup_ready_ms": 1605.4,
+      "idle_app_rss_mb": 243.83,
       "artifact_integrity": "VERIFIED",
       "cold_first_score_status": 200,
-      "cold_first_score_ms": 294.45,
-      "post_cold_app_rss_mb": 289.79,
+      "cold_first_score_ms": 269.39,
+      "post_cold_app_rss_mb": 290.55,
       "full_ensemble_503_status": 503,
       "full_ensemble_503_body_ok": true,
-      "full_ensemble_503_ms": 19.98,
+      "full_ensemble_503_ms": 20.36,
       "burst_status_counts": {
         "503": 32,
         "200": 128
       },
       "burst_unexpected_errors": 0,
-      "burst_p95_ms": 389.45,
-      "post_burst_app_rss_mb": 296.03,
-      "cgroup_memory_peak_mb": 220.25,
+      "burst_p95_ms": 389.5,
+      "post_burst_app_rss_mb": 294.8,
+      "cgroup_memory_peak_mb": 209.69,
       "oom_killed": false
     },
     "nginx_bridges": {

@@ -34,6 +34,7 @@ ALLOWED_EXACT_FILES = (
     "Dockerfile.frontend",
     "README.md",
     "docker-compose.yml",
+    "render.yaml",
     "tests/test_workbench.py",
     "tests/e2e_nexus_playwright.py",
 )

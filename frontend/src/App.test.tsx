@@ -2,6 +2,7 @@ import { render, screen, waitFor, fireEvent, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { api, V2ApiError, v2Api } from "./api";
+import { fetchWithWakeRetry, subscribeWakeStatus } from "./api/wakeRetry";
 
 vi.mock("recharts", async () => {
   const actual = await vi.importActual<typeof import("recharts")>("recharts");
@@ -1258,5 +1259,40 @@ describe("NEXUS Fraud Intelligence Command Center UI", () => {
       expect(screen.getByRole("button", { name: /Switch Back to SURROGATE_LGBM_GAM/i })).toBeTruthy();
       expect(screen.queryByText(/99\.96%/i)).toBeNull();
     });
+  });
+
+  it("retries transient 502 wake responses with waking notice while never retrying POST 503", async () => {
+    const events: boolean[] = [];
+    const unsub = subscribeWakeStatus((s) => events.push(s.waking));
+    let calls = 0;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      calls += 1;
+      if ((init?.method ?? "GET").toUpperCase() === "POST") {
+        return new Response(JSON.stringify({ detail: { code: "MODEL_MODE_UNAVAILABLE" } }), { status: 503 });
+      }
+      if (calls === 1) {
+        return new Response("Gateway Timeout", { status: 504 });
+      }
+      return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    });
+
+    const okRes = await fetchWithWakeRetry("/api/v2/health", undefined, {
+      baseDelayMs: 10,
+      maxWakeAttempts: 2,
+    });
+    expect(okRes.status).toBe(200);
+    expect(calls).toBe(2);
+    expect(events).toContain(true);
+    expect(events[events.length - 1]).toBe(false);
+
+    const postRes = await fetchWithWakeRetry(
+      "/api/v2/score",
+      { method: "POST", body: "{}" },
+      { baseDelayMs: 10, maxWakeAttempts: 2 },
+    );
+    expect(postRes.status).toBe(503);
+    expect(calls).toBe(3);
+    fetchSpy.mockRestore();
+    unsub();
   });
 });
