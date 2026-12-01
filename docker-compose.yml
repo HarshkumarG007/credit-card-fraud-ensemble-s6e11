@@ -7,7 +7,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      - NEXUS_WORKERS=${NEXUS_WORKERS:-2}
+      - PORT=8000
+      - NEXUS_WORKERS=${NEXUS_WORKERS:-1}
       - NEXUS_RATE_LIMIT_PER_MIN=300
       - NEXUS_RATE_LIMIT_MAX_CLIENTS=${NEXUS_RATE_LIMIT_MAX_CLIENTS:-10000}
       - NEXUS_REDIS_URL=${NEXUS_REDIS_URL:-}
@@ -15,21 +16,19 @@ services:
       - NEXUS_CORS_ORIGINS=${NEXUS_CORS_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173,http://127.0.0.1:5173}
       - NEXUS_TRUSTED_PROXIES=${NEXUS_TRUSTED_PROXIES:-127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8}
     read_only: true
+    cap_drop:
+      - ALL
     tmpfs:
-      - /tmp
+      - /tmp:size=64m
     security_opt:
       - no-new-privileges:true
-    volumes:
-      - ./backend/data:/app/backend/data:ro
-      - ./artifacts:/app/artifacts:ro
-      - ./reports:/app/reports:ro
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/api/v2/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 15s
 
   frontend:
     build:

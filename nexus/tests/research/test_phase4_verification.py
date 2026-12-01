@@ -140,7 +140,25 @@ def test_phase4_summary_and_release_gates_dynamic(tmp_path: Path):
     assert gates["scientific_integrity"]["status"] == "PASS"
     assert gates["cleanroom_memory"]["status"] == "PASS"
     assert gates["workbench_memory"]["status"] == "CONDITIONAL"
+    assert gates["linux_containers"]["status"] == "CONDITIONAL"
     assert gates["deployment"]["status"] == "PENDING_PHASE6"
+
+    # Simulate Phase 5 verified Linux --memory=512m cgroup run upgrading workbench_memory to PASS
+    p5 = {
+        "linux_512m_docker_verification": {
+            "status": "PASS",
+            "cleanroom_api": {"cgroup_memory_peak_mb": 90.0, "post_burst_app_rss_mb": 148.5},
+            "workbench_api": {
+                "oom_killed": False,
+                "cgroup_memory_peak_mb": 208.47,
+                "post_burst_app_rss_mb": 294.49,
+                "burst_unexpected_errors": 0,
+            },
+        }
+    }
+    p5_gates = {g["gate_id"]: g for g in build_release_gates(repro, bench, p5)}
+    assert p5_gates["workbench_memory"]["status"] == "PASS"
+    assert p5_gates["linux_containers"]["status"] == "PASS"
 
     # Simulate OOM failure threshold cleanly (> 512 MiB)
     bench["workbench_api"]["peak_concurrent_rss_mb"] = 528.0

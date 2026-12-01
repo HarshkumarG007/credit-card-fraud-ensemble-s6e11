@@ -47,11 +47,11 @@ jobs:
       - name: Install Workbench API CI dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi pydantic httpx numpy pandas scipy lightgbm shap duckdb pyarrow pytest
+          pip install fastapi pydantic httpx numpy pandas scipy lightgbm shap duckdb pyarrow psutil pytest
 
       - name: Syntax check Workbench & Research modules
         run: |
-          python -m py_compile backend/main.py backend/db.py backend/schemas.py backend/surrogate_scorer.py backend/recourse_solver.py backend/rate_limit.py backend/telemetry.py src/research/experiment_autopsy.py src/research/build_nexus_v21_olap.py src/research/validate_counterfactuals.py src/research/compute_robustness_ale.py src/research/compute_family_and_codebook.py tests/test_workbench.py
+          python -m py_compile backend/main.py backend/db.py backend/schemas.py backend/surrogate_scorer.py backend/recourse_solver.py backend/rate_limit.py backend/telemetry.py backend/v2/router.py backend/v2/service.py backend/v2/audit.py src/research/experiment_autopsy.py src/research/build_nexus_v21_olap.py src/research/validate_counterfactuals.py src/research/compute_robustness_ale.py src/research/compute_family_and_codebook.py tests/test_workbench.py
 
       - name: Run CI-safe Workbench schema, security & registry tests
         run: |
@@ -96,13 +96,13 @@ jobs:
 
       - name: Build Backend and Frontend production Docker images
         run: |
-          docker build -f Dockerfile.backend -t nexus-backend:ci-smoke .
+          docker build --build-arg NEXUS_REQUIRE_RUNTIME_ARTIFACTS=0 -f Dockerfile.backend -t nexus-backend:ci-smoke .
           docker build -f Dockerfile.frontend -t nexus-frontend:ci-smoke .
 
       - name: Smoke test Nginx + FastAPI container bridge health
         run: |
           docker network create nexus-ci-net
-          docker run -d --name backend --network nexus-ci-net --read-only --tmpfs /tmp:rw,noexec,nosuid --security-opt no-new-privileges:true -e NEXUS_WORKERS=2 nexus-backend:ci-smoke
+          docker run -d --name backend --network nexus-ci-net --read-only --tmpfs /tmp:rw,noexec,nosuid --security-opt no-new-privileges:true -e NEXUS_WORKERS=1 nexus-backend:ci-smoke
           docker run -d --name frontend-smoke --network nexus-ci-net -p 127.0.0.1:4173:80 nexus-frontend:ci-smoke
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:4173/api/health | grep -q '"status":"ok"'; then

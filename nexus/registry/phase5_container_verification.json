@@ -1,0 +1,97 @@
+{
+  "phase5_version": "5.0",
+  "generated_at": "2026-12-01T05:02:52.567560+00:00",
+  "static_container_hardening": {
+    "status": "PASS",
+    "issues": []
+  },
+  "sha256_manifests": {
+    "cleanroom_manifest_status": "PASS",
+    "cleanroom_checked": 42,
+    "cleanroom_failures": [],
+    "workbench_artifacts_present": true,
+    "workbench_manifest_status": "PASS",
+    "workbench_checked": 56,
+    "workbench_failures": []
+  },
+  "frontend_production_bundles": {
+    "cleanroom_web": {
+      "status": "PASS",
+      "js_files": 5,
+      "leaks": []
+    },
+    "workbench_frontend": {
+      "status": "PASS",
+      "js_files": 25,
+      "leaks": []
+    }
+  },
+  "linux_512m_docker_verification": {
+    "status": "PASS",
+    "detail": "linux/29.10.1",
+    "cleanroom_api": {
+      "container": "nexus-p5-cleanroom",
+      "dynamic_port_tested": 9101,
+      "startup_ready_ms": 1345.98,
+      "idle_app_rss_mb": 144.34,
+      "artifact_integrity": "VERIFIED",
+      "cold_first_score_status": 200,
+      "cold_first_score_ms": 21.24,
+      "post_cold_app_rss_mb": 146.07,
+      "full_ensemble_503_status": 503,
+      "full_ensemble_503_body_ok": true,
+      "full_ensemble_503_ms": 14.43,
+      "burst_status_counts": {
+        "503": 32,
+        "200": 128
+      },
+      "burst_unexpected_errors": 0,
+      "burst_p95_ms": 27.35,
+      "post_burst_app_rss_mb": 147.97,
+      "cgroup_memory_peak_mb": 89.83,
+      "oom_killed": false
+    },
+    "workbench_api": {
+      "container": "nexus-p5-workbench",
+      "dynamic_port_tested": 9102,
+      "startup_ready_ms": 1839.77,
+      "idle_app_rss_mb": 242.61,
+      "artifact_integrity": "VERIFIED",
+      "cold_first_score_status": 200,
+      "cold_first_score_ms": 294.45,
+      "post_cold_app_rss_mb": 289.79,
+      "full_ensemble_503_status": 503,
+      "full_ensemble_503_body_ok": true,
+      "full_ensemble_503_ms": 19.98,
+      "burst_status_counts": {
+        "503": 32,
+        "200": 128
+      },
+      "burst_unexpected_errors": 0,
+      "burst_p95_ms": 389.45,
+      "post_burst_app_rss_mb": 296.03,
+      "cgroup_memory_peak_mb": 220.25,
+      "oom_killed": false
+    },
+    "nginx_bridges": {
+      "status": "PASS",
+      "cleanroom_bridge": {
+        "v1_health": "ok",
+        "v2_integrity": "VERIFIED",
+        "v2_verification": "DERIVED",
+        "html_ok": true
+      },
+      "workbench_bridge": {
+        "v1_health": "ok",
+        "v2_integrity": "VERIFIED",
+        "v2_verification": "DERIVED",
+        "html_ok": true
+      }
+    },
+    "container_tamper_rejection": {
+      "status": "PASS",
+      "cleanroom_strict_startup_refused_tamper": true,
+      "workbench_degraded_on_missing_artifact": true
+    }
+  }
+}

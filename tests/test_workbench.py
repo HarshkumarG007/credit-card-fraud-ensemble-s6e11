@@ -1099,7 +1099,8 @@ def test_workbench_v2_provenance_governance_quality_score_and_audit(client: Test
     assert vj["reproducibility"]["discrepancy_count"] == 1
     assert vj["mode_a_readiness"]["mode_a_status"] == "DISABLED_OPTION_A1"
     gates = {g["gate_id"]: g for g in vj["release_gates"]}
-    assert gates["workbench_memory"]["status"] == "CONDITIONAL"
+    assert gates["workbench_memory"]["status"] == "PASS"
+    assert gates["linux_containers"]["status"] == "PASS"
 
     import backend.v2.service as v2_svc
 
@@ -1122,3 +1123,47 @@ def test_workbench_v2_provenance_governance_quality_score_and_audit(client: Test
         assert hash_calls >= 1, "Expected force_hash=True to re-compute SHA-256 digests"
     finally:
         v2_svc._sha256_file = hash_calls_saved
+
+
+def test_ci_phase5_workbench_tampered_and_missing_artifact_rejection(tmp_path: Path, monkeypatch):
+    """CI-safe test proving Workbench provenance verification fails closed on tampered or missing files."""
+    import backend.v2.service as v2_svc
+
+    monkeypatch.setattr(v2_svc, "ROOT_DIR", tmp_path)
+    art_dir = tmp_path / "artifacts"
+    art_dir.mkdir(parents=True)
+    reg_dir = tmp_path / "nexus" / "registry"
+    reg_dir.mkdir(parents=True)
+    (reg_dir / "registry.json").write_text(json.dumps({"registry_version": "2.2.0", "dataset_version": "s6e11-v1"}), encoding="utf-8")
+
+    sample = art_dir / "sample_cube.parquet"
+    sample.write_bytes(b"valid-bytes")
+    prov_path = art_dir / "provenance.json"
+    prov_path.write_text(
+        json.dumps(
+            {
+                "provenance_version": "2.2.0",
+                "workbench_artifacts": [
+                    {
+                        "path": "artifacts/sample_cube.parquet",
+                        "group": "parquet_olap",
+                        "sha256": "0" * 64,
+                        "bytes": sample.stat().st_size,
+                        "description": "synthetic tamper test",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    corrupted = v2_svc.verify_runtime_artifacts(manifest_path=prov_path, force_hash=True)
+    assert corrupted["integrity"] == "CORRUPTED"
+    assert corrupted["corrupted_count"] == 1
+    env_corr = v2_svc.build_provenance_envelope(corrupted, source="/api/v2/provenance", default_status="UNAVAILABLE")
+    assert env_corr["data_status"] == "UNAVAILABLE"
+
+    sample.unlink()
+    missing = v2_svc.verify_runtime_artifacts(manifest_path=prov_path, force_hash=True)
+    assert missing["integrity"] == "CORRUPTED"
+    assert missing["missing_count"] == 1

@@ -1,11 +1,20 @@
-FROM python:3.11-slim
+FROM python:3.13-slim
+
+ARG NEXUS_REQUIRE_RUNTIME_ARTIFACTS=1
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
     HOME=/tmp \
     NUMBA_CACHE_DIR=/tmp/numba_cache \
     MPLCONFIGDIR=/tmp/mpl \
-    NEXUS_WORKERS=2
+    OMP_NUM_THREADS=4 \
+    MKL_NUM_THREADS=4 \
+    OPENBLAS_NUM_THREADS=4 \
+    NUMEXPR_NUM_THREADS=4 \
+    PORT=8000 \
+    NEXUS_WORKERS=1 \
+    NEXUS_REQUIRE_RUNTIME_ARTIFACTS=${NEXUS_REQUIRE_RUNTIME_ARTIFACTS}
 
 WORKDIR /app
 
@@ -23,16 +32,49 @@ RUN pip install --no-cache-dir \
     "lightgbm>=4.5,<5" \
     "shap>=0.46,<1" \
     "duckdb>=2.0.0,<3" \
-    "pyarrow>=18,<21"
+    "pyarrow>=18,<21" \
+    "psutil>=6.0,<8"
 
-COPY backend/*.py /app/backend/
+RUN groupadd -r -g 10001 nexusgrp && \
+    useradd -r -u 10001 -m -g nexusgrp nexus
 
-RUN useradd -m -u 10001 nexus
+COPY backend /app/backend
+COPY nexus/registry /app/nexus/registry
+COPY nexus/artifacts/bundle /app/nexus/artifacts/bundle
+COPY nexus/research/phase4_summary.py /app/nexus/research/phase4_summary.py
+
+# Stage self-contained runtime artifacts (Parquet OLAP cubes + pickle-free LightGBM/Spline-GAM
+# surrogate weights + SHA-256 provenance manifest) cleanly when present on host, keeping raw Kaggle
+# CSVs and oof/ permanently excluded via .dockerignore. Production builds fail if missing/corrupted.
+RUN --mount=type=bind,source=.,target=/ctx \
+    mkdir -p /app/artifacts && \
+    if [ -d /ctx/artifacts/parquet ] && [ -d /ctx/artifacts/surrogate ]; then \
+      cp -r /ctx/artifacts/parquet /app/artifacts/parquet && \
+      cp -r /ctx/artifacts/surrogate /app/artifacts/surrogate && \
+      [ -f /ctx/artifacts/provenance.json ] && cp /ctx/artifacts/provenance.json /app/artifacts/provenance.json || true; \
+      [ -f /ctx/artifacts/checksums.sha256 ] && cp /ctx/artifacts/checksums.sha256 /app/artifacts/checksums.sha256 || true; \
+    fi && \
+    chown -R nexus:nexusgrp /app && \
+    chmod -R a+rX /app
+
 USER nexus
+RUN python - <<'PY'
+import os
+from pathlib import Path
+from backend.main import app
+from backend.v2.service import verify_runtime_artifacts
 
+assert len(app.routes) > 20
+if os.environ.get("NEXUS_REQUIRE_RUNTIME_ARTIFACTS", "1") == "1":
+    ver = verify_runtime_artifacts(force_hash=True)
+    assert ver["integrity"] == "VERIFIED", f"Expected VERIFIED artifacts, got {ver['integrity']}"
+    assert Path("/app/backend/data/workbench.duckdb").is_file(), "Missing workbench.duckdb"
+    assert Path("/app/artifacts/surrogate/surrogate_meta.json").is_file(), "Missing surrogate_meta.json"
+    print(f"Verified {ver['verified_count']} workbench runtime artifacts cleanly.")
+PY
 EXPOSE 8000
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import json, os, urllib.request; port = os.environ.get('PORT', '8000'); url = f'http://127.0.0.1:{port}/api/v2/health' if os.environ.get('NEXUS_REQUIRE_RUNTIME_ARTIFACTS', '1') == '1' else f'http://127.0.0.1:{port}/api/health'; data = json.loads(urllib.request.urlopen(url, timeout=3).read()); assert data.get('status') == 'ok', data"
 
-CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers ${NEXUS_WORKERS:-2}"]
+CMD ["sh", "-c", "exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${NEXUS_WORKERS:-1}"]

@@ -30,8 +30,9 @@ def _read_json_safe(path: Path) -> dict[str, Any] | None:
 def build_release_gates(
     repro: dict[str, Any] | None,
     bench: dict[str, Any] | None,
+    phase5: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
-    """Derive transparent release-gate statuses from measured Phase 4 evidence."""
+    """Derive transparent release-gate statuses from measured Phase 4/5 evidence."""
     gates: list[dict[str, str]] = []
 
     if repro is None:
@@ -169,26 +170,75 @@ def build_release_gates(
             wb_margin = round(RENDER_FREE_CEILING_MIB - wb_peak, 2)
             wb_ret = float(wb.get("rss_retention_after_cold_mb", 0.0))
             platform = str((bench.get("environment") or {}).get("platform", ""))
-            if wb_peak >= RENDER_FREE_CEILING_MIB:
+            p5_linux = (phase5 or {}).get("linux_512m_docker_verification") or {}
+            p5_wb = p5_linux.get("workbench_api") or {}
+            p5_wb_ok = (
+                p5_linux.get("status") == "PASS"
+                and p5_wb.get("oom_killed") is False
+                and float(p5_wb.get("cgroup_memory_peak_mb") or 9999.0) < RENDER_FREE_CEILING_MIB
+                and float(p5_wb.get("post_burst_app_rss_mb") or 9999.0) < 400.0
+                and int(p5_wb.get("burst_unexpected_errors", 1)) == 0
+            )
+            if wb_peak >= RENDER_FREE_CEILING_MIB or (p5_linux.get("status") == "FAIL" and p5_wb.get("oom_killed") is True):
                 wb_status = "FAIL"
-            elif wb_peak >= 320.0 or wb_ret >= 32.0 or platform == "win32":
-                wb_status = "CONDITIONAL"
-            else:
+                wb_detail = "Exceeded 512 MiB memory ceiling or triggered container OOM."
+                wb_summary = f"Peak concurrent RSS {wb_peak:.2f} MiB."
+            elif p5_wb_ok:
                 wb_status = "PASS"
+                cg_peak = float(p5_wb["cgroup_memory_peak_mb"])
+                app_rss = float(p5_wb["post_burst_app_rss_mb"])
+                wb_summary = (
+                    f"Linux --memory=512m cgroup peak {cg_peak:.2f} MiB (post-burst RSS {app_rss:.2f} MiB, "
+                    f"oom_killed=false); Windows burst peak {wb_peak:.2f} MiB."
+                )
+                wb_detail = "Verified under single-worker Linux --memory=512m --memory-swap=512m Docker concurrency stress."
+            else:
+                wb_status = "CONDITIONAL"
+                wb_summary = (
+                    f"Peak concurrent RSS {wb_peak:.2f} MiB ({wb_margin:.2f} MiB under 512 MiB; "
+                    f"+{wb_ret:.2f} MiB post-burst retention on {platform})."
+                )
+                wb_detail = "Must pass Linux Docker `--memory=512m` cgroup stress verification before Workbench Free-tier claim."
             gates.append(
                 {
                     "gate_id": "workbench_memory",
-                    "area": "Workbench Memory <= 512 MiB (4C)",
+                    "area": "Workbench Memory <= 512 MiB (4C/5C)",
                     "status": wb_status,
-                    "summary": (
-                        f"Peak concurrent RSS {wb_peak:.2f} MiB ({wb_margin:.2f} MiB under 512 MiB; "
-                        f"+{wb_ret:.2f} MiB post-burst retention on {platform})."
-                    ),
-                    "blocking_detail": (
-                        "Must pass Linux Docker `--memory=512m` cgroup stress verification before Workbench Free-tier claim."
-                    ),
+                    "summary": wb_summary,
+                    "blocking_detail": wb_detail,
                 }
             )
+
+    p5_linux = (phase5 or {}).get("linux_512m_docker_verification") or {}
+    if phase5 is None:
+        gates.append(
+            {
+                "gate_id": "linux_containers",
+                "area": "Linux Containers & Tamper Gate (5B–5D)",
+                "status": "CONDITIONAL",
+                "summary": "Linux --memory=512m Docker container verification artifact absent.",
+                "blocking_detail": "Run `python -m nexus.research.verify_phase5_containers` with Docker daemon active.",
+            }
+        )
+    else:
+        cr_p5 = p5_linux.get("cleanroom_api") or {}
+        wb_p5 = p5_linux.get("workbench_api") or {}
+        p5_ok = p5_linux.get("status") == "PASS"
+        gates.append(
+            {
+                "gate_id": "linux_containers",
+                "area": "Linux Containers & Tamper Gate (5B–5D)",
+                "status": "PASS" if p5_ok else ("CONDITIONAL" if p5_linux.get("status") == "DOCKER_DAEMON_UNAVAILABLE" else "FAIL"),
+                "summary": (
+                    f"Clean-Room cgroup peak {cr_p5.get('cgroup_memory_peak_mb')} MiB (RSS {cr_p5.get('post_burst_app_rss_mb')} MiB); "
+                    f"Workbench cgroup peak {wb_p5.get('cgroup_memory_peak_mb')} MiB (RSS {wb_p5.get('post_burst_app_rss_mb')} MiB); "
+                    "Nginx /api/v1+/api/v2 bridges & tamper fail-closed verified."
+                    if p5_ok
+                    else f"Linux container status: {p5_linux.get('status')} ({p5_linux.get('detail')})."
+                ),
+                "blocking_detail": "Self-contained images run read-only single-worker on dynamic $PORT with baked SHA-256 artifacts.",
+            }
+        )
 
     gates.extend(
         [
@@ -224,8 +274,8 @@ def build_release_gates(
                 "gate_id": "deployment",
                 "area": "Public Free-Tier Deployment",
                 "status": "PENDING_PHASE6",
-                "summary": "Intentionally paused at Phase 4 exit gate pending Phase 5 container hardening & Phase 6 rollout.",
-                "blocking_detail": "No public traffic routed in Phase 4.",
+                "summary": "Paused at Phase 5 container-verified exit gate pending Phase 6 public deployment rollout.",
+                "blocking_detail": "No public traffic routed until Phase 6 authorization.",
             },
         ]
     )
@@ -233,9 +283,10 @@ def build_release_gates(
 
 
 def load_phase4_verification(registry_dir: Path) -> dict[str, Any]:
-    """Load Phase 4 audit and benchmark artifacts from registry_dir cleanly."""
+    """Load Phase 4/5 audit, benchmark, and container verification artifacts from registry_dir cleanly."""
     repro = _read_json_safe(registry_dir / "reproducibility_audit.json")
     bench = _read_json_safe(registry_dir / "benchmark_phase4.json")
+    phase5 = _read_json_safe(registry_dir / "phase5_container_verification.json")
     artifacts_present = {
         "reproducibility_audit": repro is not None,
         "benchmark_phase4": bench is not None,
@@ -294,5 +345,5 @@ def load_phase4_verification(registry_dir: Path) -> dict[str, Any]:
         "reproducibility": repro_summary,
         "benchmarks": bench_summary,
         "mode_a_readiness": mode_a_readiness,
-        "release_gates": build_release_gates(repro, bench),
+        "release_gates": build_release_gates(repro, bench, phase5),
     }

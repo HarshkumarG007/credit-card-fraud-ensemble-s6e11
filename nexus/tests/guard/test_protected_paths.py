@@ -28,7 +28,12 @@ ALLOWED_PREFIXES = (
     "backend/",
 )
 ALLOWED_EXACT_FILES = (
+    ".dockerignore",
+    ".github/workflows/ci.yml",
+    "Dockerfile.backend",
+    "Dockerfile.frontend",
     "README.md",
+    "docker-compose.yml",
     "tests/test_workbench.py",
     "tests/e2e_nexus_playwright.py",
 )

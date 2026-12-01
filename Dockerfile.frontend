@@ -1,10 +1,19 @@
 FROM node:22-alpine AS builder
 
+ARG VITE_API_BASE_URL=""
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
 WORKDIR /app
 COPY frontend/package*.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run build
+RUN npm run build && \
+    node -e "const fs=require('fs'),p=require('path'),d='/app/dist/assets'; \
+      const files=fs.readdirSync(d).filter(f=>f.endsWith('.js')); \
+      if(!files.length) throw new Error('No built JS assets found'); \
+      for(const f of files){const t=fs.readFileSync(p.join(d,f),'utf8'); \
+        for(const m of ['N1 MOCK BUNDLE','mock/bundle','0.945336']){if(t.includes(m)) throw new Error('Unexpected mock marker in prod bundle: '+f+': '+m);} \
+      }"
 
 FROM nginx:1.27-alpine
 COPY --from=builder /app/dist /usr/share/nginx/html

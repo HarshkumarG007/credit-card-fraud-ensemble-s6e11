@@ -1,19 +1,26 @@
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    OMP_NUM_THREADS=4 \
-    MKL_NUM_THREADS=4 \
-    NEXUS_BUNDLE_DIR=/app/nexus/artifacts/bundle \
-    NEXUS_STRICT_STARTUP=true \
-    NEXUS_REQUIRE_REAL_DATA=true
+  PYTHONUNBUFFERED=1 \
+  PYTHONPATH=/app \
+  HOME=/tmp \
+  OMP_NUM_THREADS=4 \
+  MKL_NUM_THREADS=4 \
+  OPENBLAS_NUM_THREADS=4 \
+  NUMEXPR_NUM_THREADS=4 \
+  PORT=8001 \
+  NEXUS_WORKERS=1 \
+  NEXUS_BUNDLE_DIR=/app/nexus/artifacts/bundle \
+  NEXUS_REGISTRY_DIR=/app/nexus/registry \
+  NEXUS_STRICT_STARTUP=true \
+  NEXUS_REQUIRE_REAL_DATA=true
 
 WORKDIR /app
 
 COPY nexus/requirements.txt /app/nexus/requirements.txt
 RUN pip install --no-cache-dir -r /app/nexus/requirements.txt && \
-    groupadd -r -g 10001 nexusgrp && \
-    useradd -r -u 10001 -g nexusgrp nexususer
+  groupadd -r -g 10001 nexusgrp && \
+  useradd -r -u 10001 -g nexusgrp nexususer
 
 COPY nexus/contracts /app/nexus/contracts
 COPY nexus/research/export_gate.py /app/nexus/research/export_gate.py
@@ -22,12 +29,27 @@ COPY nexus/api /app/nexus/api
 COPY nexus/artifacts/bundle /app/nexus/artifacts/bundle
 COPY nexus/registry /app/nexus/registry
 
-RUN chown -R nexususer:nexusgrp /app/nexus
+RUN python /app/nexus/research/export_gate.py /app/nexus/artifacts/bundle --strict-schemas && \
+  chown -R nexususer:nexusgrp /app/nexus && \
+  chmod -R a+rX /app/nexus
 
 USER nexususer
+RUN python - <<'PY'
+from fastapi.testclient import TestClient
+from nexus.api.app.main import app
+
+with TestClient(app) as c:
+    h = c.get("/api/v2/health")
+    assert h.status_code == 200, h.text
+    p = c.get("/api/v2/provenance")
+    assert p.status_code == 200 and p.json()["artifact_integrity"] == "VERIFIED", p.text
+    v = c.get("/api/v2/governance/verification")
+    assert v.status_code == 200 and v.json()["data_status"] == "DERIVED", v.text
+print("Clean-room container contract self-check passed.")
+PY
 EXPOSE 8001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/v1/health').read()"]
+  CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8001\")}/api/v2/health', timeout=3).read()"]
 
-CMD ["uvicorn", "nexus.api.app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["sh", "-c", "exec uvicorn nexus.api.app.main:app --host 0.0.0.0 --port ${PORT:-8001} --workers ${NEXUS_WORKERS:-1}"]

@@ -4,13 +4,14 @@ services:
       context: ..
       dockerfile: nexus/Dockerfile.api
     environment:
+      PORT: "8001"
+      NEXUS_WORKERS: "1"
       NEXUS_BUNDLE_DIR: /app/nexus/artifacts/bundle
+      NEXUS_REGISTRY_DIR: /app/nexus/registry
       NEXUS_STRICT_STARTUP: "true"
       NEXUS_REQUIRE_REAL_DATA: "true"
     ports:
       - "127.0.0.1:8001:8001"
-    volumes:
-      - ./artifacts/bundle:/app/nexus/artifacts/bundle:ro
     read_only: true
     cap_drop:
       - ALL
