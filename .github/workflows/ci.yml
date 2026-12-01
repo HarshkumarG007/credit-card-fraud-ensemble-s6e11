@@ -2,9 +2,9 @@ name: ML & NEXUS Verification CI
 
 on:
   push:
-    branches: [main, master, nexus-workbench, nexus-v2.1]
+    branches: [main, master, nexus-workbench, nexus-v2.1, nexus-v2.2-upgrade]
   pull_request:
-    branches: [main, master, nexus-workbench, nexus-v2.1]
+    branches: [main, master, nexus-workbench, nexus-v2.1, nexus-v2.2-upgrade]
 
 jobs:
   verify:
