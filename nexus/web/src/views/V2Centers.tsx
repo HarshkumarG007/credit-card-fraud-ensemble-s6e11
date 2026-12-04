@@ -218,7 +218,7 @@ export function GovernanceView({
 
         {cardsData && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="space-y-2 lg:col-span-5">
+            <div className="min-w-0 space-y-2 lg:col-span-5">
               {cardsData.cards.map((card) => {
                 const selected = activeCard?.model_id === card.model_id;
                 return (
@@ -233,10 +233,10 @@ export function GovernanceView({
                     }}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">{card.display_name}</span>
+                      <span className="min-w-0 text-xs font-semibold break-words [overflow-wrap:anywhere]">{card.display_name}</span>
                       <DataStatusBadge status={card.data_status} />
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-2 text-[11px] nx-mono" style={{ color: "var(--nx-text-2)" }}>
+                    <div className="mt-1 flex flex-wrap gap-2 text-[11px] nx-mono break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-text-2)" }}>
                       <span>{card.family}</span>
                       <span>· AUC {formatMetric(card.oof_roc_auc, 6)}</span>
                       <span>· {card.checkpoint_availability}</span>
@@ -246,15 +246,15 @@ export function GovernanceView({
               })}
             </div>
 
-            <div className="lg:col-span-7">
+            <div className="min-w-0 lg:col-span-7">
               {activeCard && (
-                <div className="rounded-xl p-4 space-y-3" style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-glass)" }}>
+                <div className="min-w-0 rounded-xl p-4 space-y-3" style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-glass)" }}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-semibold" style={{ fontFamily: "var(--nx-font-display)" }}>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-base font-semibold break-words [overflow-wrap:anywhere]" style={{ fontFamily: "var(--nx-font-display)" }}>
                         {activeCard.display_name}
                       </h2>
-                      <p className="text-xs nx-mono" style={{ color: "var(--nx-text-2)" }}>
+                      <p className="text-xs nx-mono break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-text-2)" }}>
                         {activeCard.model_id} · v{activeCard.model_version} · {activeCard.dataset_version}
                       </p>
                     </div>
@@ -262,37 +262,37 @@ export function GovernanceView({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
-                    <div className="rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
+                    <div className="min-w-0 rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
                       <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>OOF ROC-AUC</div>
-                      <div className="nx-mono mt-0.5 font-semibold" style={{ color: "var(--nx-cyan)" }}>
+                      <div className="nx-mono mt-0.5 font-semibold break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-cyan)" }}>
                         {formatMetric(activeCard.oof_roc_auc, 6)}
                       </div>
                     </div>
-                    <div className="rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
+                    <div className="min-w-0 rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
                       <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>OOF PR-AUC</div>
-                      <div className="nx-mono mt-0.5 font-semibold">
+                      <div className="nx-mono mt-0.5 font-semibold break-words [overflow-wrap:anywhere]">
                         {formatMetric(activeCard.oof_pr_auc, 6)}
                       </div>
                     </div>
-                    <div className="rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
+                    <div className="min-w-0 rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
                       <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>OOF LogLoss</div>
-                      <div className="nx-mono mt-0.5 font-semibold">
+                      <div className="nx-mono mt-0.5 font-semibold break-words [overflow-wrap:anywhere]">
                         {formatMetric(activeCard.oof_logloss, 6)}
                       </div>
                     </div>
-                    <div className="rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
+                    <div className="min-w-0 rounded-lg p-2.5" style={{ border: "1px solid var(--nx-line)" }}>
                       <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>Approval</div>
-                      <div className="nx-mono mt-0.5 font-semibold" style={{ color: "var(--nx-amber)" }}>
+                      <div className="nx-mono mt-0.5 font-semibold break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-amber)" }}>
                         {activeCard.approval_status}
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-1 text-xs">
+                  <div className="min-w-0 space-y-1 text-xs break-words [overflow-wrap:anywhere]">
                     <p><strong>Methodology:</strong> {activeCard.training_methodology}</p>
-                    <p><strong>Metrics Source:</strong> <span className="nx-mono">{activeCard.metrics_source}</span></p>
-                    <p><strong>Checkpoint State:</strong> <span className="nx-mono">{activeCard.checkpoint_availability}</span></p>
-                    <p><strong>Reproducibility:</strong> <span className="nx-mono">{activeCard.reproducibility_status}</span></p>
+                    <p><strong>Metrics Source:</strong> <span className="nx-mono break-words [overflow-wrap:anywhere]">{activeCard.metrics_source}</span></p>
+                    <p><strong>Checkpoint State:</strong> <span className="nx-mono break-words [overflow-wrap:anywhere]">{activeCard.checkpoint_availability}</span></p>
+                    <p><strong>Reproducibility:</strong> <span className="nx-mono break-words [overflow-wrap:anywhere]">{activeCard.reproducibility_status}</span></p>
                   </div>
 
                   {activeCard.fold_roc_aucs && activeCard.fold_roc_aucs.length > 0 && (
@@ -305,7 +305,7 @@ export function GovernanceView({
                     </div>
                   )}
 
-                  <div className="text-xs">
+                  <div className="min-w-0 text-xs break-words [overflow-wrap:anywhere]">
                     <div className="font-semibold mb-1" style={{ color: "var(--nx-amber)" }}>
                       Known Blind Spots &amp; Limitations
                     </div>
@@ -488,14 +488,14 @@ export function QualityView({
               </h2>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
                 {qualityData.live_checks.map((chk) => (
-                  <div key={chk.check_id} className="rounded-lg p-3 space-y-1" style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-glass)" }}>
+                  <div key={chk.check_id} className="min-w-0 rounded-lg p-3 space-y-1 break-words [overflow-wrap:anywhere]" style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-glass)" }}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="nx-mono font-semibold">{chk.check_id}</span>
+                      <span className="min-w-0 nx-mono font-semibold break-words [overflow-wrap:anywhere]">{chk.check_id}</span>
                       <span className="nx-mono text-[11px]" style={{ color: chk.status === "PASS" ? "var(--nx-emerald)" : "var(--nx-amber)" }}>
                         {chk.status} · {chk.is_live_computation ? "RUNTIME COMPUTED" : "STATIC"}
                       </span>
                     </div>
-                    <div className="nx-mono text-[11px]">
+                    <div className="nx-mono text-[11px] break-words [overflow-wrap:anywhere]">
                       Metric: {String(chk.metric_value)} · Threshold: {chk.threshold}
                     </div>
                     <p className="text-[11px]" style={{ color: "var(--nx-text-2)" }}>{chk.detail}</p>
@@ -504,8 +504,8 @@ export function QualityView({
               </div>
             </div>
 
-            <div className="rounded-xl p-3 text-xs space-y-2" style={{ border: "1px solid var(--nx-amber)", backgroundColor: "var(--nx-glass)" }}>
-              <div className="nx-mono font-semibold" style={{ color: "var(--nx-amber)" }}>
+            <div className="min-w-0 rounded-xl p-3 text-xs space-y-2 break-words [overflow-wrap:anywhere]" style={{ border: "1px solid var(--nx-amber)", backgroundColor: "var(--nx-glass)" }}>
+              <div className="nx-mono font-semibold break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-amber)" }}>
                 {qualityData.historical_benchmarks.classification ?? "HISTORICAL_BENCHMARK_SUMMARY"} (is_live_scan:{" "}
                 {String(qualityData.historical_benchmarks.is_live_scan ?? false)})
               </div>
@@ -517,7 +517,7 @@ export function QualityView({
               {qualityData.historical_benchmarks.shift_controls && (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 pt-1">
                   {qualityData.historical_benchmarks.shift_controls.map((sc) => (
-                    <div key={sc.comparison} className="rounded p-2" style={{ border: "1px solid var(--nx-line)" }}>
+                    <div key={sc.comparison} className="min-w-0 rounded p-2 break-words [overflow-wrap:anywhere]" style={{ border: "1px solid var(--nx-line)" }}>
                       <div className="nx-mono font-semibold">{sc.comparison}</div>
                       <div className="nx-mono">Adversarial AUC: {sc.adversarial_auc.toFixed(4)}</div>
                       <div className="text-[11px]" style={{ color: "var(--nx-text-2)" }}>{sc.label} (n={sc.n.toLocaleString()})</div>
@@ -733,8 +733,8 @@ export function AuditView({
         status={auditData?.provenance?.data_status ?? "REAL"}
         evidenceNote={auditData?.persistence_warning ?? "Bounded in-memory buffer only; clears on server restart and never logs raw inputs or PII."}
       >
-        <div className="mb-4 rounded-xl p-3 text-xs" style={{ border: "1px solid var(--nx-amber)", backgroundColor: "var(--nx-glass)" }}>
-          <strong className="nx-mono" style={{ color: "var(--nx-amber)" }}>
+        <div className="mb-4 min-w-0 rounded-xl p-3 text-xs break-words [overflow-wrap:anywhere]" style={{ border: "1px solid var(--nx-amber)", backgroundColor: "var(--nx-glass)" }}>
+          <strong className="nx-mono break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-amber)" }}>
             {auditData?.storage_scope ?? "in_memory_ephemeral_session_only"}
           </strong>
           {auditData && (

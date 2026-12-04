@@ -70,7 +70,7 @@ export function WidgetCard({ title, question, source, evidenceNote, status, chil
   return (
     <section
       aria-label={title}
-      className="nx-surface rounded-xl p-4 shadow-sm"
+      className="nx-surface min-w-0 rounded-xl p-4 shadow-sm"
     >
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b pb-2.5" style={{ borderColor: "var(--nx-line)" }}>
         <div className="min-w-0 flex-1">
@@ -130,10 +130,10 @@ export function WidgetCard({ title, question, source, evidenceNote, status, chil
         </div>
       </div>
 
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
 
       <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px]" style={{ borderTop: "1px solid var(--nx-line)", color: "var(--nx-text-2)" }}>
-        <span className="nx-mono">Source: {source}</span>
+        <span className="min-w-0 nx-mono break-words [overflow-wrap:anywhere]">Source: {source}</span>
         <span>n &gt;= 50 enforced</span>
       </footer>
     </section>

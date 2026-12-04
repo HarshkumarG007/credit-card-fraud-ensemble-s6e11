@@ -35,20 +35,20 @@ function ServiceBenchmarkCard({
   const f503 = metrics.concurrent_burst?.status_counts?.["503"] ?? 0;
   return (
     <div
-      className="rounded-xl p-4 space-y-3"
+      className="min-w-0 rounded-xl p-4 space-y-3"
       style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-glass)" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold" style={{ fontFamily: "var(--nx-font-display)" }}>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold break-words [overflow-wrap:anywhere]" style={{ fontFamily: "var(--nx-font-display)" }}>
             {label}
           </h3>
-          <p className="text-[11px] nx-mono" style={{ color: "var(--nx-text-2)" }}>
+          <p className="text-[11px] nx-mono break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-text-2)" }}>
             {metrics.uvicorn_app} · workers={metrics.workers}
           </p>
         </div>
         <span
-          className="nx-mono rounded-md px-2 py-0.5 text-[11px] font-semibold"
+          className="nx-mono rounded-md px-2 py-0.5 text-[11px] font-semibold break-words [overflow-wrap:anywhere]"
           style={{
             border: "1px solid var(--nx-line)",
             color: metrics.free_tier_verdict === "ELIGIBLE_WITH_HEADROOM" ? "#34d399" : "#fbbf24",
@@ -59,31 +59,31 @@ function ServiceBenchmarkCard({
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 text-xs">
-        <div className="rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
+        <div className="min-w-0 rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
           <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>Idle RSS</div>
           <div className="nx-mono font-semibold">{metrics.startup_idle_rss_mb.toFixed(2)} MiB</div>
         </div>
-        <div className="rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
+        <div className="min-w-0 rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
           <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>Cold Score RSS</div>
           <div className="nx-mono font-semibold">{metrics.cold_first_score_rss_mb.toFixed(2)} MiB</div>
         </div>
-        <div className="rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
+        <div className="min-w-0 rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
           <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>Peak Burst RSS</div>
           <div className="nx-mono font-semibold" style={{ color: "var(--nx-cyan)" }}>
             {metrics.peak_concurrent_rss_mb.toFixed(2)} MiB
           </div>
         </div>
-        <div className="rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
+        <div className="min-w-0 rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
           <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>512 MiB Headroom</div>
           <div className="nx-mono font-semibold">{metrics.headroom_under_512_mb.toFixed(2)} MiB</div>
         </div>
-        <div className="rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
+        <div className="min-w-0 rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
           <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>Cold / Warm p95</div>
           <div className="nx-mono font-semibold">
             {metrics.cold_first_score_ms.toFixed(1)} / {metrics.warm_sequential_score_latency.p95_ms.toFixed(2)} ms
           </div>
         </div>
-        <div className="rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
+        <div className="min-w-0 rounded-lg p-2" style={{ border: "1px solid var(--nx-line)" }}>
           <div className="text-[10px] uppercase" style={{ color: "var(--nx-text-2)" }}>Burst Errors / 503s</div>
           <div className="nx-mono font-semibold">
             {errCount} err / {f503} fail-closed
@@ -91,7 +91,7 @@ function ServiceBenchmarkCard({
         </div>
       </div>
 
-      <p className="text-[11px]" style={{ color: "var(--nx-text-2)" }}>
+      <p className="text-[11px] break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-text-2)" }}>
         {metrics.free_tier_note} (Retention vs cold: {metrics.rss_retention_after_cold_mb >= 0 ? "+" : ""}
         {metrics.rss_retention_after_cold_mb.toFixed(2)} MiB · Throughput {metrics.concurrent_burst.throughput_rps.toFixed(1)} req/s)
       </p>
@@ -156,10 +156,10 @@ export function Phase4VerificationPanel({
         evidenceNote={`Option ${data.option} · Dataset ${data.provenance.dataset_version} · ${latencyMs !== null ? `${latencyMs.toFixed(0)} ms` : "pending"}`}
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <DataStatusBadge status={data.data_status} />
             {modeA && (
-              <span className="nx-mono" style={{ color: "var(--nx-rose)" }}>
+              <span className="min-w-0 nx-mono break-words [overflow-wrap:anywhere]" style={{ color: "var(--nx-rose)" }}>
                 FULL_ENSEMBLE: {modeA.mode_a_status} ({modeA.checkpoint_files_found.length}/{modeA.fold_estimators_required_for_mode_a} checkpoints)
               </span>
             )}
@@ -180,13 +180,13 @@ export function Phase4VerificationPanel({
             return (
               <div
                 key={gate.gate_id}
-                className="rounded-xl p-3 space-y-1 text-xs"
+                className="min-w-0 rounded-xl p-3 space-y-1 text-xs break-words [overflow-wrap:anywhere]"
                 style={{ border: "1px solid var(--nx-line)", backgroundColor: "var(--nx-glass)" }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">{gate.area}</span>
+                  <span className="min-w-0 font-semibold break-words [overflow-wrap:anywhere]">{gate.area}</span>
                   <span
-                    className="nx-mono rounded px-2 py-0.5 text-[10px] font-bold"
+                    className="nx-mono rounded px-2 py-0.5 text-[10px] font-bold break-words [overflow-wrap:anywhere]"
                     style={{ border: `1px solid ${c.border}`, color: c.text, backgroundColor: c.bg }}
                   >
                     {gate.status}
@@ -214,7 +214,7 @@ export function Phase4VerificationPanel({
         >
           {repro.discrepancies.length > 0 && (
             <div
-              className="mb-4 rounded-xl p-3 text-xs space-y-1"
+              className="mb-4 min-w-0 rounded-xl p-3 text-xs space-y-1 break-words [overflow-wrap:anywhere]"
               style={{ border: "1px solid rgba(245,158,11,0.45)", backgroundColor: "rgba(245,158,11,0.08)" }}
             >
               <div className="font-semibold" style={{ color: "#fbbf24" }}>
