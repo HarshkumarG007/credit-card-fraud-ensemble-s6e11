@@ -32,6 +32,8 @@ ALLOWED_EXACT_FILES = (
     ".github/workflows/ci.yml",
     "Dockerfile.backend",
     "Dockerfile.frontend",
+    "LICENSE",
+    "NOTICE",
     "README.md",
     "docker-compose.yml",
     "render.yaml",

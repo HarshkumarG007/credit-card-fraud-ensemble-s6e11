@@ -1,6 +1,7 @@
 # NEXUS // FRAUD INTELLIGENCE — 6-Family Tabular Stacking Pipeline & Spatial Research Platform (`S6E11`)
 
 [![ML & NEXUS CI](https://github.com/HarshkumarG007/credit-card-fraud-ensemble-s6e11/actions/workflows/ci.yml/badge.svg)](https://github.com/HarshkumarG007/credit-card-fraud-ensemble-s6e11/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.13.5-3776AB?logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React%2018%20%2B%20Three.js-R3F%20%2B%20Plotly-00b4d8)
 ![DuckDB](https://img.shields.io/badge/OLAP-22%20DuckDB%20%2F%20Parquet%20Cubes-fff000?logo=duckdb&logoColor=black)
@@ -647,3 +648,9 @@ python tests/e2e_nexus_playwright.py
 ```
 
 For reproducible cloud GPU/CPU competition execution (`TabM`/`LightGBM`/`XGBoost`/`CatBoost`/`Spline-GAM`/`MLP`), upload [`notebooks/s6e11_final_pipeline.ipynb`](notebooks/s6e11_final_pipeline.ipynb) directly to Kaggle Notebooks (auto-detects `/kaggle/input/playground-series-s6e11/` and optional CC0 external oracle `credit_card_fraud_2026.csv`).
+
+---
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`). See [NOTICE](NOTICE) for copyright attribution, Kaggle S6E11 dataset non-redistribution boundaries, and third-party open-source component notices.

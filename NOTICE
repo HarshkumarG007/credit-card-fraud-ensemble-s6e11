@@ -1,0 +1,35 @@
+NEXUS // FRAUD INTELLIGENCE (credit-card-fraud-ensemble-s6e11)
+Copyright 2026 HarshkumarG007 and Contributors
+
+This product includes software authored for the NEXUS Fraud Intelligence
+and tabular ensemble pipeline project, distributed under the Apache License,
+Version 2.0 (see the LICENSE file in the repository root).
+
+-------------------------------------------------------------------------------
+1. Dataset Exclusion & Upstream Data Governance
+-------------------------------------------------------------------------------
+No raw competition datasets or external third-party training CSVs are licensed
+or redistributed with this repository:
+  - Kaggle Playground Series — Season 6, Episode 11 ("Predicting Credit Card
+    Fraud", `playground-series-s6e11/`) remains governed by CC BY 4.0 and Kaggle
+    Competition Rules §2.4 (no external redistribution).
+  - Optional external benchmark CSV (`credit_card_fraud_2026.csv`) remains
+    governed by CC0 1.0 Public Domain.
+
+-------------------------------------------------------------------------------
+2. Synthetic Simulation & Non-Production Disclaimer
+-------------------------------------------------------------------------------
+Interactive fraud-risk scores, sensitivity sweeps, and counterfactual recourse
+suggestions produced by this software reflect research benchmarks and bounded
+synthetic simulations (`SURROGATE_LGBM_GAM` / `ADDITIVE_BINNED_GAM`). They are
+provided strictly for scientific and analytical evaluation and do not constitute
+production payment underwriting, fraud enforcement, or financial advice.
+
+-------------------------------------------------------------------------------
+3. Third-Party Open-Source Software
+-------------------------------------------------------------------------------
+Runtime and build dependencies (including LightGBM, XGBoost, CatBoost, PyTorch,
+scikit-learn, DuckDB, PyArrow, FastAPI, Pydantic, SHAP, React, Vite, Three.js,
+Plotly.js, Recharts, Tailwind CSS, Vitest, and Playwright) remain subject to
+their respective upstream OSI-approved licenses (MIT, BSD-2-Clause,
+BSD-3-Clause, Apache-2.0, PSF, and Public Domain).
